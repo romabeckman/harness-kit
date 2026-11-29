@@ -61,7 +61,7 @@ export interface ParsedRunArgs {
  * --mode, -M <val>         Execution mode: quick | fast | thinking | deep_thinking (interactive default: thinking)
  * --skip-validation         Skip Phase C (review) — jump directly to Phase D
  * --skip-memory           Skip Phase E (memory) — jump directly to Phase F
- * --auto-evaluate-dreaming Evaluate newly recorded hypotheses after an accepted review
+ * --auto-evaluate-dreaming Evaluate new hypotheses during MEMORY
  * --skip-deploy             Skip Phase DEPLOY (git stage/commit/push) — halt after Phase F
  */
 export function parseRunArgs(args: string[]): ParsedRunArgs {

@@ -83,7 +83,9 @@ The project operator asks Project Dreaming to triage active hypotheses, pending 
 
 Dream Evaluator saves the original publication or withdrawal handoff and records its locator in the hypothesis. To resume in a fresh session, use the same project and hypothesis ID. The evaluator checks the canonical state and recovers or retries the operation using that handoff. The archived hypothesis retains the decision, handoff locator, and verified receipt.
 
-Explicit evaluation is the default. SDK users can opt in with `hrns run --auto-evaluate-dreaming` or `autoEvaluateDreaming: true` in `OrchestratorConfig`. The opt-in dispatches newly created hypotheses after an accepted review. Existing hypotheses can be referred through triage and evaluated by explicit request.
+Explicit evaluation is the default. Review records accepted episodes, and Memory runs Dreaming on those episodes. Existing hypotheses can be referred through triage and evaluated by explicit request.
+
+SDK users can opt in to evaluation of new hypotheses during Memory with `hrns run --auto-evaluate-dreaming` or `autoEvaluateDreaming: true` in `OrchestratorConfig`. The `--skip-memory` flag skips Dreaming, automatic evaluation, and Project Memory in that phase. [SDK CLI options](../../sdk/README.md)
 
 ## Worked example
 

@@ -62,9 +62,9 @@ sdk/src/
 | Phase | Behavior |
 |---|---|
 | DEVELOPMENT | Prompts require the report and route tasks to RED guidance. With debug enabled, each fresh report is copied byte-for-byte to `docs/specs/{domain}/.debug/TDD-OUTPUT-<timestamp>-<uuid>.json` before normalization. The history retains earlier copies; missing reports create no copy and copy failures only warn. The SDK normalizes redundant legacy status and a divergent rework count locally. Valid completion evidence can complete tasks in Development. Missing, unreadable or incomplete output keeps affected tasks incomplete until Review and allows the phase to advance. Episodes preserve project-scoped evidence and path issues. |
-| REVIEW | Reviewers receive matching test and file facts or an availability notice. With debug enabled, fresh `TL.json` and `QA.json` files are copied byte-for-byte to `.debug/{TL,QA}-<timestamp>-<uuid>.json` per attempt, even if a reviewer fails. Missing reports create no copy; copy failures only warn. Reviewers independently verify specs, changes and tests. Their verdict determines acceptance or rework. After PASS, Dreaming reviews each owner's attempts. Review verifies receipts and invokes Dream Evaluator for created hypotheses when opted in. Failures are logged for retry. Incomplete analysis remains pending without changing the verdict. |
+| REVIEW | TL and QA independently verify specs, changes and matching TDD evidence or receive an availability notice. Their verdict determines acceptance or rework. Debug copies fresh `TL.json` and `QA.json` verbatim to `.debug/{TL,QA}-<timestamp>-<uuid>.json` per attempt, even if a reviewer fails. Copy errors warn. |
 | TRANSITION | A terminal feature closes its episode and linked retries. A runner session can contribute to multiple attempts. |
-| MEMORY | Supplies ready publication or withdrawal handoffs to Project Memory and verifies the canonical result before acknowledging them. |
+| MEMORY | Runs Dreaming for closed accepted episodes and checks owner receipts. Opt-in evaluates newly created hypotheses. Project Memory applies ready handoffs and verifies canonical results. Failures stay pending for retry. |
 
 Episodes live under `docs/product/project-dreaming/episodes/` by default; candidate Markdown belongs to the owning project. Episode IDs distinguish attempts that reuse a session. Receipts and source fingerprints are stored per terminal episode and project. Broken or cyclic chains stay incomplete. Pending tasks resume from matching accepted output and tasks. Legacy successful outputs remain usable with completed tasks.
 
@@ -79,7 +79,7 @@ Instantiate `HarnessOrchestrator` with scope, project paths and an `IAgentRunner
 | `scope` | string | Yes | The objective for the current cycle | â€” |
 | `projectPaths` | string[] | Yes | Directories involved | â€” |
 | `agentRunner` | IAgentRunner | No | Runner implementation | Auto-detected |
-| `autoEvaluateDreaming` | boolean | Dispatch Dream Evaluator for newly created hypotheses after Review passes | false |
+| `autoEvaluateDreaming` | boolean | No | Evaluate new hypotheses during MEMORY | false |
 | `productDir` | string | No | Custom output directory for docs | `docs/product/` |
 
 ## BEST PRACTICES

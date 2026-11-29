@@ -3,8 +3,10 @@ import { Phase } from '../types'
 import { AbstractPhaseHandler, Reviewontext } from './AbstractPhaseHandler'
 import { ContextAssembler } from '../../context-assembler/ContextAssembler'
 import type { MemoryPayload } from '../../context-assembler/types'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { buildDreamingPrompt, dreamingFingerprint, validateDreamingReceipt } from '../../file-state/DreamingAnalysis'
 import { PhaseDecisionLogger } from '../services/PhaseDecisionLogger'
+import type { DreamingEpisode } from '../../file-state/DreamingEpisodeStore'
 import { DreamingHandoffs } from '../../file-state/DreamingHandoffs'
 import {
   buildDocsOrientationSection,
@@ -21,7 +23,7 @@ export class MemoryHandler extends AbstractPhaseHandler {
 
     // --skip-memory: bypass project-memory agent and jump straight to Phase F
     if (context.config.skipMemory) {
-      process.stdout.write(`[phase_memory] --skip-memory active — skipping project-memory\n`)
+      process.stdout.write(`[phase_memory] --skip-memory active — skipping Dreaming and project-memory\n`)
       return Phase.DEPLOY
     }
 
@@ -29,6 +31,9 @@ export class MemoryHandler extends AbstractPhaseHandler {
     if (planningSource.exists) {
       context.config.scope = planningSource.content
     }
+
+    const handoffDirectory = join(getProductDir(context), 'project-dreaming', 'handoffs')
+    await this.processLearning(context, handoffDirectory)
 
     const config = context.fsm.loadBootstrapConfig();
     const recentDecisions = context.fsm.loadRecentDecisions(20)
@@ -40,7 +45,7 @@ export class MemoryHandler extends AbstractPhaseHandler {
     )
 
     const handoffs = new DreamingHandoffs(
-      join(getProductDir(context), 'project-dreaming', 'handoffs'), context.workingDir, context.config.projectPaths,
+      handoffDirectory, context.workingDir, context.config.projectPaths,
     )
     const pending = handoffs.pending()
     const guidance = pending.length ? [
@@ -63,6 +68,63 @@ export class MemoryHandler extends AbstractPhaseHandler {
     PhaseDecisionLogger.logMemory(context.fsm, context.config.projectPaths)
 
     return Phase.DEPLOY
+  }
+
+  private async processLearning(context: Reviewontext, handoffDirectory: string): Promise<void> {
+    const store = context.dreaming
+    if (!store) return
+    const projectPaths = context.config.projectPaths.length ? context.config.projectPaths : ['.']
+    const roots = new Set(projectPaths.map(path => resolve(context.workingDir, path)))
+    for (const episode of store.list()) {
+      if (episode.closed && episode.review === 'PASS') {
+        await this.processEpisode(context, episode, roots, handoffDirectory)
+      }
+    }
+  }
+
+  private async processEpisode(context: Reviewontext, episode: DreamingEpisode, roots: Set<string>, handoffDirectory: string): Promise<void> {
+    const store = context.dreaming
+    if (!store) return
+    for (const project of episode.projects) {
+      if (!roots.has(project.root)) continue
+      const chain = store.learningChain(episode, project.root)
+      const fingerprint = dreamingFingerprint(chain.attempts)
+      if (!chain.error && project.analysis?.fingerprint === fingerprint && project.analysis.receipt.status !== 'incomplete') continue
+      let raw = ''
+      try {
+        if (chain.error) raw = JSON.stringify({ episode_id: episode.id, status: 'incomplete', reason: chain.error })
+        else {
+          const result = await context.invokeAgent({
+            agent: 'harness-kit:software-architect', skill: 'harness-kit:project-dreaming', mode: 'autonomous',
+            domain: episode.domain, workspacePath: project.root,
+            prompt: buildDreamingPrompt({ project: project.root, feature: episode.domain, episode_id: episode.id,
+              attempts: chain.attempts, handoff_directory: handoffDirectory }, false),
+          })
+          raw = result.success === false ? JSON.stringify({ episode_id: episode.id, status: 'incomplete', reason: result.raw || 'Dreaming runner failed.' }) : result.raw
+        }
+      } catch (error) {
+        console.warn('[project-dreaming] Post-acceptance review failed:', error)
+        raw = JSON.stringify({ episode_id: episode.id, status: 'incomplete', reason: error instanceof Error ? error.message : String(error) })
+      }
+      const receipt = validateDreamingReceipt(raw, project.root, episode.id, chain.attempts.map(attempt => attempt.id))
+      store.recordAnalysis(episode.id, project.root, fingerprint, receipt)
+      if (receipt.status === 'incomplete') context.fsm.appendDecision({ featureId: episode.featureId, decision: `Retry Project Dreaming for episode ${episode.id} in ${project.root}: ${receipt.reason}` })
+      if (!context.config.autoEvaluateDreaming || receipt.status !== 'recorded') continue
+      for (const hypothesis of receipt.hypotheses ?? []) {
+        if (hypothesis.disposition !== 'created') continue
+        try {
+          const result = await context.invokeAgent({
+            agent: 'harness-kit:software-architect', skill: 'harness-kit:dream-evaluator', mode: 'autonomous',
+            domain: episode.domain, workspacePath: project.root,
+            prompt: `Explicitly evaluate hypothesis ${hypothesis.id} in the current project using harness-kit:dream-evaluator. Use a fresh independent session and follow the paired evaluation contract. Do not run post-task Dreaming in either evaluation arm. Record the decision or a pending reason and retry trigger in the hypothesis record.`,
+          })
+          if (result.success === false) throw new Error(result.raw || 'Dream Evaluator runner failed.')
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error)
+          context.fsm.appendDecision({ featureId: episode.featureId, decision: `Retry Dream Evaluator for hypothesis ${hypothesis.id} in ${project.root}: ${reason}` })
+        }
+      }
+    }
   }
 
   private buildProjectMemoryPrompt(payload: MemoryPayload, context: Reviewontext): string {

@@ -296,7 +296,7 @@ IF feature's Score A >= ${scoreThresholdTL} AND Score B >= ${scoreThresholdAdv}
 1. `BACKLOG.md[feature]` (the active feature in backlog) → `Status: COMPLETED`, `Score (TL): A`, `Score (Adv): B`
 2. All feature tasks in `DEVELOPMENT-STATE.md` → `Current Phase: -`, `Status: COMPLETED`
 3. `DECISIONS.md` → `"Feature {ID} ACCEPTED — TL: {A}, Adv: {B}."`
-4. Delegate `harness-kit:project-dreaming` once per owning project and feature, including first-pass deliveries and reviews without classified findings. Supply the terminal episode and related rework attempts in chronological order, filtered by project and feature, retaining the attempt of each signal. Supply preserved task, session, test and event locators as well as reviewer findings; `review_reason` and observed impact are optional prioritization context. Check for broken or cyclic links and ambiguous ownership; keep affected analysis pending rather than attributing evidence incorrectly. Request and verify the [analysis receipt](../project-dreaming/references/CONTRACTS.md#analysis-receipt) against records in the owning project. Persist the verified result; log an incomplete analysis and its required input for retry without changing the acceptance decision. End this skill's review after candidate collection. The operator can request Dream Evaluator by project and ID, including for an existing hypothesis referred at release triage. The SDK separately supports explicit opt-in dispatch for newly created hypotheses. If an already validated legacy publish or withdrawal handoff is present, stage it for phase E under the [handoff contract](../project-dreaming/references/CONTRACTS.md#project-memory-handoff).
+4. Preserve the accepted episode, linked attempts and project-scoped evidence locators for Phase E.
 5. Delete stale `TDD-OUTPUT.json` after review processing
 6. → Phase D
 
@@ -394,7 +394,11 @@ IF no executable features remain → clear `activeFeatureId`, then Phase E
 DECISIONS.md → "Phase E: persisting project memory across configured project paths."
 ```
 
-**E2. MANDATORY — Delegate `project-memory` skill to `software-architect` agent (Autonomous Mode, no exceptions, no skipping):**
+**E2. Review accepted deliveries with Project Dreaming:**
+
+Delegate `harness-kit:project-dreaming` once per owning project and feature, including first-pass deliveries and reviews without classified findings. Supply the terminal episode and related rework attempts in chronological order, filtered by project and feature, retaining the attempt of each signal. Supply preserved task, session, test and event locators as well as reviewer findings; `review_reason` and observed impact are optional prioritization context. Check for broken or cyclic links and ambiguous ownership; keep affected analysis pending rather than attributing evidence incorrectly. Request and verify the [analysis receipt](../project-dreaming/references/CONTRACTS.md#analysis-receipt) against records in the owning project. Persist the verified result; log an incomplete analysis and its required input for retry without changing the acceptance decision. The operator can request Dream Evaluator by project and ID, including for an existing hypothesis referred at release triage. If an already validated legacy publish or withdrawal handoff is present, stage it for phase E under the [handoff contract](../project-dreaming/references/CONTRACTS.md#project-memory-handoff).
+
+**E3. MANDATORY — Delegate `project-memory` skill to `software-architect` agent (Autonomous Mode, no exceptions, no skipping):**
 
 ```
 inputs:
@@ -418,7 +422,7 @@ inputs:
     - PROHIBITED: Reading or modifying `docs/harness-history/`
 ```
 
-**E3. Transition:**
+**E4. Transition:**
 
 ```
 → DEPLOY. Delegate to `developer-devops` only when deployment is authorized by current repository/user rules. If Git staging, commit, or push is forbidden or deployment is skipped, record the skip and → HALTED without running those commands.

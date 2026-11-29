@@ -5,7 +5,7 @@ description: Independently evaluate a named Project Dreaming hypothesis against 
 
 # Dream Evaluator
 
-Orchestrate an independent, paired evaluation of one named hypothesis revision in a session separate from the proposing episode. An explicit operator request is the default entry point. A caller using the SDK may explicitly opt in to dispatching newly created hypotheses after Review passes. The owning project and hypothesis ID are required. The operator may also identify a distinct task, an existing evaluation to resume, or a triage referral for an existing hypothesis.
+Orchestrate an independent, paired evaluation of one named hypothesis revision in a session separate from the proposing episode. An explicit request is required and normally comes from the project operator. The owning project and hypothesis ID are required. The requester may also identify a distinct task, an existing evaluation to resume, or a triage referral for an existing hypothesis.
 
 Follow Stages 1–7 in order for a new evaluation, then report in Stage 9. Stage 8 is only for review of counterevidence to published guidance. Resume and withdrawal paths enter at the stage indicated below. The [hypothesis and state contracts](../project-dreaming/references/CONTRACTS.md) and [paired evaluation protocol](../project-dreaming/references/PAIRED-EVALUATION.md) govern the records and comparison; do not substitute this overview for those contracts.
 

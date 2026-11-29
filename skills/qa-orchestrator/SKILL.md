@@ -65,7 +65,7 @@ Selection order:
 2. Otherwise use the runner matching the controlling environment: Codex uses `codex-cli`, Claude Code uses `claude-cli`, Copilot uses `copilot-cli`, Cursor uses `cursor-cli`, Antigravity uses `antigravity-cli`, Kiro uses `kiro-cli`, and OpenCode uses `opencode-cli`.
 3. Never switch to another provider merely because its executable exists. Ask the user before using a non-matching runner because it may change credentials, billing, model behavior, and permissions.
 
-A CLI runner is compatible only when its exact executable resolves, its version probe succeeds, authentication is ready, and the execution context permits descendant processes. An SDK runner is compatible only when its package, required environment authentication, and runtime are available. Do not display secret values. If compatibility cannot be proved, enter `BLOCKED` or request a runner choice; never fall back to `claude-cli`.
+A CLI runner is compatible only when its exact executable resolves, its version probe succeeds, authentication is ready, and the execution context permits descendant processes. A package-based runner requires its package, runtime, and environment authentication. Do not display secret values. If compatibility cannot be proved, enter `BLOCKED` or request a runner choice; never fall back to `claude-cli`.
 
 QA phase invocations intentionally use `agent: ''`. `--agent` selects the outer runner; it must not select a provider-specific named sub-agent.
 
@@ -247,10 +247,7 @@ Treat `EPERM` or `EACCES` from the nested probe as a process-permission blocker.
 
 When project dependencies are missing, propose `npm install` using declared package manager. Do not infer another package manager.
 
-When `hrns` is unavailable, propose one source-checkout route:
-
-- global command: run `npm install`, `npm run build`, then `npm install -g .` in `sdk/`;
-- no global install: run `npm install` and `npm run build` in `sdk/`, then use `node dist/cli/run.js qa ...`.
+When `hrns` is unavailable, consult its installation documentation and propose one verified route for the current environment.
 
 Use `npx @romabeckman/hrns` only after confirming publication and user approval. Propose `npx playwright install chromium` only when Chromium is missing.
 
