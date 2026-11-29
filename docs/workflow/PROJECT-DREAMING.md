@@ -91,9 +91,9 @@ Dream Evaluator saves the original publication or withdrawal handoff and records
 
 For example, ask Project Dreaming to “triage pending hypotheses for <project-path> before this release.” To resume a publication, ask Dream Evaluator to “resume publication of <hypothesis-id> in <project-path>.” For a published rule with counterevidence, give Dream Evaluator the same project and ID plus the source and locator that contradict it.
 
-Explicit evaluation is the default. Review records accepted episodes, and Memory runs Dreaming on those episodes. Existing hypotheses can be referred through triage and evaluated by explicit request.
+In the autonomous workflow, Review records accepted episodes, and Memory runs Dreaming on those episodes. Existing hypotheses can be referred through triage and evaluated by explicit request.
 
-SDK users can opt in to evaluation of new hypotheses during Memory with `hrns run --auto-evaluate-dreaming` or `autoEvaluateDreaming: true` in `OrchestratorConfig`. The `--skip-memory` flag skips Dreaming, automatic evaluation, and Project Memory in that phase. [SDK CLI options](../../sdk/README.md)
+The SDK automatically evaluates newly recorded hypotheses during Memory in the Thinking and Deep Thinking CLI modes and in server jobs. In other CLI modes, opt in with `hrns run --auto-evaluate-dreaming`. To enable it programmatically, set `autoEvaluateDreaming: true` in `OrchestratorConfig`. The CLI flag `--skip-memory` skips the entire Memory phase, including Dreaming, automatic evaluation, and Project Memory. [SDK CLI options](../../sdk/README.md)
 
 ## Worked example
 
@@ -101,7 +101,7 @@ The hypothesis, test, and result below are illustrative.
 
 **Candidate hypothesis — `login-threshold-boundary`.** When the failed-attempt limit changes, test login immediately before and at the new limit. The prediction is that this test will catch a stale limit during RED. If the run without the guidance catches the same failure at the same point, the predicted gain is refuted for this comparison.
 
-**Test — `test_login_at_attempt_limit`.** For a limit of five, use two fresh login sessions so a successful login in the first case cannot reset the count in the second.
+**Test — `test_login_at_attempt_limit`.** For a limit of five, start each case with its own failed-attempt counter. For example, use a separate test account for each case if the counter is tracked per account.
 
 | Given | When | Then |
 | --- | --- | --- |
