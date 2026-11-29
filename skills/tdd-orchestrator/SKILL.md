@@ -52,6 +52,10 @@ Keep feature routing in its existing documents. Do not copy routing arrays into 
 
 ## Shared TDD workflow
 
+Keep a phase checkpoint in the task's existing session or run record with the task ID, current step, delegated agent IDs, returned results and evidence locators. Before advancing, check that the current step's required result has actually returned. In an interactive batch, finish Steps 5 and 6 for each delivery before starting the next delivery. A returned, verified selection with no applicable hypothesis or a documented future evaluation prerequisite completes dispatch for that delivery. A running delegation or an absent or invalid report keeps the phase pending and stops automatic advancement.
+
+At any step, an unexpected test failure requires delegated diagnosis before editing production code, fixtures or assertions. Preserve the failing command and output and wait for the diagnosis before choosing a correction. Expected failures establishing RED proceed to GREEN. If diagnosis cannot be delegated, record the blocked phase and required action.
+
 ### Step 1 — RED
 
 For an ordinary interactive task, before the first edit or test run, preserve a reconstructible starting snapshot of the owning project (code, tests, specifications and relevant local changes, including untracked inputs). A commit is sufficient when it reproduces those inputs. Preserve the active hypothesis records as of that same point for later comparison of IDs, revisions, terms and origins. Keep both locators with the task/session ID until Step 6. Capture the records without exposing their contents to test selection. If capture is unavailable, record the gap and continue TDD. In a paired evaluation session, use the evaluator-provided starting copy and skip this capture.
@@ -80,6 +84,7 @@ IF all tests pass → proceed to Step 4
 
 IF any test fails:
     1. Route diagnosis to the developer-debugging agent BEFORE attempting any fix
+       Wait for the diagnostic report and record its locator before changing code or tests.
     2. Follow 4 debugging phases: Root Cause → Pattern Analysis → Hypothesis → Implementation
     3. Fix production code through this tdd-orchestrator RED/GREEN/REFACTOR workflow
        IRON LAW: never change tests to force passing unless test was conceptually wrong
