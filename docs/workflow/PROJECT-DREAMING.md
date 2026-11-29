@@ -61,6 +61,8 @@ Suppose a team adds a limit of three consecutive failed login attempts. A test c
 
 Project Dreaming saves the hypothesis with its ID and the evidence that prompted it. Project Memory can update the feature documentation to reflect the completed login change. The proposed testing guidance stays in the learning record while it awaits evaluation.
 
+Use the ID returned by Project Dreaming to find the candidate in the owning project's `docs/harness-history/learning/active/<id>.md`. The record contains its condition, proposed test decision, prediction, and origin evidence. A `no_hypothesis` result has no candidate to evaluate. An `incomplete` result identifies the missing evidence needed to resume the review.
+
 ## Evaluate a hypothesis on request
 
 Open a fresh session and give the evaluator the owning project and hypothesis ID. In Codex, for example:
@@ -68,6 +70,8 @@ Open a fresh session and give the evaluator the owning project and hypothesis ID
 > Use `$dream-evaluator` to evaluate the hypothesis `login-threshold-boundary` in the login project.
 
 The evaluator reads the saved record and selects an applicable task distinct from the original delivery. For example, it can ask both TDD sessions to change the default limit from three to five in their own copies of the project. The task need not have a Jira issue or a planned feature, but the comparison and its evidence must apply to the owning feature. The simulated code change stays in the evaluation copies.
+
+Provide the project path and hypothesis ID. Optionally provide a distinct applicable task. The evaluator prepares the comparison, including matched copies and independent verification. If it cannot obtain a suitable task, independent sessions, or a comparable starting snapshot, it reports the missing prerequisite and a next action; the candidate remains pending.
 
 Before seeing results, the evaluator freezes the hypothesis revision and decision criteria. Both sessions start from the same code and requirements; only one receives the proposed guidance. An independent verifier checks the first submissions, RED evidence, and in-scope and boundary controls. If both sessions catch the same failure at the same point, the comparison has shown no gain on that measure; validation on a tied primary result requires a predeclared, observed process gain.
 
@@ -77,11 +81,15 @@ If the evidence confirms the expected gain and the controls pass, Dream Evaluato
 
 If the hypothesis is refuted or the evidence is inconclusive, the evaluator records what happened. If a suitable scenario or comparable starting point is still missing, the hypothesis stays pending.
 
+Read the hypothesis record for the frozen criteria, results, and decision. Published and refuted records are in `docs/harness-history/learning/archived/`; validated guidance awaiting publication remains active. Check the feature document's `## RED guidance` for a confirmed publication.
+
 ## Triage at release review
 
 The project operator asks Project Dreaming to triage active hypotheses, pending handoffs, and published guidance with reported counterevidence or changed sources. Include affected features without recent deliveries. Project Dreaming records the disposition and next action or trigger on each affected record. The operator can pass the owning project and the same hypothesis ID to Dream Evaluator to evaluate an existing candidate, resume publication, or review counterevidence for withdrawal.
 
 Dream Evaluator saves the original publication or withdrawal handoff and records its locator in the hypothesis. To resume in a fresh session, use the same project and hypothesis ID. The evaluator checks the canonical state and recovers or retries the operation using that handoff. The archived hypothesis retains the decision, handoff locator, and verified receipt.
+
+For example, ask Project Dreaming to “triage pending hypotheses for <project-path> before this release.” To resume a publication, ask Dream Evaluator to “resume publication of <hypothesis-id> in <project-path>.” For a published rule with counterevidence, give Dream Evaluator the same project and ID plus the source and locator that contradict it.
 
 Explicit evaluation is the default. Review records accepted episodes, and Memory runs Dreaming on those episodes. Existing hypotheses can be referred through triage and evaluated by explicit request.
 
@@ -100,7 +108,7 @@ The hypothesis, test, and result below are illustrative.
 | Four failed attempts | The user enters the correct password | Login succeeds |
 | Five failed attempts | The user enters the correct password | Login is blocked |
 
-**Example evaluation result.** In the starting code, login still blocks after three failed attempts. The run with the guidance writes the boundary test and exposes the stale limit during RED. The run without the guidance checks only the case after five failed attempts, which also passes with the old limit. If the evaluator verifies this difference and the comparison controls pass, the guidance can be published in the feature document.
+**Example evaluation result.** The new limit is five, but the starting code still blocks after three failures. The baseline tests a correct password after five failures and observes a block, so its RED test passes with the stale limit. The variant also tests a correct password after four failures. That test fails because the old limit blocks it. If the verifier confirms these first RED results and the comparison controls pass, the guidance can be published in the feature document.
 
 ### Published RED guidance
 

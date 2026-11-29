@@ -34,6 +34,8 @@ For interactive use, enter these commands in your AI coding tool with the Harnes
 | Probe edge cases and security | `adversarial-qa` | `harness-qa` |
 | Validate acceptance behavior against a running application | `qa-orchestrator` | main agent coordinates runtime QA |
 | Run the complete backlog loop | `autonomous-orchestrator` | orchestrator delegates specialists |
+| Propose test-selection hypotheses from a delivery | `project-dreaming` | `software-architect` |
+| Evaluate a recorded hypothesis | `dream-evaluator` | `software-architect` |
 | Record a run | `harness-tracer` | `meta-harness-agent` |
 | Compare harness runs | `harness-evaluator` | `meta-harness-agent` |
 | Propose a skill improvement | `meta-harness` | `meta-harness-agent` |
@@ -171,6 +173,8 @@ Evidence: src/diagnose/__tests__/DiagnoseService.test.ts, "reuses the trace ID r
 
 After final validation in interactive TDD, review each worked project and feature once. In the autonomous loop, Memory runs Dreaming for features accepted in Phase C. Provide the session or episode ID, project-relative test and event locators, decisions, and command/results when available; include related rework attempts. A known trigger, review classification, observed impact, and scheduled future task help prioritize inspection but are not required. One verifiable episode can support zero, one, or several distinct falsifiable test-selection, ordering, or reuse hypotheses. Use `no_hypothesis` with inspected sources and a specific reason when evidence shows no testable decision; use `incomplete` when a necessary source or owner cannot be verified. Keep review limited to task sources and targeted feature/queue checks for deduplication. Use the returned hypothesis ID to start an independent evaluation when appropriate.
 
+For a recorded candidate, use the ID in the Dreaming report or inspect `docs/harness-history/learning/active/<id>.md` in the owning project. If the report says `no_hypothesis`, there is no candidate to evaluate. If it says `incomplete`, supply the missing evidence or action before retrying Dreaming.
+
 ```text
 /harness-kit:dream-evaluator
 Project: /path/to/owning/project
@@ -178,6 +182,10 @@ Hypothesis: login-threshold-boundary
 ```
 
 Dream Evaluator selects a distinct task, compares isolated TDD runs, and invokes Project Memory only for a supported publication or withdrawal. Reinvoke the evaluator with the same ID to resume an existing attempt or retry a validated publication.
+
+Run the evaluation in a fresh session with the owning project and ID. A distinct applicable task is optional input. The evaluator selects one when possible and prepares the matched copies and independent checks. If a task, independent sessions, or comparable starting point is unavailable, it reports the missing prerequisite and keeps the candidate pending.
+
+Inspect the evaluation and outcome in the hypothesis record. Validated guidance is published in the owning feature's `## RED guidance` section after verification. Published or refuted records are under `docs/harness-history/learning/archived/`. An inconclusive attempt records its evidence gap and any next trigger.
 
 At release review, the project operator invokes `project-dreaming` with the owning project and release scope to [triage pending hypotheses and guidance](PROJECT-DREAMING.md#triage-at-release-review).
 
