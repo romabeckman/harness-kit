@@ -27,8 +27,8 @@ interface Evidence {
 export function refinementForPrompt(prompt: string, contractText?: string): string {
   const evidence = JSON.parse(prompt.match(/^<refinement_evidence>\s*([\s\S]*?)\s*<\/refinement_evidence>/m)![1]) as Evidence[]
   const contract = contractText ?? readFileSync(resolve(__dirname, '../../../skills/pbb-design/references/output-contract.md'), 'utf8')
-  const example = contract.split('```markdown\n')[1].split('\n```')[0]
-  const clean = example.split('## 9. Open Questions')[0]
+  const example = contract.replace(/\r\n/g, '\n').split('```markdown\n')[1].split('\n```')[0]
+  const clean = ('# Product Backlog Building Project Context\n\n<!-- ORIGINAL_SCOPE -->\n\n' + example).split('## 9. Open Questions')[0]
     .replace(/Decision refs: \[[^\]]*\]/g, 'Decision refs: []')
     .replace('| PBI01 | FN01 | PE01 | PR01 | EX01 | Q01 |', '| PBI01 | FN01 | PE01 | PR01 | EX01 | [] |')
     .replace('| PBI02 | FN01 | PE01 | PR01 | EX01 | Q01, Q02 |', '| PBI02 | FN01 | PE01 | PR01 | EX01 | [] |')

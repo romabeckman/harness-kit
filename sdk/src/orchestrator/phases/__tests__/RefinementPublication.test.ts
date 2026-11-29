@@ -12,7 +12,7 @@ import { refinementForPrompt, writeQuestionsForPrompt, writeRefinementForPrompt 
 
 const { input, editor } = vi.hoisted(() => ({ input: vi.fn(), editor: vi.fn() }))
 vi.mock('@inquirer/prompts', () => ({ input, editor }))
-const contract = readFileSync(resolve(__dirname, '../../../../../skills/pbb-design/references/output-contract.md'), 'utf8')
+const contract = readFileSync(resolve(__dirname, '../../../../../skills/pbb-design/references/output-contract.md'), 'utf8').replace(/\r\n/g, '\n')
 const example = contract.split('```markdown\n')[1].split('\n```')[0] + '\n\n## Frontend Screens & Visualization\nNone identified.\n'
 const directories: string[] = []
 afterEach(() => {
@@ -45,6 +45,29 @@ function createContext(refinement: (prompt: string) => string = refinementForPro
 }
 
 describe('refinement publication', () => {
+  it('injects the original scope into the agent placeholder when publishing', async () => {
+    vi.mocked(input).mockResolvedValue('')
+    const context = createContext(prompt => {
+      expect(prompt).toContain('<!-- ORIGINAL_SCOPE -->')
+      return refinementForPrompt(prompt)
+    })
+    context.config.scope = 'Original scope with $& and {{value}}'
+    await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
+    const output = context.fsm.loadRefinement()
+    expect(output).toContain(context.config.scope)
+    expect(output).not.toContain('<!-- ORIGINAL_SCOPE -->')
+  })
+
+  it('rejects missing or duplicated scope placeholders and falls back to the original scope', async () => {
+    vi.mocked(input).mockResolvedValue('')
+    for (const replacement of ['', '<!-- ORIGINAL_SCOPE -->\n<!-- ORIGINAL_SCOPE -->']) {
+      const context = createContext(prompt => refinementForPrompt(prompt).replace('<!-- ORIGINAL_SCOPE -->', replacement))
+      await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
+      expect(context.invokeAgent.mock.calls.filter(([args]) => args.phaseKey === 'refinement_consolidation')).toHaveLength(2)
+      expect(context.fsm.loadRefinement()).toContain('## Scope\n\nScope')
+    }
+  })
+
   it('advances to Bootstrap without publishing an invented approval', async () => {
     vi.mocked(input).mockResolvedValue('')
     const context = createContext(() => example)
@@ -111,7 +134,7 @@ describe('refinement publication', () => {
       expect(consolidation[1][0]).not.toHaveProperty('session')
     }
     expect(corrected).toContain('Resolved answer: Keep both views')
-    expect(context.fsm.loadRefinement()).toBe(corrected.trim())
+    expect(context.fsm.loadRefinement()).toBe(corrected.replace('<!-- ORIGINAL_SCOPE -->', 'Original scope:\n\n~~~\nScope\n~~~').trim())
   })
 
   it('preserves the recorded scope and continues when the correction agent fails', async () => {
@@ -248,7 +271,7 @@ describe('refinement publication', () => {
       { id: 4, answer: 'Unresolved', answeredBy: 'unresolved', status: 'Unknown' },
       { id: 5, answer: 'Additional context', answeredBy: 'human', status: 'Human validated' },
     ])
-    expect(context.fsm.loadRefinement()).toBe(refinementForPrompt(prompt).trim())
+    expect(context.fsm.loadRefinement()).toBe(refinementForPrompt(prompt).replace('<!-- ORIGINAL_SCOPE -->', 'Original scope:\n\n~~~\nScope\n~~~').trim())
   })
 
   it('publishes a valid draft as written and cleans up its staging file', async () => {
@@ -265,9 +288,9 @@ describe('refinement publication', () => {
       return candidate
     })
     await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
-    expect(context.fsm.saveRefinement).toHaveBeenCalledExactlyOnceWith(candidate)
+    expect(context.fsm.saveRefinement).toHaveBeenCalledExactlyOnceWith(candidate.replace('<!-- ORIGINAL_SCOPE -->', 'Original scope:\n\n~~~\nScope\n~~~'))
     expect(existsSync(draftPath)).toBe(false)
-    expect(readFileSync(join(context.config.productDir, 'REFINEMENT.md'), 'utf8')).toBe(candidate)
+    expect(readFileSync(join(context.config.productDir, 'REFINEMENT.md'), 'utf8')).toBe(candidate.replace('<!-- ORIGINAL_SCOPE -->', 'Original scope:\n\n~~~\nScope\n~~~'))
   })
 
   it('rejects duplicate numeric question IDs instead of conflating decisions', async () => {

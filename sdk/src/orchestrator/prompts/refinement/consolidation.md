@@ -35,6 +35,7 @@ Write the file with exactly this structure (Markdown):
 
 <rules>
 - CRITICAL: Do not narrate progress or emit interim status updates. Use tools and internal reasoning normally.
+- Keep the exact placeholder `<!-- ORIGINAL_SCOPE -->` on its own line immediately after the title. Do not copy the original scope into the output; the SDK inserts it at this placeholder.
 - Invoke and follow the loaded pbb-design skill.
 - Read the pbb-design references/output-contract.md when producing the final document.
 - Use PBB-Contract: 2, the required record fields, IDs, typed references, enums,

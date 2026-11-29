@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { validatePbbContract, type RefinementEvidence } from '../PbbContract'
 
-const contract = readFileSync(resolve(__dirname, '../../../../../skills/pbb-design/references/output-contract.md'), 'utf8')
+const contract = readFileSync(resolve(__dirname, '../../../../../skills/pbb-design/references/output-contract.md'), 'utf8').replace(/\r\n/g, '\n')
 const example = contract.split('```markdown\n')[1].split('\n```')[0] + '\n\n## Frontend Screens & Visualization\nNone identified.\n'
 const evidence: RefinementEvidence[] = [
   { id: 1, question: 'Which capability should ship first?', recommendation: 'Show levels in the list before offering the filter.', answer: 'Show levels in the list first, then add the filter.', answeredBy: 'human', status: 'Human validated' },

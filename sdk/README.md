@@ -327,7 +327,7 @@ The generated refinement uses `PBB-Contract: 2`. Each PBI links its outcome, evi
 > [!TIP]
 > `--skip-memory` skips Phase E, including Project Dreaming, automatic hypothesis evaluation, and Project Memory. Review still runs unless `--skip-validation` is set.
 
-> Use `--auto-evaluate-dreaming` or `autoEvaluateDreaming: true` in `OrchestratorConfig` to evaluate new hypotheses during Memory.
+> Thinking and Deep Thinking automatically evaluate new Dreaming hypotheses during Memory. Use `--auto-evaluate-dreaming` for other CLI modes, or `autoEvaluateDreaming: true` in `OrchestratorConfig`.
 
 > [!TIP]
 > `--skip-deploy` skips the git stage/commit/push step. Useful when you want the orchestrator to finish implementation without touching version control.

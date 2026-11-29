@@ -19,7 +19,7 @@ When `REWORK-LOG.md` exists, extract its findings before other task work and use
 - In Step 1, translate the Given-When-Then scenarios for the selected tasks into executable tests. Keep the original `004` scenario IDs when applying published guidance and respect the intent and boundaries of `003` and `004`.
 - In Step 2, implement only the selected tasks in the order and with the dependencies defined by the tactical design.
 - If an applicable specification requires a business decision, return the affected behavior to refinement with its task, scenario, and source. Continue independent tasks with established requirements, leave affected tasks incomplete, and apply the existing acceptance and failed-output gates.
-- After Step 4, continue to Step 6. The autonomous orchestrator handles post-acceptance Dreaming and documentation in its own phases.
+- After Step 4, follow the autonomous completion route in the main skill. The autonomous orchestrator handles post-acceptance Dreaming and documentation in its own phases.
 
 ## Step 6 — Machine-readable output
 

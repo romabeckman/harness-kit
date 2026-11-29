@@ -10,7 +10,7 @@ description: Run test-driven development in interactive sessions or under the au
 - Use [Autonomous TDD](references/AUTONOMOUS.md) when invoked by the autonomous orchestrator or explicitly asked to run in autonomous mode.
 - Otherwise use [Interactive TDD](references/INTERACTIVE.md).
 
-Read the selected mode reference and follow the shared workflow below. Open the linked Memory sections at the indicated steps.
+Read the selected mode reference and follow the steps below. This document routes every phase; the mode-specific references supply the detailed procedures.
 
 ## Project context
 
@@ -54,7 +54,9 @@ Keep feature routing in its existing documents. Do not copy routing arrays into 
 
 ### Step 1 — RED
 
-After routing the feature and loading the applicable requirements, follow [Published guidance before RED](references/MEMORY.md#published-guidance-before-red). Choose tests according to the selected mode.
+For an ordinary interactive task, before the first edit or test run, preserve a reconstructible starting snapshot of the owning project (code, tests, specifications and relevant local changes, including untracked inputs). A commit is sufficient when it reproduces those inputs. Preserve the active hypothesis records as of that same point for later comparison of IDs, revisions, terms and origins. Keep both locators with the task/session ID until Step 6. Capture the records without exposing their contents to test selection. If capture is unavailable, record the gap and continue TDD. In a paired evaluation session, use the evaluator-provided starting copy and skip this capture.
+
+After routing the feature and loading the applicable requirements, follow [Published guidance before RED](references/RED-GUIDANCE.md#published-guidance-before-red). Choose tests according to the selected mode.
 
 - Use test framework and commands from `.digest.md`; consult `docs/adr/TESTS.md` only when digest detail is missing or ambiguous
 - Create test structure (unit / integration / functional)
@@ -86,7 +88,18 @@ IF any test fails:
 
 ### Step 4 — Final validation
 
-Run the full suite one last time before declaring completion. Require all tests to pass and report the actual command and verified output. Follow [Evidence at final validation](references/MEMORY.md#evidence-at-final-validation) for observed RED guidance decisions, then use the selected mode’s post-validation instructions.
+Run the full suite one last time before declaring completion. Require all tests to pass and report the actual command and verified output. Follow [Evidence at final validation](references/RED-GUIDANCE.md#evidence-at-final-validation) for observed guidance decisions.
+
+### Step 5 — Interactive review and documentation
+
+If Dream Evaluator designated this session as a paired evaluation arm, return the first submission, observed RED evidence and validation result to the evaluator here. End the session before post-task delegation. For an autonomous arm, include any machine-readable output required by its caller in that submission.
+
+In interactive mode only, after Step 4 passes, delegate and follow [Memory and Dreaming](references/MEMORY.md). Wait for its report; preserve the verified engineering result and identify any incomplete review. Then proceed to Step 6 even if the review is incomplete. In autonomous mode, skip this step; the autonomous caller owns post-acceptance review and documentation.
+
+### Step 6 — Mode-specific completion
+
+- **Interactive:** After Step 5, start a separate independent subagent and follow [Dream Evaluation](references/DREAM-EVALUATION.md). Wait for its report and report outcomes or pending actions before closing.
+- **Autonomous:** Follow [Machine-readable output](references/AUTONOMOUS.md#step-6--machine-readable-output) and return the handoff to the autonomous caller. Do not run the interactive Memory or Dream Evaluation procedures.
 
 ## Shared constraints
 

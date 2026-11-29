@@ -79,7 +79,7 @@ Instantiate `HarnessOrchestrator` with scope, project paths and an `IAgentRunner
 | `scope` | string | Yes | The objective for the current cycle | â€” |
 | `projectPaths` | string[] | Yes | Directories involved | â€” |
 | `agentRunner` | IAgentRunner | No | Runner implementation | Auto-detected |
-| `autoEvaluateDreaming` | boolean | No | Evaluate new hypotheses during MEMORY | false |
+| `autoEvaluateDreaming` | boolean | No | Evaluate new hypotheses during MEMORY; CLI thinking and deep_thinking enable this automatically | false |
 | `productDir` | string | No | Custom output directory for docs | `docs/product/` |
 
 ## BEST PRACTICES
@@ -109,3 +109,5 @@ REQUIRED: Summarize completed work and review focus in `TDD-OUTPUT.json.develope
 - [**ARCHITECTURE.md**](../../adr/ARCHITECTURE.md): Architectural decisions like Ports and Adapters.
 - [**TESTS.md**](../../adr/TESTS.md): Test documentation.
 - [SDK diagnosis](../agents/SDK_DIAGNOSE.md): Post-trace episode processing and handoff queue.
+
+Refinement consolidation requires an original-scope placeholder after the document title. The SDK inserts the original scope after validating the staged PBB draft; a missing or duplicated placeholder triggers correction and the usual fallback.

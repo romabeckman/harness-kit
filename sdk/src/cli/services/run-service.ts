@@ -37,6 +37,7 @@ interface ResolvedMode {
   skipValidation: boolean
   skipMemory: boolean
   enableRefinement: boolean
+  autoEvaluateDreaming: boolean
 }
 
 /**
@@ -48,15 +49,15 @@ interface ResolvedMode {
 export function resolveMode(mode?: RunMode): ResolvedMode {
   switch (mode) {
     case RunMode.QUICK:
-      return { complexity: Complexity.LOW, skipValidation: true, skipMemory: false, enableRefinement: false }
+      return { complexity: Complexity.LOW, skipValidation: true, skipMemory: false, enableRefinement: false, autoEvaluateDreaming: false }
     case RunMode.FAST:
-      return { complexity: Complexity.LOW, skipValidation: false, skipMemory: false, enableRefinement: false }
+      return { complexity: Complexity.LOW, skipValidation: false, skipMemory: false, enableRefinement: false, autoEvaluateDreaming: false }
     case RunMode.THINKING:
-      return { complexity: Complexity.LOW, skipValidation: false, skipMemory: false, enableRefinement: true }
+      return { complexity: Complexity.LOW, skipValidation: false, skipMemory: false, enableRefinement: true, autoEvaluateDreaming: true }
     case RunMode.DEEP_THINKING:
-      return { complexity: Complexity.HIGH, skipValidation: false, skipMemory: false, enableRefinement: true }
+      return { complexity: Complexity.HIGH, skipValidation: false, skipMemory: false, enableRefinement: true, autoEvaluateDreaming: true }
     default:
-      return { complexity: Complexity.AUTO, skipValidation: false, skipMemory: false, enableRefinement: true }
+      return { complexity: Complexity.AUTO, skipValidation: false, skipMemory: false, enableRefinement: true, autoEvaluateDreaming: false }
   }
 }
 
@@ -327,7 +328,7 @@ export async function cmdRun(cwd: string, runArgs: string[], isFromInit?: boolea
     skipMemory,
     skipDeploy,
     enableRefinement,
-    autoEvaluateDreaming: parsed.autoEvaluateDreaming,
+    autoEvaluateDreaming: resolved.autoEvaluateDreaming || !!parsed.autoEvaluateDreaming,
   });
 
   if (action === "resume") {
