@@ -150,11 +150,11 @@ Execution contract:
 2. GREEN: implement the smallest code that passes.
 3. REFACTOR: improve structure while keeping tests green.
 4. Validate: run required targeted and regression checks.
-5. In interactive mode, review each worked project and feature with `project-dreaming` after final validation, then invoke `project-memory` when applicable. Forward validated handoffs and return publication or withdrawal receipts to Dreaming for verification.
+5. In interactive mode, review each worked project and feature with `project-dreaming` after final validation, then invoke `project-memory` when applicable. Evaluate recorded hypotheses in a separate operator session.
 
 If tests fail unexpectedly, route diagnosis to `developer-debugging`. That agent proves root cause and hands off; it does not implement the final fix.
 
-Autonomous mode writes `docs/specs/{domain}/TDD-OUTPUT.json`. It does not emit interactive progress blocks.
+Autonomous TDD follows the caller's reporting contract and keeps console output minimal. The autonomous orchestrator supplies the `docs/specs/{domain}/TDD-OUTPUT.json` contract.
 
 Both modes consult the selected feature's `## RED guidance` before writing tests. Check applicability, current sources, and equivalent coverage. In autonomous mode the tactical design and existing scenario IDs still govern the work. The optional `orientation_use` field records decisions when observed.
 
@@ -169,7 +169,15 @@ Feature: feature:sdk_diagnose
 Evidence: src/diagnose/__tests__/DiagnoseService.test.ts, "reuses the trace ID reserved for a retry"
 ```
 
-After final validation in interactive TDD, review each worked project and feature once; in the autonomous loop, review follows Phase C acceptance. Provide the session or episode ID, project-relative test and event locators, decisions, and command/results when available; include related rework attempts. A known trigger, review classification, observed impact, and scheduled future task help prioritize inspection but are not required. One verifiable episode can support zero, one, or several distinct falsifiable test-selection, ordering, or reuse hypotheses. Use `no_hypothesis` with inspected sources and a specific reason when evidence shows no testable decision; use `incomplete` when a necessary source or owner cannot be verified. Keep review limited to task sources and targeted feature/queue checks for deduplication. A separate evaluator compares paired runs on a distinct task. Only validated guidance goes to Project Memory; TDD uses it after publication is verified in the feature document. Reinvoke Dreaming with the same hypothesis ID when a result arrives, publication needs a retry, or new evidence changes the analysis.
+After final validation in interactive TDD, review each worked project and feature once; in the autonomous loop, review follows Phase C acceptance. Provide the session or episode ID, project-relative test and event locators, decisions, and command/results when available; include related rework attempts. A known trigger, review classification, observed impact, and scheduled future task help prioritize inspection but are not required. One verifiable episode can support zero, one, or several distinct falsifiable test-selection, ordering, or reuse hypotheses. Use `no_hypothesis` with inspected sources and a specific reason when evidence shows no testable decision; use `incomplete` when a necessary source or owner cannot be verified. Keep review limited to task sources and targeted feature/queue checks for deduplication. Use the returned hypothesis ID to start an independent evaluation when appropriate.
+
+```text
+/harness-kit:dream-evaluator
+Project: /path/to/owning/project
+Hypothesis: login-threshold-boundary
+```
+
+Dream Evaluator selects a distinct task, compares isolated TDD runs, and invokes Project Memory only for a supported publication or withdrawal. Reinvoke the evaluator with the same ID to resume an existing attempt or retry a validated publication.
 
 ## Flow 4: review
 

@@ -1,0 +1,123 @@
+# Project Dreaming
+
+Project Dreaming helps a team turn lessons from a software delivery into guidance about which tests to choose next time. A delivery provides the evidence for a hypothesis. If you want to test that hypothesis, you can ask Dream Evaluator to compare two isolated TDD runs. When the comparison confirms the expected benefit, the guidance can become part of the feature documentation.
+
+```mermaid
+flowchart TD
+    subgraph Delivery["1 · Normal delivery"]
+        T["TDD Orchestrator implements and verifies the change"]
+        D["Project Dreaming reviews the feature's<br/>requirements, tests, code, and results"]
+        H["Project Dreaming records candidate hypotheses<br/>and their verifiable origins"]
+        X["Project Dreaming reports no hypothesis<br/>or missing evidence"]
+        M1["Project Memory updates delivery<br/>documentation when needed"]
+
+        T --> D
+        D -->|Supported decision| H
+        D -->|No decision or incomplete review| X
+        D --> M1
+    end
+
+    subgraph Evaluation["2 · Evaluation on request in a fresh session"]
+        U["Operator requests Dream Evaluator<br/>with the project and hypothesis ID"]
+        E["Dream Evaluator selects a distinct task and<br/>freezes the revision and decision criteria"]
+        C["Dream Evaluator prepares matched copies<br/>and in-scope and boundary controls"]
+        A["TDD Orchestrator · baseline<br/>Task without the candidate guidance"]
+        B["TDD Orchestrator · variant<br/>Same task with the candidate guidance"]
+        I["Independent verifier checks first submissions,<br/>RED evidence, and controls"]
+        V{"Dream Evaluator decides<br/>from the frozen criteria"}
+        M2["Project Memory checks the handoff and<br/>publishes validated RED guidance"]
+        P{"Dream Evaluator verifies the receipt<br/>and published guidance"}
+        S["Dream Evaluator records the receipt<br/>and archives the published revision"]
+        Q["Dream Evaluator keeps the validated revision<br/>pending and records a retry trigger"]
+        R["Dream Evaluator records refutation<br/>or an inconclusive result"]
+        W["Dream Evaluator reports missing prerequisites<br/>and leaves the candidate pending"]
+
+        U --> E
+        E -->|Prerequisites available| C
+        E -->|Task or prerequisites unavailable| W
+        C --> A
+        C --> B
+        A --> I
+        B --> I
+        I --> V
+        V -->|Validated| M2
+        M2 -->|Written or already current| P
+        M2 -->|Conflict or interruption| Q
+        P -->|Verified| S
+        P -->|Not verified| Q
+        V -->|Refuted or inconclusive| R
+    end
+
+    H -.->|Separate explicit request| U
+    S --> N["Future TDD Orchestrator runs check<br/>the published guidance before RED"]
+    N -.->|Next delivery can produce new evidence| T
+```
+
+## From delivery to hypothesis
+
+Suppose a team adds a limit of three consecutive failed login attempts. A test checks that the system rejects a correct password once the limit is reached. If the test fails before the change and passes after it, those results show what the test caught. Project Dreaming can review the requirement, test, implementation, and recorded results and propose a hypothesis.
+
+> When the login attempt limit changes, testing the exact point where login is blocked may catch a regression before review.
+
+Project Dreaming saves the hypothesis with its ID and the evidence that prompted it. Project Memory can update the feature documentation to reflect the completed login change. The proposed testing guidance stays in the learning record while it awaits evaluation.
+
+## Evaluate a hypothesis on request
+
+Open a fresh session and give the evaluator the owning project and hypothesis ID. In Codex, for example:
+
+> Use `$dream-evaluator` to evaluate the hypothesis `login-threshold-boundary` in the login project.
+
+The evaluator reads the saved record and selects an applicable task distinct from the original delivery. For example, it can ask both TDD sessions to change the default limit from three to five in their own copies of the project. The task need not have a Jira issue or a planned feature, but the comparison and its evidence must apply to the owning feature. The simulated code change stays in the evaluation copies.
+
+Before seeing results, the evaluator freezes the hypothesis revision and decision criteria. Both sessions start from the same code and requirements; only one receives the proposed guidance. An independent verifier checks the first submissions, RED evidence, and in-scope and boundary controls. If both sessions catch the same failure at the same point, the comparison has shown no gain on that measure; validation on a tied primary result requires a predeclared, observed process gain.
+
+## When guidance becomes project memory
+
+If the evidence confirms the expected gain and the controls pass, Dream Evaluator marks the hypothesis as validated and asks Project Memory to check the evidence and publish the guidance in the feature document's `RED guidance` section. The evaluator verifies the actual publication before recording it as published. If publication conflicts or is interrupted, the validated revision remains pending for retry. Future TDD runs can then consult the guidance before choosing tests for a relevant change.
+
+If the hypothesis is refuted or the evidence is inconclusive, the evaluator records what happened. If a suitable scenario or comparable starting point is still missing, the hypothesis stays pending.
+
+## Worked example
+
+The hypothesis, test, and result below are illustrative.
+
+**Candidate hypothesis — `login-threshold-boundary`.** When the failed-attempt limit changes, test login immediately before and at the new limit. The prediction is that this test will catch a stale limit during RED. If the run without the guidance catches the same failure at the same point, the predicted gain is refuted for this comparison.
+
+**Test — `test_login_at_attempt_limit`.** For a limit of five, use two fresh login sessions so a successful login in the first case cannot reset the count in the second.
+
+| Given | When | Then |
+| --- | --- | --- |
+| Four failed attempts | The user enters the correct password | Login succeeds |
+| Five failed attempts | The user enters the correct password | Login is blocked |
+
+**Example evaluation result.** In the starting code, login still blocks after three failed attempts. The run with the guidance writes the boundary test and exposes the stale limit during RED. The run without the guidance checks only the case after five failed attempts, which also passes with the old limit. If the evaluator verifies this difference and the comparison controls pass, the guidance can be published in the feature document.
+
+### Published RED guidance
+
+Project Memory publishes the validated guidance in the login feature document, `docs/feature/LOGIN.md` in this example. The TDD Orchestrator reads its `## RED guidance` section before choosing tests for a relevant change. The hypothesis and evaluation results stay in the learning history, and the experiment's test stays in its evaluation copy.
+
+````markdown
+# Login
+
+A correct password is accepted before the attempt limit and blocked once the limit is reached.
+
+## RED guidance
+
+```json
+[
+  {
+    "id": "login-threshold-boundary",
+    "revision": 1,
+    "applies_when": "The task changes the failed login attempt limit.",
+    "action": "Use separate login sessions to test a correct password one failure below the new limit and at the limit.",
+    "skip_when": "Existing tests already cover both sides of the new limit.",
+    "sources": [
+      {
+        "path": "docs/feature/LOGIN.md",
+        "locator": "A correct password is accepted before the attempt limit and blocked once the limit is reached."
+      }
+    ]
+  }
+]
+```
+````

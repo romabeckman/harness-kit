@@ -119,7 +119,7 @@ Verdicts:
 
 The `PASS` requirements above describe the plugin workflow. In SDK runs, the review gate decides from reviewer scores, HIGH/CRITICAL vulnerability findings, and crashes; a missing or invalid `TDD-OUTPUT.json` is reported to reviewers but is not a separate acceptance gate. Reviewers independently verify the available work and evidence.
 
-After `PASS`, delegate `project-dreaming` once per owning project and feature, including first-pass deliveries. Supply the accepted episode, related attempts, and available project-scoped evidence locators. Verify its analysis receipt; log incomplete analysis for retry without changing the acceptance decision. Stage validated publication or withdrawal handoffs for Phase E.
+After `PASS`, delegate `project-dreaming` once per owning project and feature, including first-pass deliveries. Supply the accepted episode, related attempts, and available project-scoped evidence locators. Verify its analysis receipt; log incomplete analysis for retry without changing the acceptance decision. Evaluate candidates through a separate explicit Dream Evaluator invocation. Phase E can still consume existing validated handoffs.
 
 `RETRY`, `PASS`, `BLOCK`, and `FAIL` are gate verdicts. Persisted feature statuses are `NOT_STARTED`, `IN_PROGRESS`, `COMPLETED`, `BLOCKED`, and `FAILED`.
 

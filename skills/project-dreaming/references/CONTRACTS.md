@@ -80,8 +80,8 @@ Return one JSON object per owning project and feature. `episode_id` identifies t
 ```json
 {
   "episode_id": "ep-pass",
-  "project": "sdk",
-  "feature": "feature:sdk_diagnose",
+  "project": "recovery",
+  "feature": "feature:recovery",
   "inspected_episode_ids": ["ep-retry", "ep-pass"],
   "status": "recorded",
   "hypotheses": [
@@ -95,7 +95,7 @@ Return one JSON object per owning project and feature. `episode_id` identifies t
 - `no_hypothesis`: require a specific non-empty `reason` and non-empty `evidence_refs` describing what was inspected. A source supporting only an already-published decision with no new evidence is one possible reason. Do not create a candidate for this result.
 - `incomplete`: require a non-empty `reason`, the blocked `step`, and the `required_input` or action needed to resume. An unreadable required source, unresolved ownership, invalid receipt, missing claimed record, or agent failure keeps the affected scope pending. Preserve partial records and reconcile their IDs on retry.
 
-The caller persists the receipt only after verifying the claimed records; a terminal receipt may cover a chain only when it identifies the inspected attempts. The episode is stored by default under the orchestration workspace's `docs/product/project-dreaming/episodes/`, while hypothesis records always resolve under the owning project. Distinct projects require separate receipts and ownership checks, even for identical paths. Guard chain traversal against cycles, broken links, and cross-feature or cross-project attribution; unresolved links or required sources make the affected scope incomplete.
+The caller persists the receipt only after verifying the claimed records; a terminal receipt may cover a chain only when it identifies the inspected attempts. The caller owns episode storage. Resolve hypothesis records under the owning project. Distinct projects require separate receipts and ownership checks, even for identical paths. Guard chain traversal against cycles, broken links, and cross-feature or cross-project attribution; unresolved links or required sources make the affected scope incomplete.
 
 During transition, callers may accept legacy `recorded` with `hypothesis_id` as a one-element list after verifying the file and origin. When a legacy caller explicitly requires this field and a reported hypothesis links its requested episode, include `hypothesis_id` alongside the full list. A legacy `no_hypothesis` without a reason does not establish why the queue is empty. `processed: true` without a receipt means historical outcome unknown, not `no_hypothesis`. Targeted reanalysis by project and episode preserves existing IDs and origins. New evidence reopens only the affected scope and updates an equivalent decision instead of duplicating it.
 
@@ -158,11 +158,9 @@ Deliver a JSON object inline or in a temporary file outside harness history, wit
 }
 ```
 
-Use an orientation object for publish. For `withdraw`, omit `orientation`, send the revision being withdrawn and expect that same canonical revision, and give the reason and directly inspectable counterevidence. For replacement, retain the ID and use the previous canonical revision as the expected revision. The evidence summary must provide checkable support directly. It may cite the ID of an independent evaluation for correlation. Keep raw reserved materials with the evaluator and keep all history reads/writes with Project Dreaming. A factual correction is handled by Project Memory's normal claim and evidence workflow.
+Use an orientation object for publish. For `withdraw`, omit `orientation`, send the revision being withdrawn and expect that same canonical revision, and give the reason and directly inspectable counterevidence. For replacement, retain the ID and use the previous canonical revision as the expected revision. The evidence summary must provide checkable support directly. It may cite the ID of an independent evaluation for correlation. Keep raw reserved materials with Dream Evaluator. Project Dreaming owns candidate proposals, revisions and origins. Dream Evaluator owns the evaluation, outcome and publication receipt in the same record. Project Memory receives the scoped handoff and stays outside harness history. A factual correction is handled by Project Memory's normal claim and evidence workflow.
 
 Project Memory returns a receipt with the operation, destination, feature node, ID, revision, result (`written`, `already_current`, or `conflict`), and the checks performed. A successful receipt requires that the canonical result meets the [20,000-character file limit](../../project-memory/SKILL.md#total-context-budget). A conflict or unresolved evidence keeps the operation pending. A retry uses the original handoff and ID for the current pending transition. Check the decision history before sending a retry and discard any superseded request, including a publish superseded by withdrawal. A canonical entry with equal revision and different content is a conflict.
-
-To route a validated handoff through a future SDK MEMORY phase, place it in the orchestration workspace's `docs/product/project-dreaming/handoffs/<id>.json`. Wrap the object in an envelope with `status: "ready"`, the owning `project` identifier or workspace-relative path as configured in the SDK, and the complete object as `handoff`. The SDK records `applied` when it verifies the canonical result. Recheck the published or withdrawn entry before closing the learning record.
 
 ## TDD use
 
@@ -180,4 +178,4 @@ The optional `orientation_use` array in a trace or structured TDD output uses th
 }
 ```
 
-Decisions are `applied`, `covered`, `skipped`, and `needs_refinement`. In a multi-project SDK workspace, use the task's project tag in `project` to scope the decision. The field can be omitted for a single project or direct sessions without a project tag. Omit `test_ref` if there is no scenario or test to reference. An absent array means unknown. An observed empty array means the lookup found no guidance in scope. Keep actual test outcomes in execution evidence referenced by the associated trace step, or in the direct session with its command and observed result.
+Decisions are `applied`, `covered`, `skipped`, and `needs_refinement`. Use `project` to identify the owning project when the decision could be ambiguous across projects. Omit `test_ref` if there is no scenario or test to reference. An absent array means unknown. An observed empty array means the lookup found no guidance in scope. Keep actual test outcomes in execution evidence referenced by the associated trace step, or in the direct session with its command and observed result.
