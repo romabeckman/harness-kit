@@ -75,12 +75,12 @@ describe('DreamingHandoffs', () => {
     expect(JSON.parse(readFileSync(withdrawal, 'utf8')).status).toBe('ready')
   })
 
-  it('recognizes previously published guidance under the legacy heading', () => {
+  it('keeps publication pending when guidance appears under an unrelated heading', () => {
     writeFeature([orientation])
     const path = join(root, owner)
-    writeFileSync(path, readFileSync(path, 'utf8').replace('## RED guidance', '## Orientações para o RED'))
-    expect(registry.pending()).toEqual([])
-    expect(status()).toBe('applied')
+    writeFileSync(path, readFileSync(path, 'utf8').replace('## RED guidance', '## Testing notes'))
+    expect(registry.pending()).toHaveLength(1)
+    expect(status()).toBe('ready')
   })
 
   it('keeps a published revision conflict for retry and does not dispatch it', () => {
