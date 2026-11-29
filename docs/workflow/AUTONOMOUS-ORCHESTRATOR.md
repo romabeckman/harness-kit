@@ -121,6 +121,8 @@ The `PASS` requirements above describe the plugin workflow. In SDK runs, the rev
 
 After `PASS`, delegate `project-dreaming` once per owning project and feature, including first-pass deliveries. Supply the accepted episode, related attempts, and available project-scoped evidence locators. Verify its analysis receipt; log incomplete analysis for retry without changing the acceptance decision. Evaluate candidates through a separate explicit Dream Evaluator invocation. Phase E can still consume existing validated handoffs.
 
+SDK runners can opt in to evaluation of newly created hypotheses with `--auto-evaluate-dreaming`. The project operator handles release triage and can refer an existing hypothesis by project and ID.
+
 `RETRY`, `PASS`, `BLOCK`, and `FAIL` are gate verdicts. Persisted feature statuses are `NOT_STARTED`, `IN_PROGRESS`, `COMPLETED`, `BLOCKED`, and `FAILED`.
 
 ### PHASE D: STATE CHECK

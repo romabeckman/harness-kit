@@ -1,6 +1,6 @@
 ---
 name: project-dreaming
-description: Review selected development episodes between tasks to propose and maintain test-selection hypotheses for the next RED. Accept an operator request or a scoped post-task review from TDD or the autonomous orchestrator.
+description: Review development episodes to propose test-selection hypotheses for the next RED, or triage existing records at release review. Accept an operator request or a scoped post-task review from TDD or the autonomous orchestrator.
 ---
 
 # Project Dreaming
@@ -33,3 +33,11 @@ Persist the hypothesis and verifiable origin under the existing learning contrac
 After recording the episode, revisit touched records and any due triggers in the selected feature. For a feature or release review, assess active records against their triggers and current backlog. Age and lack of a ticket prioritize inspection but do not justify deleting a verifiable origin. Use the [state rules](references/CONTRACTS.md#states-and-reconciliation) to merge duplicate proposals or remove unsupported abandoned drafts. Preserve evaluator-owned results, receipts and terminal dispositions. Confirm record and feature revisions before mutations, and resolve interrupted transitions by ID.
 
 Return the [analysis receipt](references/CONTRACTS.md#analysis-receipt) for each project and feature, including inspected episodes, sources, status, IDs and dispositions or the specific reason and next action. Verify all claimed records in the owning project before reporting `recorded`. A post-task review can return no handoff. Report pending candidates and their next triggers. Leave evaluation attempts and publication receipts to Dream Evaluator. Collection-only diagnosis must not evaluate, publish, or withdraw.
+
+## 4. Triage pending work at release review
+
+For a standalone triage request, enter this step directly with the owning project and release or feature scope. An episode receipt applies only when reviewing an episode.
+
+The project operator owns triage and invokes this step at release review or on a scoped request between deliveries. Review the project's active records, unresolved publication or withdrawal handoffs, and published records with reported counterevidence or a changed feature contract or source. Include affected features without recent deliveries. A missing task or unavailable source leaves the item pending with a concrete next condition.
+
+For each item, verify the ID, revision and reason for review. Record a dated entry in `## Triage` on the hypothesis with the trigger or source, disposition, and next action or trigger. Keep current guidance when its scope and sources still hold. Refer a candidate whose trigger is met (including an existing candidate or a new revision) for explicit Dream Evaluator invocation. Refer interrupted transitions by their original handoff locator. Refer credible counterevidence for review of withdrawal or a newly evaluated replacement. The operator can invoke Dream Evaluator with the owning project and same hypothesis ID in a separate session. Report the items referred and those still waiting.

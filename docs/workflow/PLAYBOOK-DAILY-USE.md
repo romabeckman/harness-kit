@@ -179,6 +179,8 @@ Hypothesis: login-threshold-boundary
 
 Dream Evaluator selects a distinct task, compares isolated TDD runs, and invokes Project Memory only for a supported publication or withdrawal. Reinvoke the evaluator with the same ID to resume an existing attempt or retry a validated publication.
 
+At release review, the project operator invokes `project-dreaming` with the owning project and release scope to [triage pending hypotheses and guidance](PROJECT-DREAMING.md#triage-at-release-review).
+
 ## Flow 4: review
 
 Technical review:

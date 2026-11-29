@@ -327,6 +327,7 @@ export async function cmdRun(cwd: string, runArgs: string[], isFromInit?: boolea
     skipMemory,
     skipDeploy,
     enableRefinement,
+    autoEvaluateDreaming: parsed.autoEvaluateDreaming,
   });
 
   if (action === "resume") {

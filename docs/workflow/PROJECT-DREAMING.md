@@ -77,6 +77,14 @@ If the evidence confirms the expected gain and the controls pass, Dream Evaluato
 
 If the hypothesis is refuted or the evidence is inconclusive, the evaluator records what happened. If a suitable scenario or comparable starting point is still missing, the hypothesis stays pending.
 
+## Triage at release review
+
+The project operator asks Project Dreaming to triage active hypotheses, pending handoffs, and published guidance with reported counterevidence or changed sources. Include affected features without recent deliveries. Project Dreaming records the disposition and next action or trigger on each affected record. The operator can pass the owning project and the same hypothesis ID to Dream Evaluator to evaluate an existing candidate, resume publication, or review counterevidence for withdrawal.
+
+Dream Evaluator saves the original publication or withdrawal handoff and records its locator in the hypothesis. To resume in a fresh session, use the same project and hypothesis ID. The evaluator checks the canonical state and recovers or retries the operation using that handoff. The archived hypothesis retains the decision, handoff locator, and verified receipt.
+
+Explicit evaluation is the default. SDK users can opt in with `hrns run --auto-evaluate-dreaming` or `autoEvaluateDreaming: true` in `OrchestratorConfig`. The opt-in dispatches newly created hypotheses after an accepted review. Existing hypotheses can be referred through triage and evaluated by explicit request.
+
 ## Worked example
 
 The hypothesis, test, and result below are illustrative.

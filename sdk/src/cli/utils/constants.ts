@@ -122,6 +122,7 @@ EXECUTION MODE
 SKIP OPTIONS
   --skip-validation         Skip Phase REVIEW (code review + QA) — jump directly to TRANSITION
   --skip-memory             Skip Phase MEMORY (project-memory) — jump directly to TRANSITION
+  --auto-evaluate-dreaming   Evaluate newly recorded hypotheses after Review passes (opt-in)
   --skip-deploy             Skip Phase DEPLOY (git stage/commit/push) — halt after TRANSITION
   --refine                  Enable interactive pre-bootstrap REFINEMENT phase (default: false)
 

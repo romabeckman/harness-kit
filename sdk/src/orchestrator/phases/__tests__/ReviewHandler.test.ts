@@ -303,7 +303,7 @@ describe('ReviewHandler', () => {
       mkdirSync(folder, { recursive: true })
       writeFileSync(join(folder, 'restart-identity.md'), `---\nid: restart-identity\nfeature_node_id: "feature:recovery"\napplies_when: recovery changes\nproposed_action: test restart\nskip_when: equivalent coverage exists\nprediction: finds lost identity\nrefutation: baseline finds it\nreview_trigger: next recovery change\n---\n## Origin evidence\n${retry.id}\n`)
       return { raw: JSON.stringify({ episode_id: data.episode_id, project: root, feature: 'feature:recovery', inspected_episode_ids: [retry.id, data.episode_id], status: 'recorded', evidence_refs: ['recovery.test.ts#retains identity after restart'], hypotheses: [{ id: 'restart-identity', disposition: 'created', origin_episode_ids: [retry.id] }] }) }
-    }, { projectPaths: ['server'] })
+    }, { projectPaths: ['server'], autoEvaluateDreaming: true })
     vi.mocked(context.getActiveFeature).mockReturnValue(accepted)
     expect(await handler.handle(Phase.REVIEW, { ...context, dreaming: store })).toBe(Phase.TRANSITION)
     const terminal = store.list().find(item => item.reworks === 1)!
@@ -337,6 +337,7 @@ describe('ReviewHandler', () => {
     vi.mocked(context.getActiveFeature).mockReturnValue(feature)
     expect(await handler.handle(Phase.REVIEW, { ...context, dreaming: store })).toBe(Phase.TRANSITION)
     expect(store.list()[0].projects[0].analysis?.receipt).toMatchObject({ status: 'recorded', hypotheses: [{ id: 'restart-identity' }] })
+    expect(context.invokeAgent).not.toHaveBeenCalledWith(expect.objectContaining({ skill: 'harness-kit:dream-evaluator' }))
   })
 
   it('clears developerSession and transitions when skipValidation is true', async () => {

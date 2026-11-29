@@ -6,6 +6,11 @@ import { RunMode, Complexity } from '../../../orchestrator/types'
 // ─── parseRunArgs ────────────────────────────────────────────────────────────
 
 describe('parseRunArgs', () => {
+  it('enables automatic Dreaming evaluation only by explicit flag', () => {
+    expect(parseRunArgs([]).autoEvaluateDreaming).toBeUndefined()
+    expect(parseRunArgs(['--auto-evaluate-dreaming']).autoEvaluateDreaming).toBe(true)
+  })
+
   describe('--run', () => {
     it('selects a QA run for development correction', () => {
       expect(parseRunArgs(['--run', 'orders-20260911']).runId).toBe('orders-20260911')

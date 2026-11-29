@@ -138,7 +138,7 @@ export class ReviewHandler extends AbstractPhaseHandler {
       const receipt = validateDreamingReceipt(raw, project.root, episode.id, chain.attempts.map(attempt => attempt.id))
       context.dreaming!.recordAnalysis(episode.id, project.root, fingerprint, receipt)
       if (receipt.status === 'incomplete') context.fsm.appendDecision({ featureId: episode.featureId, decision: `Retry Project Dreaming for episode ${episode.id} in ${project.root}: ${receipt.reason}` })
-      if (receipt.status !== 'recorded') continue
+      if (!context.config.autoEvaluateDreaming || receipt.status !== 'recorded') continue
       for (const hypothesis of receipt.hypotheses ?? []) {
         if (hypothesis.disposition !== 'created') continue
         try {

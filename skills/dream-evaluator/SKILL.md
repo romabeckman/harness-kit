@@ -5,7 +5,7 @@ description: Independently evaluate a named Project Dreaming hypothesis against 
 
 # Dream Evaluator
 
-Orchestrate an independent, paired evaluation of one named hypothesis revision. Run only on an explicit evaluation request in a session separate from the proposing episode. The owning project and hypothesis ID are required; the operator may also identify a distinct task or an existing evaluation to resume. Ordinary TDD, Dreaming, and Memory runs do not start this skill.
+Orchestrate an independent, paired evaluation of one named hypothesis revision in a session separate from the proposing episode. An explicit operator request is the default entry point. A caller using the SDK may explicitly opt in to dispatching newly created hypotheses after Review passes. The owning project and hypothesis ID are required. The operator may also identify a distinct task, an existing evaluation to resume, or a triage referral for an existing hypothesis.
 
 Follow Stages 1–7 in order for a new evaluation, then report in Stage 9. Stage 8 is only for review of counterevidence to published guidance. Resume and withdrawal paths enter at the stage indicated below. The [hypothesis and state contracts](../project-dreaming/references/CONTRACTS.md) and [paired evaluation protocol](../project-dreaming/references/PAIRED-EVALUATION.md) govern the records and comparison; do not substitute this overview for those contracts.
 
@@ -19,7 +19,8 @@ Follow Stages 1–7 in order for a new evaluation, then report in Stage 9. Stage
 ## Stage 1 — Resolve the hypothesis and choose the path
 
 1. Resolve the ID in the owning project's `docs/harness-history/learning/{active,archived}/` records, following aliases to the canonical record. Verify the project, feature owner, revision, current requirements, origin evidence, prediction, and refutation.
-2. Inspect the current state and decision history:
+2. Inspect the current state and decision history. Check for a pending withdrawal that still applies before taking the status-based path:
+   - Pending withdrawal: resume Stage 8 from the persisted handoff in `## Outcome`, including when the canonical orientation has already been removed.
    - `candidate`: continue to Stage 2.
    - `in_evaluation`: resume the frozen attempt by ID at its next unfinished stage. Record an interrupted or incomparable attempt as such before starting another.
    - `validated`: retry publication at Stage 7, using the existing validated revision and handoff; do not rerun the comparison solely to retry publication.
@@ -78,7 +79,7 @@ Follow Stages 1–7 in order for a new evaluation, then report in Stage 9. Stage
 ## Stage 7 — Publish validated guidance through Project Memory
 
 1. Recheck the decision history and revision. Discard superseded requests; when retrying a pending transition, use its original handoff and ID.
-2. Prepare the scoped [publication handoff](../project-dreaming/references/CONTRACTS.md#project-memory-handoff): owning feature and destination, hypothesis ID and revision, expected canonical revision, exact procedure, and checkable evaluation evidence accessible outside learning history. Keep reserved raw materials with the evaluator.
+2. Prepare and persist the scoped [publication handoff](../project-dreaming/references/CONTRACTS.md#project-memory-handoff), including checkable evaluation evidence accessible outside harness history. Record its locator and pending retry condition in `## Outcome` before dispatch. On resume, load the recorded handoff and check canonical state before dispatch. Keep reserved raw materials with the evaluator.
 3. Invoke [Project Memory](../project-memory/SKILL.md) in the owning project. It grounds the evidence, checks the expected revision, and owns the canonical feature edit.
 4. Check the receipt and resolve the feature through the graph. Independently verify the actual canonical guidance matches the intended ID and revision before recording the receipt and archiving the hypothesis as `published`.
 5. On conflict, unresolved evidence, or interruption, preserve `validated` and record the publication retry trigger. Do not claim publication from a receipt alone.
@@ -87,8 +88,8 @@ Follow Stages 1–7 in order for a new evaluation, then report in Stage 9. Stage
 
 ## Stage 8 — Review counterevidence and withdraw published guidance
 
-1. Verify the changed requirement or contradiction against accessible sources and identify the published ID and revision affected.
-2. Request withdrawal through the same Project Memory handoff contract, supplying the expected published revision, reason, and directly inspectable counterevidence.
+1. For a new withdrawal, verify the changed requirement or contradiction against accessible sources and identify the published ID and revision affected. For a pending withdrawal, resolve the original handoff and check canonical state before dispatch.
+2. Persist a new withdrawal handoff and its locator and retry condition in `## Outcome` before dispatch. Supply Project Memory with the expected published revision, reason, and directly inspectable counterevidence through the same handoff contract. Reuse the original payload on resume.
 3. Check the receipt and independently verify canonical removal through the feature route. Record the reason and verified receipt. If the operation conflicts or is interrupted, preserve the pending withdrawal and its retry trigger.
 4. A replacement requires a newly evaluated revision before publication.
 
