@@ -28,7 +28,7 @@ For example, if an inspected test resumes a service using the same instance whil
 
 ## 3. Record and report the proposal
 
-Persist the hypothesis and verifiable origin under the existing learning contract. Report the owning project, ID, revision and next observable trigger. Evaluation is a separate operator invocation of [Dream Evaluator](../dream-evaluator/SKILL.md). A matching trigger, new origin, or completed TDD session does not authorize this review to launch an evaluation or decide its outcome. Record counterevidence on the same ID for review by the evaluator.
+Persist the hypothesis and verifiable origin under the existing learning contract. Report the owning project, ID, revision and next observable trigger. Evaluation is a separate explicit invocation of [Dream Evaluator](../dream-evaluator/SKILL.md) by the operator or by the interactive TDD orchestrator after this review. A matching trigger, new origin, or completed TDD session does not authorize this review itself to launch an evaluation or decide its outcome. Record counterevidence on the same ID for review by the evaluator.
 
 After recording the episode, revisit touched records and any due triggers in the selected feature. For a feature or release review, assess active records against their triggers and current backlog. Age and lack of a ticket prioritize inspection but do not justify deleting a verifiable origin. Use the [state rules](references/CONTRACTS.md#states-and-reconciliation) to merge duplicate proposals or remove unsupported abandoned drafts. Preserve evaluator-owned results, receipts and terminal dispositions. Confirm record and feature revisions before mutations, and resolve interrupted transitions by ID.
 

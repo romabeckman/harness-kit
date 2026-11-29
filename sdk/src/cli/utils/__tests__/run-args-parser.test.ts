@@ -129,6 +129,14 @@ describe('parseRunArgs', () => {
 // ─── resolveMode ─────────────────────────────────────────────────────────────
 
 describe('resolveMode', () => {
+  it.each([RunMode.THINKING, RunMode.DEEP_THINKING])('enables automatic Dreaming for %s', mode => {
+    expect(resolveMode(mode).autoEvaluateDreaming).toBe(true)
+  })
+
+  it.each([RunMode.QUICK, RunMode.FAST])('does not enable automatic Dreaming by default for %s', mode => {
+    expect(resolveMode(mode).autoEvaluateDreaming).toBe(false)
+  })
+
   it('keeps AUTO complexity for undefined mode fallback', () => {
     const r = resolveMode(undefined)
     expect(r.complexity).toBe(Complexity.AUTO)

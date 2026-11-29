@@ -11,12 +11,13 @@ import { resolveResetOptions, cmdRun } from '../run-service'
 import { parseRunArgs } from '../../utils/run-args-parser'
 
 const prompts = vi.hoisted(() => ({ select: vi.fn() }))
-const orchestrator = vi.hoisted(() => ({ run: vi.fn(), tokenReport: vi.fn(), getState: vi.fn(), applySteeringActions: vi.fn() }))
+const orchestrator = vi.hoisted(() => ({ run: vi.fn(), tokenReport: vi.fn(), getState: vi.fn(), applySteeringActions: vi.fn(), configure: vi.fn() }))
 
 vi.mock('@inquirer/prompts', () => prompts)
 vi.mock('../../../orchestrator/HarnessOrchestrator', () => ({
   HarnessOrchestrator: class {
-    constructor() {
+    constructor(config: unknown) {
+      orchestrator.configure(config)
       Object.assign(this, orchestrator)
     }
   },
@@ -52,6 +53,23 @@ describe('run service QA correction', () => {
       workspace,
       parseRunArgs(['--run', 'orders-run', '--scope', 'conflicting scope']),
     )).rejects.toThrow('either --scope or --run')
+  })
+
+  it.each([
+    ['thinking', [], true], ['deep_thinking', [], true], ['fast', [], false],
+    ['quick', ['--auto-evaluate-dreaming'], true],
+  ])('passes Dreaming configuration for %s', async (mode, extra, expected) => {
+    const workspace = mkdtempSync(join(tmpdir(), 'hrns-run-mode-'))
+    workspaces.push(workspace)
+    orchestrator.run.mockResolvedValue(undefined)
+    vi.spyOn(AgentRunnerFactory, 'create').mockReturnValue({ run: vi.fn() })
+    vi.spyOn(FileStateManager.prototype, 'loadBacklog').mockReturnValue([])
+    try {
+      await cmdRun(workspace, ['--reset', '--mode', mode, '--scope', 'Test', '--path', workspace, '--agent', 'codex-cli', ...extra])
+      expect(orchestrator.configure).toHaveBeenLastCalledWith(expect.objectContaining({ autoEvaluateDreaming: expected }))
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 
   it('prompts for an agent runner when run omits --agent', async () => {

@@ -6,6 +6,8 @@ import { getProductDir } from '../utils/PhaseFileUtils'
 import { buildDocsOrientationSection, inlineOrReference } from '../utils/PromptHelpers'
 import { loadPrompt } from '../utils/PromptTemplate'
 
+const SCOPE_PLACEHOLDER = '<!-- ORIGINAL_SCOPE -->'
+
 export class RefinementDraftService {
   async publishRefinementDraft(
     context: Reviewontext,
@@ -44,7 +46,7 @@ export class RefinementDraftService {
       const draft = this.readDraft(refinementPath, evidence)
       if (!draft) return
       if (draft.issues.length === 0) {
-        publication = draft.content
+        publication = this.insertScope(draft.content, scope)
         return
       }
 
@@ -61,7 +63,7 @@ export class RefinementDraftService {
         })
         const corrected = this.readDraft(refinementPath, evidence)
         if (corrected && corrected.issues.length === 0) {
-          publication = corrected.content
+          publication = this.insertScope(corrected.content, scope)
           return
         }
       } catch {
@@ -77,11 +79,22 @@ export class RefinementDraftService {
     }
   }
 
+  private insertScope(content: string, scope: string): string {
+    const longestFence = Math.max(2, ...(scope.match(/`+/g) ?? []).map(run => run.length))
+    const fence = '`'.repeat(longestFence + 1)
+    return content.replace(SCOPE_PLACEHOLDER, () => `\nOriginal scope:\n\n${fence}\n${scope}\n${fence}`)
+  }
+
   private readDraft(path: string, evidence: RefinementEvidence[]): { content: string; issues: string[] } | undefined {
     if (!existsSync(path)) return undefined
     try {
       const content = readFileSync(path, 'utf8')
-      return { content, issues: validatePbbContract(content, evidence) }
+      const issues = validatePbbContract(content, evidence)
+      const placeholders = content.match(new RegExp(SCOPE_PLACEHOLDER, 'g')) ?? []
+      if (placeholders.length !== 1 || !new RegExp(`^# [^\\r\\n]+\\r?\\n\\s*${SCOPE_PLACEHOLDER}\\s*\\r?\\n`, 'm').test(content)) {
+        issues.push(`Place exactly one ${SCOPE_PLACEHOLDER} placeholder on its own line immediately after the title.`)
+      }
+      return { content, issues }
     } catch {
       return { content: '', issues: ['Check the full draft against the PBB contract and recorded evidence.'] }
     }
