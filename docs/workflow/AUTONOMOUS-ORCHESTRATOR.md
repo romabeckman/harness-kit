@@ -119,7 +119,7 @@ Verdicts:
 
 The `PASS` requirements above describe the plugin workflow. In SDK runs, the review gate decides from reviewer scores, HIGH/CRITICAL vulnerability findings, and crashes; a missing or invalid `TDD-OUTPUT.json` is reported to reviewers but is not a separate acceptance gate. Reviewers independently verify the available work and evidence.
 
-After `PASS`, delegate `project-dreaming` once per owning project and feature, including first-pass deliveries. Supply the accepted episode, related attempts, and available project-scoped evidence locators. Verify its analysis receipt; log incomplete analysis for retry without changing the acceptance decision. Stage validated publication or withdrawal handoffs for Phase E.
+After `PASS`, retain the accepted episode, related attempts, and project-scoped evidence locators for Memory.
 
 `RETRY`, `PASS`, `BLOCK`, and `FAIL` are gate verdicts. Persisted feature statuses are `NOT_STARTED`, `IN_PROGRESS`, `COMPLETED`, `BLOCKED`, and `FAILED`.
 
@@ -134,10 +134,13 @@ A blocked feature may leave independent work executable. `HALTED` means the loop
 
 ### PHASE E: MEMORY
 
+- Delegate `project-dreaming` once per owning project and accepted feature. Verify the receipt and log incomplete analysis for retry. Operators can explicitly evaluate existing hypotheses.
 - Delegate `project-memory` once after no executable feature remains.
 - Document completed features and relevant architecture/test-strategy changes. Assess digest and graph synchronization; preserve equivalent content under the project-memory contract.
 - Apply ready Project Dreaming handoffs through the RED orientation procedure and record verified receipts; leave conflicts pending.
 - Keep harness history outside this skill's access.
+
+The SDK can evaluate newly created hypotheses during Memory with `--auto-evaluate-dreaming`. [Project Dreaming workflow](PROJECT-DREAMING.md#triage-at-release-review)
 
 Project memory executes its six-stage workflow, including one bounded Dream-inspired consolidation pass and digest curation. Preserve evidence, IDs, uncertainty, and canonical ownership. Review scores and TDD process history remain in product records rather than feature documentation. Do not create extra ADRs during this phase without the human decision required by the orchestrator.
 

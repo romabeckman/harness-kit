@@ -20,6 +20,7 @@ export interface OrchestratorConfig {
   skipValidation?: boolean
   /** When true, Phase E (memory) is skipped entirely and execution jumps to Phase F. */
   skipMemory?: boolean
+  autoEvaluateDreaming?: boolean
   /** When true, Phase DEPLOY (git stage/commit/push) is skipped and pipeline halts after Phase F. */
   skipDeploy?: boolean
   /** When true, interactive PBB REFINEMENT runs before BOOTSTRAP. */

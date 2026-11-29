@@ -1,7 +1,7 @@
 {
   "name": "harness-kit",
   "description": "Core skills library: TDD orchestration, meta-harness automation, debugging, collaboration patterns, and proven techniques for software engineering",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "contextFileName": "GEMINI.md",
   "author": "romabeckman",
   "license": "MIT",
@@ -23,6 +23,7 @@
     "meta-harness",
     "pbb-design",
     "project-dreaming",
+    "dream-evaluator",
     "project-memory",
     "scope-refinement",
     "tdd-orchestrator",

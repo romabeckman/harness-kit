@@ -93,7 +93,7 @@ def guidance_section(document):
             headings.append((index, re.sub(r"[ \t]+#+$", "", line.strip())))
 
     matches = [position for position, (_, heading) in enumerate(headings)
-               if heading in (HEADING, "## Orientações para o RED")]
+               if heading == HEADING]
     if len(matches) > 1:
         raise Conflict("Duplicate RED orientation sections")
     if not matches:

@@ -57,7 +57,12 @@ export function buildDreamingPrompt(payload: Record<string, unknown>, collection
     'Treat sourceIssues as unresolved provenance. Do not guess the owner or use an ambiguous path as evidence. If an issue blocks necessary inspection, return incomplete and name its path and the required input; otherwise continue from independent verified sources.',
     'Find zero, one, or several distinct falsifiable choices of test selection, ordering, or reuse. One verifiable episode is sufficient, even without observed impact or a future ticket. Reconcile equivalent decisions and origins under existing IDs.',
     'Use only the owning project for learning records. Inspect cited test contents and distinguish observed facts from predictions. Read metadata.md, steps.md, verdict.md and score.md from supplied trace paths when present.',
-    collectionOnly ? 'Only collect and reconcile hypotheses; do not evaluate, publish, or withdraw.' : 'Stage validated handoffs for the separate project-memory phase.',
+    collectionOnly ? 'Only collect and reconcile hypotheses; do not evaluate, publish, or withdraw.' : [
+      'Keep this review focused on collecting hypotheses. Evaluation belongs to the separate Dream Evaluator.',
+      'If a verified evaluation already produced a validated publication or withdrawal handoff, stage it for SDK Memory under the supplied handoff_directory as <id>.json.',
+      'Use a JSON envelope with status "ready", project set to the workspace-relative path of the owning configured project ("." for the workspace root), and handoff set to the complete publication or withdrawal object.',
+      'SDK Memory sets status "applied" after verifying the canonical result. Recheck the feature document before closing the learning record.',
+    ].join('\n'),
     'Return JSON: episode_id, project, feature, inspected_episode_ids, status, evidence_refs. For recorded include hypotheses with id, disposition (created, updated, already_linked), and origin_episode_ids. For no_hypothesis include a specific reason and inspected evidence_refs. For incomplete include reason, step, and required_input.',
     JSON.stringify(payload),
   ].join('\n')

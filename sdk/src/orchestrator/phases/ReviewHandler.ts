@@ -1,6 +1,5 @@
 import { join } from 'node:path'
 import { ContextAssembler } from '../../context-assembler/ContextAssembler'
-import { buildDreamingPrompt, dreamingFingerprint, validateDreamingReceipt } from '../../file-state/DreamingAnalysis'
 import type { DreamingEpisode } from '../../file-state/DreamingEpisodeStore'
 import type { BootstrapConfig, Feature, FeatureStatus } from '../../file-state/types'
 import type { ReviewPayload } from '../../context-assembler/types'
@@ -99,46 +98,19 @@ export class ReviewHandler extends AbstractPhaseHandler {
     )
 
     const sessions = [techLead.session?.id, adversarial.session?.id].filter((id): id is string => !!id)
-    const episode = this.recordReview(context, activeFeature, tddOutput, hasReviewerResults ? result.verdict : 'INTERRUPTED', sessions, hasReviewerResults ? evidence : [])
+    this.recordReview(context, activeFeature, tddOutput, hasReviewerResults ? result.verdict : 'INTERRUPTED', sessions, hasReviewerResults ? evidence : [])
     const nextPhase = this.processDecision(context, activeFeature, tddOutput, result, scores)
     if (result.verdict === 'PASS') reviewFailures.clearPolicyBlock()
-    if (episode?.review === 'PASS') await this.reviewLearningTriggers(context, episode)
     return nextPhase
   }
 
   private recordReview(
     context: Reviewontext, feature: Feature, tddOutput: TddOutputService, verdict: NonNullable<DreamingEpisode['review']>,
     sessions?: string[], evidence?: unknown[],
-  ): DreamingEpisode | undefined {
+  ): void {
     if (!context.dreaming) return
     const output = tddOutput.readForAttempt()
-    if (output) return context.dreaming.recordReview(feature, output, verdict, sessions, evidence)
-  }
-
-  private async reviewLearningTriggers(context: Reviewontext, episode: DreamingEpisode): Promise<void> {
-    for (const project of episode.projects) {
-      const chain = context.dreaming!.learningChain(episode, project.root)
-      const fingerprint = dreamingFingerprint(chain.attempts)
-      let raw = ''
-      try {
-        if (chain.error) raw = JSON.stringify({ episode_id: episode.id, status: 'incomplete', reason: chain.error })
-        else {
-          const result = await context.invokeAgent({
-            agent: 'harness-kit:software-architect', skill: 'harness-kit:project-dreaming', mode: 'autonomous',
-            domain: episode.domain, workspacePath: project.root,
-            prompt: buildDreamingPrompt({ project: project.root, feature: episode.domain, episode_id: episode.id,
-              attempts: chain.attempts, handoff_directory: join(getProductDir(context), 'project-dreaming', 'handoffs') }, false),
-          })
-          raw = result.success === false ? JSON.stringify({ episode_id: episode.id, status: 'incomplete', reason: result.raw || 'Dreaming runner failed.' }) : result.raw
-        }
-      } catch (error) {
-        console.warn('[project-dreaming] Post-acceptance review failed:', error)
-        raw = JSON.stringify({ episode_id: episode.id, status: 'incomplete', reason: error instanceof Error ? error.message : String(error) })
-      }
-      const receipt = validateDreamingReceipt(raw, project.root, episode.id, chain.attempts.map(attempt => attempt.id))
-      context.dreaming!.recordAnalysis(episode.id, project.root, fingerprint, receipt)
-      if (receipt.status === 'incomplete') context.fsm.appendDecision({ featureId: episode.featureId, decision: `Retry Project Dreaming for episode ${episode.id} in ${project.root}: ${receipt.reason}` })
-    }
+    if (output) context.dreaming.recordReview(feature, output, verdict, sessions, evidence)
   }
 
   private async executeAgents(context: Reviewontext, payload: ReviewPayload, config: BootstrapConfig, handoffNotice?: string) {

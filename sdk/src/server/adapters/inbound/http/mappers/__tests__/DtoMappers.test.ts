@@ -49,7 +49,7 @@ describe('DtoMappers Anti-Corruption Layer (ACL)', () => {
     } as any)).toThrowError(HttpServerError)
   })
 
-  it.each(['skipValidation', 'skipMemory', 'enableRefinement'])('rejects %s overrides', (field) => {
+  it.each(['skipValidation', 'skipMemory', 'enableRefinement', 'autoEvaluateDreaming'])('rejects %s overrides', (field) => {
     process.env.PROJECT_BACKEND_PATH = '/tmp/backend'
     for (const value of [true, false]) {
       expect(() => DtoMappers.toOrchestratorConfig({
@@ -70,7 +70,7 @@ describe('DtoMappers Anti-Corruption Layer (ACL)', () => {
       scope: 'test', project: 'backend', agent: 'claude-cli', idempotencyKey: 'idem-1', mode,
     })
     expect(config).toMatchObject({
-      complexity: 'LOW', skipValidation: false, skipMemory: false, enableRefinement: false,
+      complexity: 'LOW', skipValidation: false, skipMemory: false, enableRefinement: false, autoEvaluateDreaming: true,
     })
   })
 

@@ -47,6 +47,9 @@ export class DtoMappers {
     dto: RunRequestDtoExtended,
     overrideWorkspacePath?: string
   ): OrchestratorConfig {
+    if ('autoEvaluateDreaming' in dto) {
+      throw new HttpServerError(400, 'AUTO_EVALUATE_DREAMING_NOT_ALLOWED', 'Automatic Dreaming evaluation is enabled by the server and cannot be set in HTTP requests.')
+    }
     if ((dto as any).refine !== undefined || dto.enableRefinement !== undefined) {
       throw new HttpServerError(
         400,
@@ -161,6 +164,7 @@ export class DtoMappers {
       // The server owns branch-specific deployment after checking completion.
       skipDeploy: true,
       enableRefinement: false,
+      autoEvaluateDreaming: true,
     }
   }
 

@@ -325,7 +325,9 @@ The generated refinement uses `PBB-Contract: 2`. Each PBI links its outcome, evi
 > `--mode deep_thinking` forces complexity `HIGH` on Phase A, generating the full spec suite (`001`–`004`). Use it for large features or cross-domain integrations.
 
 > [!TIP]
-> `--skip-memory` skips the Phase E `project-memory` agent entirely. Use it when you want a fast cycle without writing documentation memory, for example during exploration or early prototyping.
+> `--skip-memory` skips Phase E, including Project Dreaming, automatic hypothesis evaluation, and Project Memory. Review still runs unless `--skip-validation` is set.
+
+> Use `--auto-evaluate-dreaming` or `autoEvaluateDreaming: true` in `OrchestratorConfig` to evaluate new hypotheses during Memory.
 
 > [!TIP]
 > `--skip-deploy` skips the git stage/commit/push step. Useful when you want the orchestrator to finish implementation without touching version control.

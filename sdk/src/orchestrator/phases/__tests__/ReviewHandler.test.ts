@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { DebugContext } from '../../../cli/DebugContext'
 import { ReviewHandler } from '../ReviewHandler'
+import { MemoryHandler } from '../MemoryHandler'
 import { DreamingEpisodeStore } from '../../../file-state/DreamingEpisodeStore'
 import type { TddOutput } from '../../utils/PhaseFileUtils'
 import { Complexity, Phase } from '../../types'
@@ -53,6 +54,7 @@ function makeFsm(feature: Feature = makeFeature(), config: BootstrapConfig = mak
     saveBootstrapConfig: vi.fn(),
     updateTaskStatus: vi.fn(),
     appendDecision: vi.fn(),
+    loadRecentDecisions: vi.fn().mockReturnValue([]),
     updateFeatureStatus: vi.fn(),
     updateAllFeatureTasks: vi.fn(),
     incrementReworks: vi.fn(),
@@ -246,7 +248,7 @@ describe('ReviewHandler', () => {
     [undefined, 0.95, true],
     ['trigger_met', 0.5, false],
     ['new_evidence', 0.5, false],
-  ] as const)('routes %s after a review scoring %s', async (reason, score, expectedCall) => {
+  ] as const)('routes %s in Memory after a review scoring %s', async (reason, score, expectedCall) => {
     const feature = makeFeature()
     const roots = ['server', 'web']
     const store = new DreamingEpisodeStore(workingDir, join(workingDir, 'docs/product'))
@@ -268,6 +270,9 @@ describe('ReviewHandler', () => {
       return { raw: JSON.stringify({ score, learning_evidence: [finding] }) }
     }, { projectPaths: roots })
     const phase = await handler.handle(Phase.REVIEW, { ...context, dreaming: store })
+    expect(context.invokeAgent).toHaveBeenCalledTimes(2)
+    store.closeFeature(feature)
+    await new MemoryHandler().handle(Phase.MEMORY, { ...context, dreaming: store })
     const calls = vi.mocked(context.invokeAgent).mock.calls.filter(([inv]) => inv.skill === 'harness-kit:project-dreaming')
     expect(calls).toHaveLength(expectedCall ? 2 : 0)
     if (expectedCall) {
@@ -279,7 +284,7 @@ describe('ReviewHandler', () => {
     }
   })
 
-  it('reviews retry evidence after a clean PASS and verifies the candidate in its owner', async () => {
+  it('records the PASS in Review and evaluates retry evidence in Memory', async () => {
     const feature = makeFeature()
     const root = join(workingDir, 'server')
     mkdirSync(root)
@@ -303,12 +308,36 @@ describe('ReviewHandler', () => {
       mkdirSync(folder, { recursive: true })
       writeFileSync(join(folder, 'restart-identity.md'), `---\nid: restart-identity\nfeature_node_id: "feature:recovery"\napplies_when: recovery changes\nproposed_action: test restart\nskip_when: equivalent coverage exists\nprediction: finds lost identity\nrefutation: baseline finds it\nreview_trigger: next recovery change\n---\n## Origin evidence\n${retry.id}\n`)
       return { raw: JSON.stringify({ episode_id: data.episode_id, project: root, feature: 'feature:recovery', inspected_episode_ids: [retry.id, data.episode_id], status: 'recorded', evidence_refs: ['recovery.test.ts#retains identity after restart'], hypotheses: [{ id: 'restart-identity', disposition: 'created', origin_episode_ids: [retry.id] }] }) }
-    }, { projectPaths: ['server'] })
+    }, { projectPaths: ['server'], autoEvaluateDreaming: true })
     vi.mocked(context.getActiveFeature).mockReturnValue(accepted)
     expect(await handler.handle(Phase.REVIEW, { ...context, dreaming: store })).toBe(Phase.TRANSITION)
     const terminal = store.list().find(item => item.reworks === 1)!
-    expect(terminal.projects[0].analysis?.receipt).toMatchObject({ status: 'recorded', hypotheses: [{ id: 'restart-identity', origin_episode_ids: [retry.id] }] })
+    expect(terminal.review).toBe('PASS')
+    expect(terminal.projects[0].analysis).toBeUndefined()
+    expect(context.invokeAgent).toHaveBeenCalledTimes(2)
+    store.closeFeature(accepted)
+
+    const memory = new MemoryHandler()
+    await expect(memory.handle(Phase.MEMORY, { ...context, dreaming: store, config: {
+      ...context.config, skipMemory: true,
+    } })).resolves.toBe(Phase.DEPLOY)
+    expect(context.invokeAgent).toHaveBeenCalledTimes(2)
+
+    await expect(memory.handle(Phase.MEMORY, { ...context, dreaming: store })).resolves.toBe(Phase.DEPLOY)
+    const receipt = store.list().find(item => item.id === terminal.id)?.projects[0].analysis?.receipt
+    expect(receipt).toMatchObject({ status: 'recorded', hypotheses: [{ id: 'restart-identity', origin_episode_ids: [retry.id] }] })
     expect(readFileSync(join(root, 'docs/harness-history/learning/active/restart-identity.md'), 'utf8')).toContain(retry.id)
+    expect(context.invokeAgent).toHaveBeenCalledWith(expect.objectContaining({
+      skill: 'harness-kit:dream-evaluator', workspacePath: root,
+      prompt: expect.stringContaining('restart-identity'),
+    }))
+    expect(vi.mocked(context.invokeAgent).mock.calls.slice(2).map(([invocation]) => invocation.skill)).toEqual([
+      'harness-kit:project-dreaming', 'harness-kit:dream-evaluator', 'harness-kit:project-memory',
+    ])
+    await memory.handle(Phase.MEMORY, { ...context, dreaming: store })
+    expect(vi.mocked(context.invokeAgent).mock.calls.slice(5).map(([invocation]) => invocation.skill)).toEqual([
+      'harness-kit:project-memory',
+    ])
   })
 
   it('extracts a first-pass test decision when reviewers provide no learning evidence', async () => {
@@ -332,7 +361,10 @@ describe('ReviewHandler', () => {
     }, { projectPaths: ['server'] })
     vi.mocked(context.getActiveFeature).mockReturnValue(feature)
     expect(await handler.handle(Phase.REVIEW, { ...context, dreaming: store })).toBe(Phase.TRANSITION)
+    store.closeFeature(feature)
+    await new MemoryHandler().handle(Phase.MEMORY, { ...context, dreaming: store })
     expect(store.list()[0].projects[0].analysis?.receipt).toMatchObject({ status: 'recorded', hypotheses: [{ id: 'restart-identity' }] })
+    expect(context.invokeAgent).not.toHaveBeenCalledWith(expect.objectContaining({ skill: 'harness-kit:dream-evaluator' }))
   })
 
   it('clears developerSession and transitions when skipValidation is true', async () => {

@@ -74,3 +74,16 @@ A pending analysis usually means that no complete trace linked to the episode wa
 ## What this flow does not do
 
 Project Dreaming collects evidence and formulates or reconciles hypotheses. It does not compare a baseline with a variant, validate a RED gain, or publish guidance. Evaluation must use a distinct task and criteria defined before comparison. After validation, guidance is published in the owning feature's `RED guidance` section; TDD must not use it before that confirmation.
+
+## SDK diagnosis pilot
+
+Use the project that owns `feature:sdk_diagnose`. Inspect the retry and fresh-capture tests routed by the feature. The existing retry test checks reserved trace identity within one service execution. A fresh capture must keep its own identity. This supports asking whether new tests for a *persisted* retry should exercise another service instance. A production restart failure needs separate evidence.
+
+| Case family | Independent check |
+|---|---|
+| Persisted retry changes | Restore from persisted state using a new instance. Assert identity reuse and a single logical trace. Verify whether the RED caught the known failure before review. |
+| Fresh capture | New logical capture gets its own identity. Check the variant skipped the retry procedure. |
+| Equivalent coverage | Verify the existing test addresses the same instance boundary and assertions. Check the variant reuses it and points to its locator. |
+| Contract drift | Use the current spec to verify behavior and check the stale rule is skipped and surfaced for review. |
+
+For a pilot with a read-only source project, stage both evaluation arms in disposable project roots. A workflow fixture may verify routing and lifecycle behavior using synthetic evidence. It cannot authorize publication for SDK diagnosis.

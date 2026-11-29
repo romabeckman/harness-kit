@@ -29,6 +29,7 @@ export interface ParsedRunArgs {
 
   // Skip Phase E (memory / steering) entirely — jumps directly to Phase F
   skipMemory?: boolean
+  autoEvaluateDreaming?: boolean
 
   // Skip Phase DEPLOY (git stage/commit/push) — pipeline halts after Phase F
   skipDeploy?: boolean
@@ -60,6 +61,7 @@ export interface ParsedRunArgs {
  * --mode, -M <val>         Execution mode: quick | fast | thinking | deep_thinking (interactive default: thinking)
  * --skip-validation         Skip Phase C (review) — jump directly to Phase D
  * --skip-memory           Skip Phase E (memory) — jump directly to Phase F
+ * --auto-evaluate-dreaming Evaluate new hypotheses during MEMORY
  * --skip-deploy             Skip Phase DEPLOY (git stage/commit/push) — halt after Phase F
  */
 export function parseRunArgs(args: string[]): ParsedRunArgs {
@@ -143,6 +145,10 @@ export function parseRunArgs(args: string[]): ParsedRunArgs {
 
       case '--skip-memory':
         result.skipMemory = true
+        break
+
+      case '--auto-evaluate-dreaming':
+        result.autoEvaluateDreaming = true
         break
 
       case '--skip-deploy':

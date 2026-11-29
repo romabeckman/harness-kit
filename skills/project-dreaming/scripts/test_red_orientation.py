@@ -58,11 +58,11 @@ class RedOrientationTest(unittest.TestCase):
     def test_missing_and_fenced_example_have_no_guidance(self):
         self.assertEqual(self.entries(), {})
 
-    def test_legacy_heading_is_read_and_duplicate_headings_conflict(self):
-        legacy = '## Orientações para o RED\n\n```json\n[]\n```\n'
-        self.assertEqual(guidance_section(legacy)[3], {})
+    def test_duplicate_canonical_headings_conflict(self):
+        section = '## RED guidance\n\n```json\n[]\n```\n'
+        self.assertEqual(guidance_section(section)[3], {})
         with self.assertRaises(Conflict):
-            guidance_section(legacy + '\n## RED guidance\n')
+            guidance_section(section + '\n' + section)
 
     def test_publish_and_retry_same_id(self):
         self.assertEqual(apply_handoff(self.root, self.handoff)["result"], "written")
