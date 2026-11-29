@@ -309,6 +309,10 @@ describe('ReviewHandler', () => {
     const terminal = store.list().find(item => item.reworks === 1)!
     expect(terminal.projects[0].analysis?.receipt).toMatchObject({ status: 'recorded', hypotheses: [{ id: 'restart-identity', origin_episode_ids: [retry.id] }] })
     expect(readFileSync(join(root, 'docs/harness-history/learning/active/restart-identity.md'), 'utf8')).toContain(retry.id)
+    expect(context.invokeAgent).toHaveBeenCalledWith(expect.objectContaining({
+      skill: 'harness-kit:dream-evaluator', workspacePath: root,
+      prompt: expect.stringContaining('restart-identity'),
+    }))
   })
 
   it('extracts a first-pass test decision when reviewers provide no learning evidence', async () => {

@@ -138,6 +138,21 @@ export class ReviewHandler extends AbstractPhaseHandler {
       const receipt = validateDreamingReceipt(raw, project.root, episode.id, chain.attempts.map(attempt => attempt.id))
       context.dreaming!.recordAnalysis(episode.id, project.root, fingerprint, receipt)
       if (receipt.status === 'incomplete') context.fsm.appendDecision({ featureId: episode.featureId, decision: `Retry Project Dreaming for episode ${episode.id} in ${project.root}: ${receipt.reason}` })
+      if (receipt.status !== 'recorded') continue
+      for (const hypothesis of receipt.hypotheses ?? []) {
+        if (hypothesis.disposition !== 'created') continue
+        try {
+          const result = await context.invokeAgent({
+            agent: 'harness-kit:software-architect', skill: 'harness-kit:dream-evaluator', mode: 'autonomous',
+            domain: episode.domain, workspacePath: project.root,
+            prompt: `Explicitly evaluate hypothesis ${hypothesis.id} in the current project using harness-kit:dream-evaluator. Use a fresh independent session and follow the paired evaluation contract. Do not run post-task Dreaming in either evaluation arm. Record the decision or a pending reason and retry trigger in the hypothesis record.`,
+          })
+          if (result.success === false) throw new Error(result.raw || 'Dream Evaluator runner failed.')
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error)
+          context.fsm.appendDecision({ featureId: episode.featureId, decision: `Retry Dream Evaluator for hypothesis ${hypothesis.id} in ${project.root}: ${reason}` })
+        }
+      }
     }
   }
 
