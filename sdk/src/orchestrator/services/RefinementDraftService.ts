@@ -80,9 +80,9 @@ export class RefinementDraftService {
   }
 
   private insertScope(content: string, scope: string): string {
-    const longestFence = Math.max(2, ...(scope.match(/~+/g) ?? []).map(run => run.length))
-    const fence = '~'.repeat(longestFence + 1)
-    return content.replace(SCOPE_PLACEHOLDER, () => `Original scope:\n\n${fence}\n${scope}\n${fence}`)
+    const longestFence = Math.max(2, ...(scope.match(/`+/g) ?? []).map(run => run.length))
+    const fence = '`'.repeat(longestFence + 1)
+    return content.replace(SCOPE_PLACEHOLDER, () => `\nOriginal scope:\n\n${fence}\n${scope}\n${fence}`)
   }
 
   private readDraft(path: string, evidence: RefinementEvidence[]): { content: string; issues: string[] } | undefined {
@@ -90,9 +90,9 @@ export class RefinementDraftService {
     try {
       const content = readFileSync(path, 'utf8')
       const issues = validatePbbContract(content, evidence)
-      const placeholders = content.match(/<!-- ORIGINAL_SCOPE -->/g) ?? []
-      if (placeholders.length !== 1 || !/^# [^\r\n]+\r?\n\s*<!-- ORIGINAL_SCOPE -->\s*\r?\n/m.test(content)) {
-        issues.push('Place exactly one <!-- ORIGINAL_SCOPE --> placeholder on its own line immediately after the title.')
+      const placeholders = content.match(new RegExp(SCOPE_PLACEHOLDER, 'g')) ?? []
+      if (placeholders.length !== 1 || !new RegExp(`^# [^\\r\\n]+\\r?\\n\\s*${SCOPE_PLACEHOLDER}\\s*\\r?\\n`, 'm').test(content)) {
+        issues.push(`Place exactly one ${SCOPE_PLACEHOLDER} placeholder on its own line immediately after the title.`)
       }
       return { content, issues }
     } catch {
