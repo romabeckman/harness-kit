@@ -85,10 +85,18 @@ The Foundation Triad forms a closed, self-sustaining loop that transforms raw re
                                        │
                                        ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ 4. SYNC LIVING MEMORY                                                       │
+│ 4. REVIEW DELIVERY EVIDENCE                                                 │
+│    `project-dreaming` reviews the delivery and records test hypotheses      │
+└──────────────────────────────────────┬──────────────────────────────────────┘
+                                       │
+                                       ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 5. SYNC LIVING MEMORY                                                       │
 │    `project-memory` updates `docs/feature/*.md` and `.graph.json` indexes   │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
+
+After delivery, you can request `dream-evaluator` to compare a hypothesis on a distinct task. Validated test-selection guidance can then be added to the feature documentation by `project-memory`. See [Project Dreaming](docs/workflow/PROJECT-DREAMING.md) for the complete process.
 
 ---
 
@@ -126,8 +134,6 @@ For hands-off execution, the **`autonomous-orchestrator`** skill chains the enti
 ### 🔍 Socratic Code Review (`the-grumpy-tech-lead`)
 To expose systemic risks (N+1 queries, memory leaks, race conditions, SOLID violations), HarnessKit employs Socratic code review. Rather than providing copy-paste solutions, `the-grumpy-tech-lead` asks deep architectural questions that guide the engineer (or agent) to solve root causes.
 
-![Socratic Code Review Example](docs/assets/code-review.png)
-
 ### 🎯 Adversarial QA (`adversarial-qa`)
 An autonomous quality agent that analyzes machine-readable specifications, tests, and source code to actively probe edge cases, boundary faults, and security vulnerabilities missed by standard TDD.
 
@@ -145,6 +151,26 @@ Sessions (real work)
        ↓
  Human review & promotion
 ```
+
+---
+
+## 🌙 Project Dreaming
+
+Project Dreaming turns evidence from completed deliveries into hypotheses about which tests to choose for future changes. It reviews requirements, tests, code, and results, preserving the evidence behind each candidate; a review can also find no hypothesis or report missing evidence.
+
+```text
+Completed delivery → Review evidence → Record a test-selection hypothesis
+                                             ↓
+                            Evaluation on request in a fresh session
+                                             ↓
+                   Compare matched TDD runs with and without guidance
+                                             ↓
+                       Verify results and decide on the hypothesis
+                                             ↓
+                 Project Memory publishes validated RED guidance
+```
+
+Dream Evaluator uses a distinct task and independent verification to assess a candidate. Refuted or inconclusive results are recorded, while candidates lacking prerequisites remain pending. Future TDD runs can use published guidance when choosing tests for relevant changes. For details, see the [Project Dreaming guide](docs/workflow/PROJECT-DREAMING.md).
 
 ---
 
@@ -246,6 +272,7 @@ Explore the complete knowledge base inside `docs/workflow/`:
 * **[Workflow Index](docs/workflow/README.md)** — Main navigation index for documentation.
 * **[Daily Use Playbook](docs/workflow/PLAYBOOK-DAILY-USE.md)** — Step-by-step tactical guide and command flows for daily development.
 * **[Autonomous Loop Orchestration](docs/workflow/AUTONOMOUS-ORCHESTRATOR.md)** — Complete guide for running sovereign execution loops and hot-interception.
+* **[Project Dreaming](docs/workflow/PROJECT-DREAMING.md)** — Learn how delivery evidence informs test-selection hypotheses and how those hypotheses are evaluated.
 * **[Conceptual & Architectural Foundation](docs/workflow/META-HARNESS.md)** — 3-layer architecture, prompt engineering principles, and continuous optimization.
 
 ---
