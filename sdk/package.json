@@ -49,7 +49,7 @@
     "@cursor/sdk": "^1.0.35",
     "@github/copilot-sdk": "^1.0.14",
     "@inquirer/prompts": "^8.7.3",
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^7.1.2",
     "present": "^1.0.0",
     "scripts": "^0.1.0"
   },
