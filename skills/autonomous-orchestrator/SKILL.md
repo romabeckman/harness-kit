@@ -67,7 +67,18 @@ You do NOT write code, tests, or perform any sub-agent task.
 
 Execute steps in order. ASK each missing value ONCE, then never again.
 
+Resolve these command prefixes once and substitute them in every example below. Use the same state-owning root for both scripts, even when a feature spans several projects. Quote paths and text arguments for the current shell.
+
+```text
+PRODUCT   = python "<skill-dir>/scripts/product.py" --project "<state-root>"
+BOOTSTRAP = python "<skill-dir>/scripts/bootstrap_config.py" --project "<state-root>"
+```
+
+Run writes sequentially from the orchestrator. Each update replaces one file atomically. Check exit codes, persist all required changes before advancing, and reconcile incomplete transitions against saved evidence on re-entry. Use `PRODUCT decision --feature <id> --decision <message> --rationale <evidence> [--scores <scores>]` for any audit entry below. Add `--once` when replaying the same entry during recovery.
+
 **1.1 Acquire inputs (if not already present):**
+
+If a configuration already exists, run `BOOTSTRAP show` to read the saved values. Otherwise use the template defaults until initialization.
 
 ```
 IF BACKLOG.md missing or empty AND scope missing → ASK for project scope/PRD. Store as ${scope}.
@@ -100,6 +111,17 @@ For unmarked scope, use the existing synthesis.
 
 For each required product file in `docs/product/`, if it does not already exist, copy it from the template model located in `skills/autonomous-orchestrator/models/`:
 
+Run both initialization commands after the authorized reset or on initial bootstrap. Each copies only missing templates.
+
+```text
+PRODUCT init
+BOOTSTRAP init
+PRODUCT import-features --file "<backlog-records.json>"
+PRODUCT status
+```
+
+Build the temporary JSON file from step 1.2 as an array of objects with Markdown column names as keys and string values. Supply `ID`, `Title`, `Domain`, `Agent`, and `Priority`. Supply `Dependencies` when applicable. The importer adds missing IDs and supplies the initial scores, rework count, and status. Skip the import if there are no plannable features.
+
 | File | Initial State & Copy Source |
 |---|---|
 | `docs/product/BACKLOG.md` | Copy from `skills/autonomous-orchestrator/models/BACKLOG.md` (then populate with features from step 1.2) |
@@ -108,7 +130,7 @@ For each required product file in `docs/product/`, if it does not already exist,
 | `docs/product/BOOTSTRAP-CONFIG.json` | Copy from `skills/autonomous-orchestrator/models/BOOTSTRAP-CONFIG.json` (substituting collected score thresholds and max reworks) |
 
 > `DEVELOPMENT-STATE.md` is task-level only. `Reworks`, `Score (TL)`, `Score (Adv)` are feature-level and live in `BACKLOG.md`.
-> `BOOTSTRAP-CONFIG.json` is the loop's definition of done: `scoreThresholds` + `completionCriteria.maxReworks` together determine the PASS/RETRY/BLOCK/FAIL verdict in Phase C and the completion check in Phase D.
+> `scoreThresholdTL`, `scoreThresholdAdv` and `completionCriteria.maxReworks` in `BOOTSTRAP-CONFIG.json` define the thresholds for the Phase C verdict and Phase D completion check.
 
 For `PBB-Contract: 2`, record the mapping from operational feature ID to PBI
 IDs and the source document path in `DECISIONS.md`. Record fully pending
@@ -117,7 +139,16 @@ it will remain readable on resume. If the input was inline or its path was
 removed by reset, persist that source as `docs/product/PBB.md` and record its
 path. Keep the operational backlog columns and values as defined above.
 
+Use `PRODUCT decision --feature <id-or-dash> --decision <mapping-or-pending-outcome> --rationale <source-path-and-evidence>` for each PBB audit entry.
+
 **1.4 Persist runtime state:** Store `${projectPaths}`, set `${completedCycles} = 0`, `currentPhase = BOOTSTRAP`, and `activeFeatureId = null` in `BOOTSTRAP-CONFIG.json`. Preserve phase-scoped `steeringRules` when supplied.
+
+```text
+BOOTSTRAP set --phase BOOTSTRAP --clear-active --completed-cycles 0 --project-path "<project-path>"
+BOOTSTRAP show
+```
+
+Repeat `--project-path` for each involved project in the same call. Include `--score-tl`, `--score-adv`, `--max-reworks`, and `--user-provided true` when setting user-supplied criteria. Include `--steering-file <json-file>` when supplied, with a JSON object of phase names mapped to arrays of rule strings.
 
 If the PBB scope has only pending outcomes, leave `activeFeatureId` empty and
 return the recorded clarifications before selecting a feature.
@@ -133,6 +164,10 @@ return the recorded clarifications before selecting a feature.
 ## 2. ORCHESTRATION LOOP
 
 ### State Transition Table
+
+On `resume`, run `BOOTSTRAP show` and `PRODUCT status` before applying the re-entry rule. Use the JSON records to recover the backlog, tasks and audit entries. A missing or invalid persisted phase uses the existing fallback table. If the configuration file is missing, use `BOOTSTRAP init` after evaluating the fallback and persist the recovered phase before dispatch. Resolve unreadable data or recover it from saved evidence before writing.
+
+Before each feature phase, run `BOOTSTRAP set --phase <PHASE_A|PHASE_B|PHASE_C|PHASE_D> --active <feature-id>`. Persist in-progress and retry work as `PHASE_B`. Phase D's cycle completion and transitions to phases without an active feature use the commands below. When new PBB outcomes become plannable, use `PRODUCT import-features --file "<new-backlog-records.json>"` and record the updated mapping with `PRODUCT decision`.
 
 > **Re-entry rule:** On crash/resume, first honor a valid persisted `BOOTSTRAP-CONFIG.json.currentPhase` other than `HALTED`. If absent or invalid, scan this table top-to-bottom and enter at the FIRST matching condition against current on-disk state. Before re-entering `PHASE_C`, check the active feature. If terminal, finish any pending C6 updates for its saved verdict and go to `PHASE_D`. Otherwise, apply the Phase C gate and return to `PHASE_B` if it fails. Persist `currentPhase` and `activeFeatureId` before every phase invocation.
 
@@ -165,6 +200,14 @@ remain, report their PBI and question IDs.
 ### Phase A — Delegation of Planning
 
 **A1. State log:**
+
+```text
+PRODUCT status
+PRODUCT feature <id> --status IN_PROGRESS
+PRODUCT decision --feature <id> --decision "Started planning" --rationale <selection-evidence> --once
+```
+
+For a cascade block, use `PRODUCT feature <id> --status BLOCKED` and `PRODUCT decision --feature <id> --decision "Dependency blocked" --rationale <blocking-dependency> --once`, then continue with the next feature.
 
 ```
 BACKLOG.md[feature].Status → IN_PROGRESS
@@ -207,6 +250,8 @@ Feature ID | Task ID | Project | Description | Domain | Current Phase: - | Statu
 
 If any required spec is missing, empty, or invalid, log the evidence in `DECISIONS.md` and keep the feature in Phase A.
 
+After validating all specs, write a temporary JSON array with one object per task. Use string values for `Feature ID`, `Task ID`, `Project`, `Description` and `Domain`. Run `PRODUCT import-tasks --file "<task-records.json>"` and `PRODUCT status`. Existing rows keep their saved statuses. For invalid specs, run `PRODUCT decision --feature <id> --decision "Planning artifacts invalid" --rationale <spec-evidence> --once`.
+
 </phase>
 
 ---
@@ -216,6 +261,12 @@ If any required spec is missing, empty, or invalid, log the evidence in `DECISIO
 ### Phase B — Delegation of Implementation
 
 **B1. Select feature tasks and log state:**
+
+Run `PRODUCT status` to read the feature's tasks. For a fresh dispatch, update the selected rows together. Repeat `--key <project> <task-id>` for each selected task, or use `--all` when every task is selected.
+
+```text
+PRODUCT tasks <id> --key <project> <task-id> --phase IMPLEMENTATION --status IN_PROGRESS
+```
 
 If the feature has no task rows, return to Phase A to recover them. On re-entry, if each task is `IN_PROGRESS` or `COMPLETED` and the saved handoff satisfies B3, apply B3 and skip dispatch. Otherwise require a fresh handoff. Select all pending tasks, including those left `IN_PROGRESS`. If all are already `COMPLETED`, select them all for re-verification.
 
@@ -242,6 +293,14 @@ Supply this caller's report contract in the delegation. Write `docs/specs/{domai
 
 **B3. Verify:** Wait for `docs/specs/{domain}/TDD-OUTPUT.json`. Before marking pending tasks `COMPLETED`, require a matching `featureId` and `reworksCount`, a non-negative integer `metrics.totalTests` equal to `metrics.passed`, zero failed tests, no `needs_refinement` decisions, and a `developerHandoff` of at most 500 characters. Earlier reports that explicitly record incomplete execution still prevent task completion. Missing, corrupt, mismatched, or incomplete output keeps affected tasks incomplete and prevents advancing to Phase C. Pass the factual `developerHandoff` to both Phase C reviewers as navigation context for independent verification. Before removing transient output, preserve the project, feature, tasks, attempt and session identifiers and available test, event, decision and result locators for learning review. Record unavailable or ambiguous project ownership.
 
+When B3 passes, update the verified task keys and check the saved rows before advancing. For a reused handoff, include the verified tasks still marked `IN_PROGRESS`. If all verified tasks are already complete, proceed after checking their saved status. If B3 fails, use `PRODUCT decision --feature <id> --decision "Implementation handoff incomplete" --rationale <evidence> --once` and keep the incomplete tasks in Phase B.
+
+```text
+PRODUCT tasks <id> --key <project> <task-id> --status COMPLETED
+PRODUCT status
+BOOTSTRAP set --phase PHASE_C --active <id>
+```
+
 </phase>
 
 ---
@@ -254,6 +313,8 @@ Supply this caller's report contract in the delegation. Write `docs/specs/{domai
 
 **C1. Load thresholds and criteria** (on entry or re-entry):
 
+Run `BOOTSTRAP show` for `scoreThresholdTL`, `scoreThresholdAdv` and `completionCriteria.maxReworks`. Run `PRODUCT status` before applying the gate to the saved task rows.
+
 ```
 IF ${scoreThresholdTL} or ${scoreThresholdAdv} not in memory:
     → Load from docs/product/BOOTSTRAP-CONFIG.json -> scoreThresholdTL / scoreThresholdAdv
@@ -262,6 +323,10 @@ IF ${maxReworks} not in memory:
 ```
 
 **C2. State log:**
+
+```text
+PRODUCT tasks <id> --all --phase VALIDATION
+```
 
 ```
 DEVELOPMENT-STATE.md[all tasks for feature].Current Phase → VALIDATION
@@ -283,6 +348,15 @@ C4: harness-kit:adversarial-qa (harness-qa agent, Autonomous Mode)
 Read `docs/specs/${domain}/TL.json` (Score A) and `docs/specs/${domain}/QA.json` (Score B). If a file is missing or corrupt, fallback to parsing stdout extraction.
 
 **C6. Verdict Gate & DECISIONS.md update:**
+
+Run the matching commands below in the order required by the verdict's steps. Use the saved verdict and target rework count on recovery. Use `PRODUCT decision --feature <id> --decision <verdict-message> --scores <scores> --rationale <evidence> --once` at the audit step, and persist the next phase after completing the corresponding report and evidence operations.
+
+| Verdict | Backlog command | Task command | Next phase command |
+|---|---|---|---|
+| PASS | `PRODUCT feature <id> --status COMPLETED --score-tl <A> --score-adv <B>` | `PRODUCT tasks <id> --all --phase=- --status COMPLETED` | `BOOTSTRAP set --phase PHASE_D --active <id>` |
+| RETRY | `PRODUCT feature <id> --reworks <target-count>` | `PRODUCT tasks <id> --all --phase=- --status NOT_STARTED` | `BOOTSTRAP set --phase PHASE_B --active <id>` |
+| BLOCK | `PRODUCT feature <id> --status BLOCKED` | `PRODUCT tasks <id> --all --phase=- --status BLOCKED` | `BOOTSTRAP set --phase PHASE_D --active <id>` |
+| FAIL | `PRODUCT feature <id> --status FAILED` | `PRODUCT tasks <id> --all --phase=- --status FAILED` | `BOOTSTRAP set --phase PHASE_D --active <id>` |
 
 Evaluate the gates below in order and apply the first match. Treat `isCrashing` as true if either reviewer reports it.
 
@@ -360,6 +434,8 @@ IF none of the preceding gates matched:
 
 **D1. Completion check** — verify ALL of the following against `BACKLOG.md`:
 
+Read `PRODUCT status` and `BOOTSTRAP show` for the completion check and transition. Log each unmet criterion with `PRODUCT decision --feature <id-or-dash> --decision "Completion criterion unmet" --rationale <evidence> --once`.
+
 - All features in `BACKLOG.md` are `COMPLETED`, `BLOCKED`, or `FAILED`
 - Every `COMPLETED` feature: `Score (TL) >= ${scoreThresholdTL}` AND `Score (Adv) >= ${scoreThresholdAdv}`
 - Every `BLOCKED` or `FAILED` feature: `Reworks >= ${maxReworks}`
@@ -371,11 +447,20 @@ IF any criterion fails → log reason in DECISIONS.md
 
 **D2. Loop:**
 
+When finishing a cycle, calculate the next count as the saved count plus one. Write the explicit count, phase and active feature together in one call. If that transition is already saved after a restart, reuse the persisted count.
+
+```text
+BOOTSTRAP set --phase PHASE_A --active <next-id> --completed-cycles <next-count>
+BOOTSTRAP set --phase PHASE_E --clear-active --completed-cycles <next-count>
+```
+
+Use the first command when selecting a new executable feature, and the second when none remain. For an in-progress feature, use `BOOTSTRAP set --phase <recovered-phase> --active <id>` to resume its phase.
+
 ```
 IF executable features remain → increment cycle counter, persist next `activeFeatureId`, then Phase A
 IF feature is IN_PROGRESS     → read DEVELOPMENT-STATE.md, resume from last completed phase
                                  DO NOT restart from Phase A
-IF no executable features remain → clear `activeFeatureId`, then Phase E
+IF no executable features remain → increment cycle counter, clear `activeFeatureId`, then Phase E
 ```
 
 </phase>
@@ -389,6 +474,12 @@ IF no executable features remain → clear `activeFeatureId`, then Phase E
 > **Trigger:** Once, after Phase D finds no executable features.
 
 **E1. State log:**
+
+```text
+BOOTSTRAP show
+PRODUCT status
+PRODUCT decision --feature "-" --decision "Phase E: persisting project memory" --rationale <scope-and-cycle> --once
+```
 
 ```
 DECISIONS.md → "Phase E: persisting project memory across configured project paths."
@@ -423,6 +514,8 @@ inputs:
 ```
 
 **E4. Transition:**
+
+Run `BOOTSTRAP set --phase DEPLOY --clear-active` before processing deployment or an authorized skip. Record a skip using `PRODUCT decision --feature "-" --decision "Deployment skipped" --rationale <reason> --once`. Once deployment is processed or skipped, run `BOOTSTRAP set --phase HALTED --clear-active` and `BOOTSTRAP show`.
 
 ```
 → DEPLOY. Delegate to `developer-devops` only when deployment is authorized by current repository/user rules. If Git staging, commit, or push is forbidden or deployment is skipped, record the skip and → HALTED without running those commands.
