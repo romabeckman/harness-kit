@@ -87,8 +87,10 @@ export class ContextAssembler {
     try {
       const tddOutput = readTddOutput(tddOutputPath)
       if (tddOutput.featureId === feature.id && tddOutput.reworksCount === payload.totalReworks) {
-        const handoff = tddOutput.developerHandoff
-        payload.developerHandoff = handoff && handoff.length <= 500 ? handoff : undefined
+        const handoff = tddOutput.developerHandoff?.trim()
+        payload.developerHandoff = handoff
+          ? (handoff.length <= 500 ? handoff : `${handoff.slice(0, 497)}...`)
+          : undefined
         payload.tddSummary = {
           metrics: tddOutput.metrics,
           modifiedFiles: tddOutput.modifiedFiles,

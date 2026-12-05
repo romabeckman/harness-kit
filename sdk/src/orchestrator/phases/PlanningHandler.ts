@@ -4,6 +4,7 @@ import { AbstractPhaseHandler, type Reviewontext } from './AbstractPhaseHandler'
 import { ContextAssembler } from '../../context-assembler/ContextAssembler'
 import type { Feature } from '../../file-state/types'
 import type { PlanningPayload } from '../../context-assembler/types'
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { PhaseDecisionLogger } from '../services/PhaseDecisionLogger'
 import { PlanningPromptService } from '../services/PlanningPromptService'
@@ -181,7 +182,13 @@ export class PlanningHandler extends AbstractPhaseHandler {
     context: Reviewontext,
   ): Promise<void> {
     const projectPathsList = formatProjectPathsList(context.config.projectPaths)
-    const tacticalDesignFile = join(context.workingDir, 'docs', 'specs', feature.domain, `003-*-tactical-design.md`)
+    const specsDir = getSpecsDir(context.workingDir, feature.domain)
+    const matchedTacticalFiles = existsSync(specsDir)
+      ? readdirSync(specsDir).filter(f => f.startsWith('003-') && f.includes('-tactical-design') && f.endsWith('.md')).sort()
+      : []
+    const tacticalDesignFile = matchedTacticalFiles.length > 0
+      ? matchedTacticalFiles.map(f => join(specsDir, f)).join(', ')
+      : join(specsDir, '003-*-tactical-design.md')
     const orientationSection = buildDocsOrientationSection(context.config.projectPaths, context.workingDir, undefined, undefined, context.config.agentRunner)
 
     await context.invokeAgent({

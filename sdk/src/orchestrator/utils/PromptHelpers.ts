@@ -68,6 +68,43 @@ export const EVALUATION_PRINCIPLE_QA = [
 ].join('\n')
 
 /**
+ * Extracts the latest `## Rework — ...` section from REWORK-LOG.md when multiple rounds exist
+ * or when the full log exceeds FORCE_INLINE_MAX, so the current round's findings stay visible.
+ */
+export function extractLatestReworkRound(content: string): string | undefined {
+  const marker = /^## Rework\b.*$/gm
+  const matches = [...content.matchAll(marker)]
+  if (matches.length === 0) return undefined
+  const lastIndex = matches[matches.length - 1].index
+  if (lastIndex === undefined) return undefined
+  return content.slice(lastIndex).trim()
+}
+
+/**
+ * Renders REWORK-LOG.md content, inlining the latest rework round when the full log
+ * exceeds FORCE_INLINE_MAX so the active round's findings remain visible.
+ */
+export function renderReworkLogContent(
+  content: string,
+  reworkLogPath: string,
+  policy: InlinePolicy = 'always',
+  activeRunner?: IAgentRunner,
+): string[] {
+  if (policy === 'always' && content.length > FORCE_INLINE_MAX) {
+    const latestRound = extractLatestReworkRound(content)
+    if (latestRound && latestRound.length <= FORCE_INLINE_MAX && activeRunner?.writePromptToStdin !== false) {
+      return [
+        `<rework_log_content_ref>`,
+        `Full history exceeds inline limit. Read file: \`${reworkLogPath}\``,
+        `</rework_log_content_ref>`,
+        ...inlineOrReference('latest_rework_round', latestRound, reworkLogPath, 'markdown', policy, activeRunner),
+      ]
+    }
+  }
+  return inlineOrReference('rework_log_content', content, reworkLogPath, 'markdown', policy, activeRunner)
+}
+
+/**
  * §4.6: Shared rework directive builder for TL and QA review prompts.
  * Prevents re-reporting of already-fixed issues across rework cycles.
  */
@@ -90,7 +127,7 @@ export function buildReworkSection(
   }
 
   const reworkLines = content
-    ? inlineOrReference('rework_log_content', content, reworkLogPath, 'markdown', policy, activeRunner)
+    ? renderReworkLogContent(content, reworkLogPath, policy, activeRunner)
     : [`Read the file \`${reworkLogPath}\` to know what was fixed in previous rounds.`]
 
   return [
@@ -100,13 +137,14 @@ export function buildReworkSection(
     ``,
     `<rework_directive round="${totalReworks}">`,
     `This is rework validation round ${totalReworks}. You MUST:`,
-    `1. Read the rework_history above carefully`,
-    `2. Check which previous findings have been FIXED in the current code`,
-    `3. REMOVE fixed items from your findings — do NOT re-report resolved issues`,
-    `4. Only report issues that REMAIN UNFIXED or are NEW`,
-    `5. If a previous finding was partially fixed, describe what remains`,
-    `6. Your score MUST reflect the CURRENT state of the code after rework, not historical issues`,
-    `7. If all previous findings are resolved and no new critical issues exist, score accordingly`,
+    `1. Read the rework_history above carefully (focus on the latest round first)`,
+    `2. Always re-read the current files on disk before evaluating — never rely on cached memory from earlier turns`,
+    `3. Check which previous findings have been FIXED in the current code`,
+    `4. REMOVE fixed items from your findings — do NOT re-report resolved issues`,
+    `5. Only report issues that REMAIN UNFIXED or are NEW`,
+    `6. If a previous finding was partially fixed, describe what remains`,
+    `7. Your score MUST reflect the CURRENT state of the code after rework, not historical issues`,
+    `8. If all previous findings are resolved and no new critical issues exist, score accordingly`,
     `</rework_directive>`,
     ``,
   ]
@@ -196,6 +234,19 @@ export function formatRulesSection(rules?: string[]): string {
     return rules.map((r) => `- ${r}`).join('\n')
   }
   return '- No additional rules provided'
+}
+
+/**
+ * Formats persisted setup decisions (from QUESTIONS.json) when REFINEMENT.md is active,
+ * so Planning and Development share identical architectural constraints.
+ */
+export function buildSetupDecisionsSection(
+  isRefinement: boolean,
+  loadSetupDecisions?: () => unknown[],
+): string[] {
+  if (!isRefinement || typeof loadSetupDecisions !== 'function') return []
+  const decisions = loadSetupDecisions()
+  return decisions.length ? ['<setup_decisions>', JSON.stringify(decisions, null, 2), '</setup_decisions>'] : []
 }
 
 /** Formats project paths into a markdown bullet list. */

@@ -385,4 +385,34 @@ describe('PlanningHandler', () => {
         });
     });
 
+    it('resolves concrete 003 tactical design filenames in recoverTasksViaAgent when present on disk', async () => {
+        const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+        const { tmpdir } = await import('node:os');
+        const tempDir = mkdtempSync(join(tmpdir(), 'phaseA-test-'));
+        mockContext.workingDir = tempDir;
+        const specsDir = join(tempDir, 'docs', 'specs', 'hello_world_cli');
+        mkdirSync(specsDir, { recursive: true });
+        writeFileSync(join(specsDir, '003-cli-tactical-design.md'), '# Tactical');
+
+        mockContext.checkSpecFilesPresent.mockReturnValue(true);
+        mockContext.extractTasksFromTacticalDesign.mockReturnValue([]);
+        let callCount = 0;
+        mockContext.invokeAgent.mockImplementation(async () => {
+            callCount++;
+            return { success: true, stdout: '', stderr: '', raw: '' };
+        });
+        mockFsm.loadDevelopmentState
+            .mockReturnValueOnce([])
+            .mockReturnValueOnce([])
+            .mockReturnValue([{ featureId: 'F001', taskId: 'T01', description: 'Recovered' }]);
+
+        await handler.handle(Phase.PLANNING, mockContext);
+
+        expect(callCount).toBe(2);
+        const prompt = mockContext.invokeAgent.mock.calls[1][0].prompt as string;
+        expect(prompt).toContain('003-cli-tactical-design.md');
+        expect(prompt).not.toContain('003-*-tactical-design.md');
+        rmSync(tempDir, { recursive: true, force: true });
+    });
+
 });

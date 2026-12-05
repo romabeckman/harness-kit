@@ -7,6 +7,7 @@ import type { PlanningSource } from '../utils/PhaseFileUtils'
 import {
   buildComplexityRules,
   buildDocsOrientationSection,
+  buildSetupDecisionsSection,
   formatFeatureDependencies,
   formatProjectPathsList,
   formatRulesSection,
@@ -54,7 +55,7 @@ export class PlanningPromptService {
       refinementSection: planningSource.isRefinement
         ? loadPrompt('planning/refinement-rules', {}).split('\n')
         : [],
-      setupDecisionsSection: this.buildSetupDecisionsSection(planningSource, context),
+      setupDecisionsSection: buildSetupDecisionsSection(planningSource.isRefinement, () => context.fsm.loadSetupDecisions?.() ?? []),
       scopeFilePath,
       scopeSection: inlineOrReference(
         'scope',
@@ -72,9 +73,4 @@ export class PlanningPromptService {
     });
   }
 
-  private buildSetupDecisionsSection(source: PlanningSource, context: Reviewontext): string[] {
-    if (!source.isRefinement) return []
-    const decisions = context.fsm.loadSetupDecisions()
-    return decisions.length ? ['<setup_decisions>', JSON.stringify(decisions, null, 2), '</setup_decisions>'] : []
-  }
 }
