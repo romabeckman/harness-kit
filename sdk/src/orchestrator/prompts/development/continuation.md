@@ -22,10 +22,15 @@ Mode: autonomous
 - Execute autonomously without pausing or asking for confirmation
 </strict_rules>
 
+<rules>
+{{rulesSection}}
+</rules>
+
 <context_anchors>
 Feature: {{featureId}} — {{featureTitle}}
 {{label}}: {{path}}
 Specifications: {{workingDir}}
+{{*specFilesAnchor}}
 <project_paths>
 {{projectPathsList}}
 </project_paths>

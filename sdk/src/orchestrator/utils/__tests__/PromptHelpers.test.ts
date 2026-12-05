@@ -436,4 +436,22 @@ describe('PromptHelpers', () => {
       expect(formatTasksList(tasks)).toBe('- [T01] [api] Create endpoint\n- [T02] [web] Create form')
     })
   })
+
+  describe('buildReworkSection', () => {
+    it('inlines the latest rework round even when REWORK-LOG.md exceeds FORCE_INLINE_MAX', () => {
+      const tempDir = join(tmpdir(), `rework-log-test-${Math.random().toString(36).slice(2)}`)
+      mkdirSync(tempDir, { recursive: true })
+      const reworkLogPath = join(tempDir, 'REWORK-LOG.md')
+      const oldRound = `# Rework Log\n\n## Rework — 2026-01-01T00:00:00.000Z\n\n${'X'.repeat(16000)}\n`
+      const latestRound = `\n## Rework — 2026-01-02T00:00:00.000Z\n\n- [ ] FIX: Latest critical issue\n`
+      writeFileSync(reworkLogPath, oldRound + latestRound, 'utf8')
+
+      const lines = buildReworkSection(reworkLogPath, 2, true, 'always')
+      const joined = lines.join('\n')
+
+      expect(joined).toContain('Latest critical issue')
+      expect(joined).toContain('re-read the current files on disk')
+      rmSync(tempDir, { recursive: true, force: true })
+    })
+  })
 })

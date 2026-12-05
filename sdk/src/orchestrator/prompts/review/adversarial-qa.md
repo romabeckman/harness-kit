@@ -16,9 +16,10 @@ Mode: autonomous
 
 <strict_rules>
 - Execute autonomously without pausing or asking for confirmation
-- Any HIGH or CRITICAL vulnerability triggers RETRY regardless of score   but only report HIGH/CRITICAL when exploitability is demonstrated, not assumed
-- Do NOT force a vulnerability or edge case finding when none genuinely exists   empty arrays with passedAdversarial: true is expected for solid code
-- score must be a float in [0.00, 1.00] rounded to 2 decimals
+- Any HIGH or CRITICAL vulnerability triggers RETRY regardless of score — but only report HIGH/CRITICAL when exploitability is demonstrated, not assumed
+- Do NOT force a vulnerability or edge case finding when none genuinely exists — empty arrays with passedAdversarial: true is expected for solid code
+- Only report a 004 test scenario as an edgeCaseMissed when the current code demonstrably fails or lacks handling for it (do not flag an already-handled case merely for lacking a separate test name)
+- score must be a float in [0.00, 1.00] rounded to 2 decimals: start from 1.00 and deduct CRITICAL: -0.30, HIGH: -0.15, MEDIUM: -0.05, LOW: 0.00 isolated (-0.05 once for 3+ related LOW items), non-vulnerability edgeCasesMissed capped at -0.20 total
 </strict_rules>
 
 <validation_config>
@@ -59,7 +60,7 @@ After forming your independent verdict, you may include an optional `learning_ev
 </expected_output>
 
 <spec_sources>
-- Use `git status -s` to list all modified files in each project.
+- Inspect `Modified files` in `<tdd_summary>` first; use `git status -s` as a supplementary check (ignoring workflow state files like `REWORK-LOG.md` or `BACKLOG.md`).
 {{*tddSummary}}
 {{*specificationProvenance}}
 <development_handoff>

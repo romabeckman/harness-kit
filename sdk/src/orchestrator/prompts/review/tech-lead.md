@@ -16,10 +16,11 @@ Mode: autonomous
 
 <strict_rules>
 - Execute autonomously without pausing or asking for confirmation
-- openPoints MUST contain 0–6 Socratic questions, each grounded in concrete code evidence and explaining the production impact; never write implementation directives
+- openPoints MUST contain 0–6 Socratic questions, each grounded in concrete code evidence and explaining the production impact; state the exact failure mode so the fix target is unambiguous
 - Do NOT force a CRITICAL/HIGH finding when none genuinely exists   an empty or low-severity-only openPoints list is expected for solid code
 - Each openPoint MUST start with [CRITICAL], [HIGH], [MEDIUM], or [LOW]
-- score must be a float in [0.00, 1.00] rounded to 2 decimals, computed from severity weights of REAL findings only
+- score must be a float in [0.00, 1.00] rounded to 2 decimals, computed from severity weights of REAL findings only:
+  Start from 1.00 and deduct per verified item in openPoints: CRITICAL: -0.30, HIGH: -0.15, MEDIUM: -0.05, LOW: 0.00 isolated (-0.05 once for 3+ related LOW items). If openPoints is [], score MUST be 0.90–1.00.
 </strict_rules>
 
 <validation_config>
@@ -56,7 +57,7 @@ After forming your independent verdict, you may include an optional `learning_ev
 </expected_output>
 
 <spec_sources>
-- Use `git status -s` to list all modified files in each project.
+- Inspect `Modified files` in `<tdd_summary>` first; use `git status -s` as a supplementary check (ignoring workflow state files like `REWORK-LOG.md` or `BACKLOG.md`).
 {{*tddSummary}}
 {{*specificationProvenance}}
 <development_handoff>

@@ -651,5 +651,46 @@ describe('DevelopmentHandler', () => {
       expect(invokeCall.prompt).toContain('<development_specifications>')
       expect(invokeCall.prompt).toContain('<project_paths>')
     })
+
+    it('includes rules, specifications, and orientation in continuation rework prompt', async () => {
+      const specsDir = join(workingDir, 'docs', 'specs', 'sdk_core')
+      writeFileSync(join(specsDir, '003-sdk-tactical-design.md'), '# Tactical Design\nKeep layers pure.')
+      writeFileSync(join(specsDir, '004-sdk-test-scenarios.md'), '# Test Scenarios\nScenario 1.')
+      writeFileSync(join(specsDir, 'REWORK-LOG.md'), '## Rework — 2026-01-01\n\n- [ ] FIX: Issue 1')
+      const tddPath = join(specsDir, 'TDD-OUTPUT.json')
+
+      const fsm = makeFsm({
+        loadBootstrapConfig: vi.fn().mockReturnValue({ ...makeConfig(), steeringRules: { implementation: ['Stay pure'], user: [] } }),
+        loadBacklog: vi.fn().mockReturnValue([makeFeature({ reworks: 1 })]),
+        updateTaskStatus: vi.fn(),
+      })
+
+      const context = makeContext(workingDir, fsm, async () => {
+        writeFileSync(tddPath, JSON.stringify({
+          featureId: 'F001',
+          status: 'SUCCESS',
+          metrics: { totalTests: 1, passed: 1, failed: 0, coverage: 1.0 },
+          modifiedFiles: [],
+          developerHandoff: 'Fixed.',
+          reworksCount: 1
+        }))
+        return { success: true, stdout: '', stderr: '', raw: '' }
+      })
+      context.getActiveFeature = vi.fn().mockReturnValue(makeFeature({ reworks: 1 }))
+      context.developerSession = {
+        featureId: 'F001',
+        agent: 'harness-kit:developer-backend',
+        session: { id: 'DEV-123' },
+        phase: Phase.DEVELOPMENT,
+      }
+
+      await handler.handle(Phase.DEVELOPMENT, context)
+
+      const invokeCall = (context.invokeAgent as any).mock.calls[0][0]
+      expect(invokeCall.session).toEqual({ id: 'DEV-123' })
+      expect(invokeCall.prompt).toContain('Stay pure')
+      expect(invokeCall.prompt).toContain('003-sdk-tactical-design.md')
+      expect(invokeCall.prompt).toContain('004-sdk-test-scenarios.md')
+    })
   })
 })

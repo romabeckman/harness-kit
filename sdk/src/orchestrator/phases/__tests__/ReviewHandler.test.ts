@@ -776,4 +776,27 @@ describe('ReviewHandler', () => {
     expect(tlCall.session).toBeUndefined()
     expect(qaCall.session).toBeUndefined()
   })
+
+  it('resolves concrete 003/004 spec filenames instead of glob wildcards when referencing specs', async () => {
+    const specs = join(workingDir, 'docs', 'specs', 'sdk_core')
+    writeFileSync(join(specs, '003-sdk-tactical-design.md'), '# Tactical')
+    writeFileSync(join(specs, '004-sdk-test-scenarios.md'), '# Scenarios')
+
+    const context = makeContext(workingDir, makeFsm(), async inv => {
+      const kind = inv.phaseKey === 'review_tl' ? 'TL' : 'QA'
+      const report = JSON.stringify({ score: 0.95 })
+      writeFileSync(join(specs, `${kind}.json`), report)
+      return { success: true, raw: report }
+    }, { agentRunner: { writePromptToStdin: false } as any })
+
+    await handler.handle(Phase.REVIEW, context)
+
+    const tlCall = (context.invokeAgent as any).mock.calls.find((c: any[]) => c[0].phaseKey === 'review_tl')[0]
+    expect(tlCall.prompt).toContain('003-sdk-tactical-design.md')
+    expect(tlCall.prompt).toContain('004-sdk-test-scenarios.md')
+    expect(tlCall.prompt).toContain('<tactical_design_ref>')
+    expect(tlCall.prompt).not.toContain('Read file: `' + join(specs, '003-*-tactical-design.md') + '`')
+    expect(tlCall.prompt).not.toContain('Read file: `' + join(specs, '004-*-test-scenarios.md') + '`')
+    expect(tlCall.prompt).toContain('CRITICAL: -0.30')
+  })
 })
