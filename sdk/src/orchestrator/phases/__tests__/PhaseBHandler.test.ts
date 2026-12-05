@@ -721,6 +721,7 @@ describe('DevelopmentHandler', () => {
       expect(invokeCall.prompt).toContain('<setup_decisions>')
       expect(invokeCall.prompt).toContain('PostgreSQL')
       expect(invokeCall.prompt).toContain('REFINEMENT.md')
+      expect(invokeCall.prompt).toContain('ignore other features')
     })
   })
 })

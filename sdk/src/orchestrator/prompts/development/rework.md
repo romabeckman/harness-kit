@@ -19,6 +19,7 @@ Mode: autonomous
 - Read `docs/business/intent.md` if present and select additional business documents relevant to the task as directed by the TDD skill.
 - Read the project-scoped Refinement Questions and Answers in the matching tactical design and treat confirmed answers as implementation constraints.
 - Execute autonomously without pausing or asking for confirmation
+- Confine implementation strictly to <feature> and <tasks>; use <planning_source_ref> only as business context for this feature and ignore other features
 - NEVER change correct tests to force passing
 - NEVER run package installation commands automatically — instruct the user instead
 </strict_rules>
