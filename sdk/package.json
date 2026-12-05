@@ -1,6 +1,6 @@
 {
   "name": "@romabeckman/hrns",
-  "version": "0.11.3",
+  "version": "0.11.4",
   "description": "CLI and SDK for harness-kit autonomous TDD orchestration",
   "license": "MIT",
   "main": "dist/index.js",
@@ -38,11 +38,11 @@
     "@eslint/js": "^10.0.1",
     "@types/cross-spawn": "^6.0.6",
     "@types/node": "^26.6.5",
+    "@vitest/coverage-v8": "5.1.0",
     "eslint": "^10.14.0",
     "playwright": "1.64.0",
     "typescript": "^7.0.2",
-    "vitest": "5.1.0",
-    "@vitest/coverage-v8": "5.1.0"
+    "vitest": "5.1.0"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",

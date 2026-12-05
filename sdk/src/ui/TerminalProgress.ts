@@ -3,6 +3,7 @@ import { AnsiHelpers } from './AnsiHelpers'
 export class TerminalProgress {
   private static spinnerFrames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
   private static spinnerTimer: NodeJS.Timeout | null = null
+  private static activeSpinners = new Map<symbol, { phase: string; message: string }>()
   private static currentMessage = ''
   private static currentPhase = ''
 
@@ -10,8 +11,15 @@ export class TerminalProgress {
    * Writes spinner to stderr so it never collides with subprocess stdout output
    * (e.g. agy / claude writing directly to the terminal TTY).
    */
-  static startSpinner(phase: string, message: string) {
-    if (this.spinnerTimer) this.stopSpinner()
+  static startSpinner(phase: string, message: string): symbol {
+    const token = Symbol('spinner')
+    this.activeSpinners.set(token, { phase, message })
+    this.renderSpinner(phase, message)
+    return token
+  }
+
+  private static renderSpinner(phase: string, message: string) {
+    if (this.spinnerTimer) clearInterval(this.spinnerTimer)
     this.currentPhase = phase
     this.currentMessage = message
     let frame = 0
@@ -27,7 +35,17 @@ export class TerminalProgress {
     }, 80)
   }
 
-  static stopSpinner() {
+  static stopSpinner(token?: symbol) {
+    if (token) {
+      if (!this.activeSpinners.delete(token)) return
+      const remaining = Array.from(this.activeSpinners.values()).at(-1)
+      if (remaining) {
+        this.renderSpinner(remaining.phase, remaining.message)
+        return
+      }
+    } else {
+      this.activeSpinners.clear()
+    }
     if (this.spinnerTimer) {
       clearInterval(this.spinnerTimer)
       this.spinnerTimer = null

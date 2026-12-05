@@ -38,12 +38,13 @@ describe('T26 — TerminalProgress', () => {
   it('TC-TP-02: startSpinner cleans up previous timer if called again', () => {
     // Arrange & Act
     TerminalProgress.startSpinner('PLANNING', 'msg A')
-    const stopSpy = vi.spyOn(TerminalProgress, 'stopSpinner')
     TerminalProgress.startSpinner('DEVELOPMENT', 'msg B')
 
-    // Assert
-    expect(stopSpy).toHaveBeenCalled()
-    stopSpy.mockRestore()
+    // Only the latest spinner's interval should write a frame.
+    stderrSpy.mockClear()
+    vi.advanceTimersByTime(80)
+    expect(stderrSpy).toHaveBeenCalledTimes(1)
+    expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('msg B'))
   })
 
   it('TC-TP-03: stopSpinner stops interval, clears line and shows cursor', () => {

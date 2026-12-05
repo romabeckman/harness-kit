@@ -92,16 +92,19 @@ export class AgentInvocationService {
      * @param elapsedMs - total elapsed time so far (for display only)
      * @returns a cancel function that clears the pending timer
      */
+    let spinner: symbol | undefined
     const scheduleTimeout = (elapsedMs: number): (() => void) => {
       if (timeoutMs! <= 0) return () => { /* no-op: timeout disabled */ }
 
       let cancelled = false
+      let closePrompt: (() => void) | undefined
       let cancel: () => void = () => { cancelled = true }
 
       const timer = setTimeout(async () => {
         if (cancelled || controller.signal.aborted) return
 
-        TerminalProgress.stopSpinner()
+        TerminalProgress.stopSpinner(spinner)
+        spinner = undefined
 
         const elapsedStr = OrchestratorFormatter.formatDuration(elapsedMs + timeoutMs!)
         console.error(
@@ -133,6 +136,14 @@ export class AgentInvocationService {
             resolve('E')
           }, DEFAULT_WAIT_TIMEOUT_MS)
 
+          closePrompt = () => {
+            if (resolved) return
+            resolved = true
+            clearTimeout(promptTimeoutId)
+            rl.close()
+            resolve('E')
+          }
+
           rl.question(`  ${AnsiHelpers.dim('Escolha [C/E] (60s para auto-encerrar):')} `, ans => {
             if (resolved) return
             resolved = true
@@ -152,19 +163,20 @@ export class AgentInvocationService {
 
         // Any other key (including 'C' or Enter) → extend
         console.error(`\n  ${AnsiHelpers.green('✔')} Timeout renovado. Aguardando agente...\n`)
-        TerminalProgress.startSpinner(currentPhase, `Running agent: ${agentLabel}`)
+        spinner = TerminalProgress.startSpinner(currentPhase, `Running agent: ${agentLabel}`)
         cancel = scheduleTimeout(elapsedMs + timeoutMs!)
       }, timeoutMs!)
 
       cancel = () => {
         cancelled = true
         clearTimeout(timer)
+        closePrompt?.()
       }
 
       return () => cancel()
     }
 
-    TerminalProgress.startSpinner(currentPhase, `Running agent: ${agentLabel}`)
+    spinner = TerminalProgress.startSpinner(currentPhase, `Running agent: ${agentLabel}`)
 
     const startTime = Date.now()
     let cancelTimeout = scheduleTimeout(0)
@@ -240,7 +252,7 @@ export class AgentInvocationService {
       throw err
     } finally {
       cancelTimeout()
-      TerminalProgress.stopSpinner()
+      if (spinner) TerminalProgress.stopSpinner(spinner)
     }
   }
 }
