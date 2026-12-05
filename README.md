@@ -272,6 +272,7 @@ Explore the complete knowledge base inside `docs/workflow/`:
 * **[Workflow Index](docs/workflow/README.md)** — Main navigation index for documentation.
 * **[Daily Use Playbook](docs/workflow/PLAYBOOK-DAILY-USE.md)** — Step-by-step tactical guide and command flows for daily development.
 * **[Autonomous Loop Orchestration](docs/workflow/AUTONOMOUS-ORCHESTRATOR.md)** — Complete guide for running sovereign execution loops and hot-interception.
+* **[Project Memory](docs/workflow/PROJECT-MEMORY.md)** — Memory as part of the engineering harness rather than as a property of the underlying language model.
 * **[Project Dreaming](docs/workflow/PROJECT-DREAMING.md)** — Learn how delivery evidence informs test-selection hypotheses and how those hypotheses are evaluated.
 * **[Conceptual & Architectural Foundation](docs/workflow/META-HARNESS.md)** — 3-layer architecture, prompt engineering principles, and continuous optimization.
 

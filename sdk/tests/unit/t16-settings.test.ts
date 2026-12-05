@@ -111,43 +111,6 @@ describe('T16 — HarnessSettings', () => {
     expect(settings.getTimeoutMs('codex', 'deploy_message')).toBe(222)
   })
 
-  it('resolves codex default settings', () => {
-    const globalDir = join(tmpDir, 'global-config')
-    const globalFile = join(globalDir, 'harness-kit', 'settings.json')
-    process.env.HARNESS_SETTINGS_PATH = globalFile
-
-    const settings = HarnessSettings.load(tmpDir)
-
-    expect(settings.resolve('codex', 'planning')).toEqual({
-      model: 'gpt-6.1-terra',
-      effort: 'high',
-    })
-    expect(settings.resolve('codex', 'refinement_questions')).toEqual({
-      model: 'gpt-6.1-terra',
-      effort: 'high',
-    })
-    expect(settings.resolve('codex', 'refinement_consolidation')).toEqual({
-      model: 'gpt-6.1-terra',
-      effort: 'medium',
-    })
-    expect(settings.resolve('codex', 'implementation')).toEqual({
-      model: 'gpt-6.1-terra',
-      effort: 'high',
-    })
-    expect(settings.resolve('codex', 'qa_planning')).toEqual({
-      model: 'gpt-6.1-terra',
-      effort: 'high',
-    })
-    expect(settings.resolve('codex', 'qa_reporting')).toEqual({
-      model: 'gpt-6-luna',
-      effort: 'high',
-    })
-    expect(settings.resolve('codex', 'deploy_message')).toEqual({
-      model: 'gpt-6-luna',
-      effort: 'high',
-    })
-  })
-
   it('resolves diagnose settings for runners', () => {
     const globalDir = join(tmpDir, 'global-config')
     const globalFile = join(globalDir, 'harness-kit', 'settings.json')

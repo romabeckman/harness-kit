@@ -16,6 +16,7 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 | Choose and invoke skills for daily work | [PLAYBOOK-DAILY-USE.md](PLAYBOOK-DAILY-USE.md) |
 | Run the sovereign skill-driven loop | [AUTONOMOUS-ORCHESTRATOR.md](AUTONOMOUS-ORCHESTRATOR.md) |
 | Record and improve harness behavior | [META-HARNESS.md](META-HARNESS.md) |
+| Memory as part of the engineering harness rather than as a property of the underlying language model | [Project Memory](PROJECT-MEMORY.md) |
 | Turn lessons from a delivery into tested guidance for future work | [Project Dreaming](PROJECT-DREAMING.md) |
 
 ## Skill groups

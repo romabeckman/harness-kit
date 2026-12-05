@@ -1,14 +1,15 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { DevelopmenPayload } from '../../context-assembler/types'
 import type { Reviewontext } from '../phases/AbstractPhaseHandler'
 import { getPlanningSource, getSpecsDir } from '../utils/PhaseFileUtils'
 import {
   buildDocsOrientationSection,
+  buildSetupDecisionsSection,
   formatRulesSection,
   formatProjectPathsList,
   formatTasksList,
-  inlineOrReference,
+  renderReworkLogContent,
 } from '../utils/PromptHelpers'
 import { loadPrompt } from '../utils/PromptTemplate'
 import { SpecificationPromptService } from './SpecificationPromptService'
@@ -31,6 +32,10 @@ export class DevelopmentPromptService {
   ): string {
     const { workingDir } = context
     const { agentRunner } = context.config
+    const planningSource = getPlanningSource(context)
+    const planningSourceRef = planningSource.exists
+      ? [`<planning_source_ref label="${planningSource.label}">`, `Read file: \`${planningSource.path}\``, `</planning_source_ref>`]
+      : []
 
     return loadPrompt(template, {
       redGuidance: loadPrompt('development/red-guidance', {}),
@@ -41,6 +46,8 @@ export class DevelopmentPromptService {
       reworks: payload.reworks,
       specsSection: this.buildSpecsSection(payload, workingDir, agentRunner),
       orientationSection: buildDocsOrientationSection(payload.projectPaths, workingDir, undefined, undefined, agentRunner),
+      planningSourceRef,
+      setupDecisionsSection: buildSetupDecisionsSection(planningSource.isRefinement, () => context.fsm.loadSetupDecisions?.() ?? []),
       featureId2: payload.featureId,
       featureTitle: payload.featureTitle,
       domain: payload.domain,
@@ -52,14 +59,22 @@ export class DevelopmentPromptService {
   buildContinuationReworkPrompt(payload: DevelopmenPayload, context: Reviewontext): string {
     const workingDir = getSpecsDir(context.workingDir, payload.domain)
     const planningSource = getPlanningSource(context)
+    const specFilesAnchor = existsSync(workingDir)
+      ? readdirSync(workingDir)
+          .filter(f => (f.startsWith('003-') || f.startsWith('004-')) && f.endsWith('.md'))
+          .sort()
+          .map(f => `Spec file: ${join(workingDir, f)}`)
+      : []
 
     return loadPrompt('development/continuation', {
       redGuidance: loadPrompt('development/red-guidance', {}),
+      rulesSection: formatRulesSection(payload.steeringRules),
       featureId: payload.featureId,
       featureTitle: payload.featureTitle,
       label: planningSource.label,
       path: planningSource.path,
       workingDir,
+      specFilesAnchor,
       projectPathsList: formatProjectPathsList(payload.projectPaths),
       reworkSection: this.buildReworkSection(payload, context),
       tasksSection: this.buildTasksSection(payload.tasks),
@@ -79,9 +94,12 @@ export class DevelopmentPromptService {
       ? resolve(context.workingDir, payload.reworkLogPath)
       : join(workingDir, 'REWORK-LOG.md')
     const reworkLogContent = existsSync(reworkLogPath) ? readFileSync(reworkLogPath, 'utf8') : ''
+    const reworkLogContentSection = reworkLogContent
+      ? renderReworkLogContent(reworkLogContent, reworkLogPath, 'always', context.config.agentRunner)
+      : []
     return loadPrompt('development/rework-section', {
       reworkLogPath: reworkLogPath,
-      reworkLogContentSection: inlineOrReference('rework_log_content', reworkLogContent, reworkLogPath, 'markdown', 'always', context.config.agentRunner),
+      reworkLogContentSection,
       reworkLogPath2: reworkLogPath,
     }) + '\n'
   }

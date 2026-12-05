@@ -134,7 +134,7 @@ describe('refinement publication', () => {
       expect(consolidation[1][0]).not.toHaveProperty('session')
     }
     expect(corrected).toContain('Resolved answer: Keep both views')
-    expect(context.fsm.loadRefinement()).toBe(corrected.replace('<!-- ORIGINAL_SCOPE -->', 'Original scope:\n\n~~~\nScope\n~~~').trim())
+    expect(context.fsm.loadRefinement()).toBe(corrected.replace('<!-- ORIGINAL_SCOPE -->', '\nOriginal scope:\n\n```\nScope\n```').trim())
   })
 
   it('preserves the recorded scope and continues when the correction agent fails', async () => {
@@ -271,7 +271,7 @@ describe('refinement publication', () => {
       { id: 4, answer: 'Unresolved', answeredBy: 'unresolved', status: 'Unknown' },
       { id: 5, answer: 'Additional context', answeredBy: 'human', status: 'Human validated' },
     ])
-    expect(context.fsm.loadRefinement()).toBe(refinementForPrompt(prompt).replace('<!-- ORIGINAL_SCOPE -->', 'Original scope:\n\n~~~\nScope\n~~~').trim())
+    expect(context.fsm.loadRefinement()).toBe(refinementForPrompt(prompt).replace('<!-- ORIGINAL_SCOPE -->', '\nOriginal scope:\n\n```\nScope\n```').trim())
   })
 
   it('publishes a valid draft as written and cleans up its staging file', async () => {
@@ -288,9 +288,9 @@ describe('refinement publication', () => {
       return candidate
     })
     await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
-    expect(context.fsm.saveRefinement).toHaveBeenCalledExactlyOnceWith(candidate.replace('<!-- ORIGINAL_SCOPE -->', 'Original scope:\n\n~~~\nScope\n~~~'))
+    expect(context.fsm.saveRefinement).toHaveBeenCalledExactlyOnceWith(candidate.replace('<!-- ORIGINAL_SCOPE -->', '\nOriginal scope:\n\n```\nScope\n```'))
     expect(existsSync(draftPath)).toBe(false)
-    expect(readFileSync(join(context.config.productDir, 'REFINEMENT.md'), 'utf8')).toBe(candidate.replace('<!-- ORIGINAL_SCOPE -->', 'Original scope:\n\n~~~\nScope\n~~~'))
+    expect(readFileSync(join(context.config.productDir, 'REFINEMENT.md'), 'utf8')).toBe(candidate.replace('<!-- ORIGINAL_SCOPE -->', '\nOriginal scope:\n\n```\nScope\n```'))
   })
 
   it('rejects duplicate numeric question IDs instead of conflating decisions', async () => {

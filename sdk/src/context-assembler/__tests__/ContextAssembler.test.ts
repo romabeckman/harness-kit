@@ -55,6 +55,26 @@ describe('ContextAssembler', () => {
     rmSync(workingDir, { recursive: true, force: true })
   })
 
+  it('truncates developerHandoff over 500 characters instead of dropping it', () => {
+    const feature = { id: '1', title: 'feature title', domain: 'domain' }
+    const workingDir = mkdtempSync(join(tmpdir(), 'context-assembler-trunc-'))
+    mkdirSync(join(workingDir, 'docs', 'specs', 'domain'), { recursive: true })
+    const longHandoff = 'A'.repeat(600)
+    writeFileSync(join(workingDir, 'docs', 'specs', 'domain', 'TDD-OUTPUT.json'), JSON.stringify({
+      featureId: '1',
+      status: 'SUCCESS',
+      metrics: { totalTests: 1, passed: 1, failed: 0, coverage: 1 },
+      modifiedFiles: ['src/example.ts'],
+      developerHandoff: longHandoff,
+      reworksCount: 0,
+    }))
+    const payload = ContextAssembler.buildReviewPayload(feature as any, workingDir, ['path1'])
+    expect(payload.developerHandoff).toBe('A'.repeat(497) + '...')
+    expect(payload.developerHandoff!.length).toBe(500)
+    expect(payload.tddSummary?.developerHandoff).toBe('A'.repeat(497) + '...')
+    rmSync(workingDir, { recursive: true, force: true })
+  })
+
   it('should build phase E payload', () => {
     const feature = { domain: 'domain', title: 'scope desc' }
     const payload = ContextAssembler.buildMemoryPayload(['path1'], 'workdir', undefined, ['Decision row'])

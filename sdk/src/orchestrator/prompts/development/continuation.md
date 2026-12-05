@@ -19,13 +19,19 @@ Mode: autonomous
 - Run all tests (old + new) — all must pass
 - NEVER change correct tests to force passing
 - NEVER run package installation commands automatically — instruct the user instead
+- Confine fixes strictly to <context_anchors> Feature and <tasks>; use the referenced {{label}} file only as business context for this feature and ignore other features
 - Execute autonomously without pausing or asking for confirmation
 </strict_rules>
+
+<rules>
+{{rulesSection}}
+</rules>
 
 <context_anchors>
 Feature: {{featureId}} — {{featureTitle}}
 {{label}}: {{path}}
 Specifications: {{workingDir}}
+{{*specFilesAnchor}}
 <project_paths>
 {{projectPathsList}}
 </project_paths>
