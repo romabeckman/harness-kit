@@ -54,6 +54,8 @@ Describe any unfinished work in the handoff and record applicable `needs_refinem
 
 <inputs>
 {{*orientationSection}}
+{{*planningSourceRef}}
+{{*setupDecisionsSection}}
 <feature>
 Feature ID: {{featureId2}}
 Title: {{featureTitle}}

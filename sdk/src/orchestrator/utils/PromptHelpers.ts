@@ -236,6 +236,19 @@ export function formatRulesSection(rules?: string[]): string {
   return '- No additional rules provided'
 }
 
+/**
+ * Formats persisted setup decisions (from QUESTIONS.json) when REFINEMENT.md is active,
+ * so Planning and Development share identical architectural constraints.
+ */
+export function buildSetupDecisionsSection(
+  isRefinement: boolean,
+  loadSetupDecisions?: () => unknown[],
+): string[] {
+  if (!isRefinement || typeof loadSetupDecisions !== 'function') return []
+  const decisions = loadSetupDecisions()
+  return decisions.length ? ['<setup_decisions>', JSON.stringify(decisions, null, 2), '</setup_decisions>'] : []
+}
+
 /** Formats project paths into a markdown bullet list. */
 export function formatProjectPathsList(projectPaths: string[]): string {
   return projectPaths.map((p) => `- ${p}`).join('\n')

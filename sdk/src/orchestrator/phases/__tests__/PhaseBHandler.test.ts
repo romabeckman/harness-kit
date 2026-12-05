@@ -692,5 +692,35 @@ describe('DevelopmentHandler', () => {
       expect(invokeCall.prompt).toContain('003-sdk-tactical-design.md')
       expect(invokeCall.prompt).toContain('004-sdk-test-scenarios.md')
     })
+
+    it('includes setup_decisions and planning source path in initial development prompt when REFINEMENT.md and setup decisions exist', async () => {
+      const specsDir = join(workingDir, 'docs', 'specs', 'sdk_core')
+      const tddPath = join(specsDir, 'TDD-OUTPUT.json')
+      const fsm = makeFsm({
+        existRefinement: vi.fn().mockReturnValue(true),
+        loadRefinement: vi.fn().mockReturnValue('# Refinement'),
+        loadSetupDecisions: vi.fn().mockReturnValue([{ id: 'Q01', question: 'Database?', answer: 'PostgreSQL', status: 'answered' }]),
+        updateTaskStatus: vi.fn(),
+      })
+
+      const context = makeContext(workingDir, fsm, async () => {
+        writeFileSync(tddPath, JSON.stringify({
+          featureId: 'F001',
+          status: 'SUCCESS',
+          metrics: { totalTests: 1, passed: 1, failed: 0, coverage: 1.0 },
+          modifiedFiles: [],
+          developerHandoff: 'Done.',
+          reworksCount: 0,
+        }))
+        return { success: true, stdout: '', stderr: '', raw: '' }
+      })
+
+      await handler.handle(Phase.DEVELOPMENT, context)
+
+      const invokeCall = (context.invokeAgent as any).mock.calls[0][0]
+      expect(invokeCall.prompt).toContain('<setup_decisions>')
+      expect(invokeCall.prompt).toContain('PostgreSQL')
+      expect(invokeCall.prompt).toContain('REFINEMENT.md')
+    })
   })
 })

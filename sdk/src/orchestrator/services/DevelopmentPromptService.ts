@@ -5,6 +5,7 @@ import type { Reviewontext } from '../phases/AbstractPhaseHandler'
 import { getPlanningSource, getSpecsDir } from '../utils/PhaseFileUtils'
 import {
   buildDocsOrientationSection,
+  buildSetupDecisionsSection,
   formatRulesSection,
   formatProjectPathsList,
   formatTasksList,
@@ -31,6 +32,10 @@ export class DevelopmentPromptService {
   ): string {
     const { workingDir } = context
     const { agentRunner } = context.config
+    const planningSource = getPlanningSource(context)
+    const planningSourceRef = planningSource.exists
+      ? [`<planning_source_ref label="${planningSource.label}">`, `Read file: \`${planningSource.path}\``, `</planning_source_ref>`]
+      : []
 
     return loadPrompt(template, {
       redGuidance: loadPrompt('development/red-guidance', {}),
@@ -41,6 +46,8 @@ export class DevelopmentPromptService {
       reworks: payload.reworks,
       specsSection: this.buildSpecsSection(payload, workingDir, agentRunner),
       orientationSection: buildDocsOrientationSection(payload.projectPaths, workingDir, undefined, undefined, agentRunner),
+      planningSourceRef,
+      setupDecisionsSection: buildSetupDecisionsSection(planningSource.isRefinement, () => context.fsm.loadSetupDecisions?.() ?? []),
       featureId2: payload.featureId,
       featureTitle: payload.featureTitle,
       domain: payload.domain,
