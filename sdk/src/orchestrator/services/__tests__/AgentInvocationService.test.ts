@@ -255,18 +255,22 @@ describe('AgentInvocationService', () => {
         costUsd: 0.001,
         model: 'claude-sonnet',
       }
-      const runner = makeRunner({ usage })
+      const runner = makeRunner({ usage, session: { id: 'actual-thread' } })
       const ledger = makeLedger()
       const service = new AgentInvocationService(runner, ledger)
 
       await service.invokeAgent(
-        makeInvocation({ skill: 'tdd-orchestrator', agent: 'developer-backend' }),
+        makeInvocation({
+          skill: 'tdd-orchestrator', agent: 'developer-backend', session: { id: 'requested-thread' },
+        }),
         Phase.DEVELOPMENT,
         makeConfig(),
         makeSettings()
       )
 
-      expect(ledger.record).toHaveBeenCalledWith('tdd-orchestrator', 'developer-backend', expect.objectContaining(usage))
+      expect(ledger.record).toHaveBeenCalledWith(
+        'tdd-orchestrator', 'developer-backend', expect.objectContaining({ ...usage, sessionId: 'actual-thread' })
+      )
     })
 
     it('does NOT record when output has no usage', async () => {

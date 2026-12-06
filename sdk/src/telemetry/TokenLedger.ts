@@ -1,5 +1,6 @@
 import { printTokenReport } from './TokenReportRenderer'
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { TokenUsage } from '../agent-runner/types'
 
@@ -19,6 +20,7 @@ export interface DetailedTokenUsage {
 export interface TelemetryAuditEvent {
   auditId: string
   jobId?: string
+  sessionId?: string
   projectId: string
   tenantId?: string
   userId?: string
@@ -47,6 +49,7 @@ export interface TokenEntry extends TokenUsage {
   status?: string
   auditId?: string
   jobId?: string
+  sessionId?: string
   projectId?: string
   tenantId?: string
   userId?: string
@@ -66,6 +69,7 @@ export function normalizeTelemetryEvent(raw: any): TelemetryAuditEvent {
   const featureId = raw?.featureId ?? raw?.tokenUsage?.featureId
   const phase = raw?.phase ?? raw?.tokenUsage?.phase
   const runner = raw?.runner ?? raw?.tokenUsage?.runner
+  const sessionId = raw?.sessionId
 
   if (raw && typeof raw === 'object' && raw.tokenUsage && typeof raw.tokenUsage === 'object') {
     const tu = raw.tokenUsage
@@ -73,6 +77,7 @@ export function normalizeTelemetryEvent(raw: any): TelemetryAuditEvent {
     return {
       auditId: raw.auditId ?? `aud_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
       jobId: raw.jobId,
+      ...(sessionId ? { sessionId } : {}),
       projectId: raw.projectId ?? raw.project ?? 'default',
       tenantId: raw.tenantId ?? 'default',
       userId: raw.userId ?? 'system',
@@ -108,6 +113,7 @@ export function normalizeTelemetryEvent(raw: any): TelemetryAuditEvent {
   return {
     auditId: raw.auditId ?? `aud_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
     jobId: raw.jobId,
+    ...(sessionId ? { sessionId } : {}),
     projectId: raw.projectId ?? raw.project ?? 'default',
     tenantId: raw.tenantId ?? 'default',
     userId: raw.userId ?? 'system',
@@ -148,9 +154,10 @@ export class TokenLedger {
     const calculatedCostUsd = usage.costUsd ?? usage.calculatedCostUsd ?? 0
     const timestamp = usage.timestamp ?? usage.ts ?? new Date().toISOString()
 
-    const event: any = {
+    const event: TelemetryAuditEvent & { ts: string } = {
       auditId: usage.auditId ?? `aud_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
       jobId: usage.jobId,
+      sessionId: usage.sessionId,
       projectId: usage.projectId ?? usage.project ?? 'default',
       tenantId: usage.tenantId ?? 'default',
       userId: usage.userId ?? 'system',
@@ -176,9 +183,7 @@ export class TokenLedger {
     if (usage.phase) event.phase = usage.phase
     if (usage.runner) event.runner = usage.runner
 
-    const dir = dirname(this.#ledgerPath)
-    if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
-    appendFileSync(this.#ledgerPath, JSON.stringify(event) + '\n', 'utf8')
+    this.writeEvent(event)
   }
 
   recordAudit(event: Partial<TelemetryAuditEvent> & Record<string, any>): void {
@@ -189,9 +194,10 @@ export class TokenLedger {
     const calculatedCostUsd = event.tokenUsage?.calculatedCostUsd ?? event.costUsd ?? 0
     const timestamp = event.timestamp ?? event.ts ?? new Date().toISOString()
 
-    const fullEvent: any = {
+    const fullEvent: TelemetryAuditEvent & { ts: string } = {
       auditId: event.auditId ?? `aud_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
       jobId: event.jobId,
+      sessionId: event.sessionId,
       projectId: event.projectId ?? 'default',
       tenantId: event.tenantId ?? 'default',
       userId: event.userId ?? 'system',
@@ -217,9 +223,46 @@ export class TokenLedger {
     if (event.phase) fullEvent.phase = event.phase
     if (event.runner) fullEvent.runner = event.runner
 
-    const dir = dirname(this.#ledgerPath)
-    if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
-    appendFileSync(this.#ledgerPath, JSON.stringify(fullEvent) + '\n', 'utf8')
+    this.writeEvent(fullEvent)
+  }
+
+  private writeEvent(event: TelemetryAuditEvent): void {
+    mkdirSync(dirname(this.#ledgerPath), { recursive: true })
+    if (!event.sessionId || !existsSync(this.#ledgerPath)) {
+      appendFileSync(this.#ledgerPath, JSON.stringify(event) + '\n', 'utf8')
+      return
+    }
+
+    const content = readFileSync(this.#ledgerPath, 'utf8')
+    const lines = content.split('\n')
+    if (lines.at(-1) === '') lines.pop()
+    let replaced = false
+    const updated = lines.flatMap(line => {
+      let previous: Partial<TelemetryAuditEvent> | null
+      try { previous = JSON.parse(line) } catch { return [line] }
+      if (!previous || previous.sessionId !== event.sessionId ||
+          previous.runner !== event.runner ||
+          (previous.projectId ?? 'default') !== event.projectId ||
+          (previous.tenantId ?? 'default') !== event.tenantId) return [line]
+
+      if (replaced) return []
+      replaced = true
+      return [JSON.stringify({ ...event, auditId: previous.auditId ?? event.auditId })]
+    })
+
+    if (!replaced) {
+      const separator = content && !content.endsWith('\n') ? '\n' : ''
+      appendFileSync(this.#ledgerPath, separator + JSON.stringify(event) + '\n', 'utf8')
+      return
+    }
+
+    const temporaryPath = `${this.#ledgerPath}.${randomUUID()}.tmp`
+    try {
+      writeFileSync(temporaryPath, updated.join('\n') + '\n', 'utf8')
+      renameSync(temporaryPath, this.#ledgerPath)
+    } finally {
+      rmSync(temporaryPath, { force: true })
+    }
   }
 
   report(): TokenReport {
@@ -245,6 +288,7 @@ export class TokenLedger {
       status: ev.executionMetrics?.status,
       auditId: ev.auditId,
       jobId: ev.jobId,
+      ...(ev.sessionId ? { sessionId: ev.sessionId } : {}),
       projectId: ev.projectId,
       tenantId: ev.tenantId,
       userId: ev.userId,

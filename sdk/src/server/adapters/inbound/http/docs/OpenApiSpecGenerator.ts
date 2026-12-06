@@ -1083,6 +1083,7 @@ export class OpenApiSpecGenerator {
               timestamp: { type: 'string', format: 'date-time' },
               projectId: { type: 'string' },
               jobId: { type: 'string' },
+              sessionId: { type: 'string', description: 'Agent session identifier, when available' },
               agent: { type: 'string' },
               skill: { type: 'string' },
               model: { type: 'string' },

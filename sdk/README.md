@@ -469,7 +469,7 @@ Only the fields you specify are overridden — everything else falls back to def
 
 ## Token report
 
-After each run, `docs/product/tokens.jsonl` is written with one entry per agent invocation. Call `tokenReport()` or use `hrns report` to print a summary:
+The SDK records agent token usage in `docs/product/tokens.jsonl`. When a runner reports a session ID, the ledger stores it as `sessionId` and replaces the previous usage for that session with the latest values. Calls without a session ID append a separate entry. Use `tokenReport()` or `hrns report` to print a summary.
 
 ```text
 harness-kit-sdk — token report

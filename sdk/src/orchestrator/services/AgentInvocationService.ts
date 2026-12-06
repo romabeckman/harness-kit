@@ -208,6 +208,7 @@ export class AgentInvocationService {
         const elapsedMs = Date.now() - startTime
         this.ledger.record(finalInvocation.skill ?? '', finalInvocation.agent, {
           ...output.usage,
+          sessionId: output.session?.id ?? finalInvocation.session?.id,
           model: output.usage.model ?? finalInvocation.model,
           effort: output.usage.effort ?? finalInvocation.effort,
           featureId: (finalInvocation.payload as any)?.featureId,
