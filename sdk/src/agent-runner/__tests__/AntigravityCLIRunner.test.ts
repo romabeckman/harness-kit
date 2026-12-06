@@ -85,7 +85,7 @@ describe('AntigravityCLIRunner', () => {
       JSON.stringify({ status: 'ERROR', response: '', error }),
     ], [error], exitCode) as any)
 
-    await expect(new AntigravityCLIRunner().run(invocation)).rejects.toThrow(error)
+    await expect(new AntigravityCLIRunner().run({ ...invocation, model: invocation.model ?? 'test-model' })).rejects.toThrow(error)
     expect(mockSpawn).toHaveBeenCalledTimes(1)
     expect(invocation.agent).toBe('harness-kit:cto')
   })
@@ -96,10 +96,11 @@ describe('AntigravityCLIRunner', () => {
       JSON.stringify({ status: 'SUCCESS', response: 'ok' }),
     ]) as any)
 
-    await new AntigravityCLIRunner().run(invocation)
+    await new AntigravityCLIRunner().run({ ...invocation, model: invocation.model ?? 'test-model' })
 
     expect(mockSpawn).toHaveBeenCalledTimes(1)
     expect(mockSpawn.mock.calls[0][1]).toEqual([
+      '--model', 'test-model',
       '--mode', 'accept-edits',
       '--output-format', 'json',
       '--print-timeout', '3601000ms',
@@ -126,7 +127,7 @@ describe('AntigravityCLIRunner', () => {
     mockSpawn.mockReturnValue(mockProcess)
 
     const runner = new AntigravityCLIRunner()
-    const result = await runner.run(invocation)
+    const result = await runner.run({ ...invocation, model: invocation.model ?? 'test-model' })
 
     expect(mockProcess.stdin.write).toHaveBeenCalledWith('Hello Antigravity', 'utf8')
     expect(mockProcess.stdin.end).toHaveBeenCalled()
@@ -151,7 +152,7 @@ describe('AntigravityCLIRunner', () => {
 
     const runner = new AntigravityCLIRunner()
 
-    await expect(runner.run(invocation)).rejects.toThrow(
+    await expect(runner.run({ ...invocation, model: invocation.model ?? 'test-model' })).rejects.toThrow(
       expect.objectContaining({
         code: AgentRunnerErrorCode.API_ERROR,
         message: expect.stringContaining('Error occurred during execution'),
@@ -171,7 +172,7 @@ describe('AntigravityCLIRunner', () => {
 
     const runner = new AntigravityCLIRunner()
 
-    await expect(runner.run(invocation)).rejects.toThrow(
+    await expect(runner.run({ ...invocation, model: invocation.model ?? 'test-model' })).rejects.toThrow(
       expect.objectContaining({
         code: AgentRunnerErrorCode.API_ERROR,
         message: expect.stringContaining('Model quota exhausted'),
@@ -190,7 +191,7 @@ describe('AntigravityCLIRunner', () => {
     mockSpawn.mockReturnValue(new MockChildProcess([mockJsonOutput]) as any)
 
     const runner = new AntigravityCLIRunner()
-    const result = await runner.run(invocation)
+    const result = await runner.run({ ...invocation, model: invocation.model ?? 'test-model' })
 
     expect(result.success).toBe(true)
     expect(result.raw).toContain('F001')
@@ -208,7 +209,7 @@ describe('AntigravityCLIRunner', () => {
 
     const runner = new AntigravityCLIRunner()
 
-    await expect(runner.run(invocation)).rejects.toThrow(
+    await expect(runner.run({ ...invocation, model: invocation.model ?? 'test-model' })).rejects.toThrow(
       expect.objectContaining({
         code: AgentRunnerErrorCode.API_ERROR,
         message: expect.stringContaining('Failed to initialize agent'),
@@ -227,7 +228,7 @@ describe('AntigravityCLIRunner', () => {
 
     const runner = new AntigravityCLIRunner()
 
-    await expect(runner.run(invocation)).rejects.toThrow(
+    await expect(runner.run({ ...invocation, model: invocation.model ?? 'test-model' })).rejects.toThrow(
       expect.objectContaining({
         code: AgentRunnerErrorCode.API_ERROR,
         message: expect.stringContaining('Fatal crash before generating response'),
@@ -241,7 +242,7 @@ describe('AntigravityCLIRunner', () => {
     mockSpawn.mockReturnValue(new MockChildProcess([plainText]) as any)
 
     const runner = new AntigravityCLIRunner()
-    const result = await runner.run(invocation)
+    const result = await runner.run({ ...invocation, model: invocation.model ?? 'test-model' })
 
     expect(result.success).toBe(true)
     expect(result.raw).toBe('Plain text response from agy')
@@ -271,7 +272,7 @@ describe('AntigravityCLIRunner', () => {
     mockSpawn.mockReturnValue(new MockChildProcess([mockJsonOutput]) as any)
 
     const runner = new AntigravityCLIRunner()
-    const result = await runner.run(invocation)
+    const result = await runner.run({ ...invocation, model: invocation.model ?? 'test-model' })
 
     expect(result.session).toEqual({ id: 'conv-agy-123' })
   })

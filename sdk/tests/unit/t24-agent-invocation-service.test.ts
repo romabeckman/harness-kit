@@ -28,6 +28,28 @@ describe('T24 — AgentInvocationService', () => {
     DebugContext.reset()
   })
 
+  it('prioritizes a valid settings timeout over orchestrator config', async () => {
+    Object.defineProperty(fakeRunner, 'type', { value: 'claude-cli' })
+    const settings = HarnessSettings.load()
+    vi.spyOn(settings, 'hasSettings').mockReturnValue(true)
+    vi.spyOn(settings, 'getTimeoutMs').mockReturnValue(9000)
+    const runSpy = vi.spyOn(fakeRunner, 'run')
+    await service.invokeAgent({ agent: 'a', mode: 'autonomous' }, Phase.PLANNING,
+      { scope: 'test', timeoutMs: 1000, projectPaths: [], complexity: Complexity.AUTO }, settings)
+    expect(runSpy).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 9000 }), expect.anything())
+  })
+
+  it.each([undefined, -1])('leaves the timeout to the runner when settings timeout is %s', async (value) => {
+    Object.defineProperty(fakeRunner, 'type', { value: 'claude-cli' })
+    const settings = HarnessSettings.load()
+    vi.spyOn(settings, 'hasSettings').mockReturnValue(true)
+    vi.spyOn(settings, 'getTimeoutMs').mockReturnValue(value)
+    const runSpy = vi.spyOn(fakeRunner, 'run')
+    await service.invokeAgent({ agent: 'a', mode: 'autonomous' }, Phase.PLANNING,
+      { scope: 'test', projectPaths: [], complexity: Complexity.AUTO }, settings)
+    expect(runSpy.mock.calls[0][0].timeoutMs).toBeUndefined()
+  })
+
   it('TC-AIS-01: uses timeoutMs from config if defined', async () => {
     // Arrange
     const config = { scope: 'test', timeoutMs: 12345, projectPaths: [], complexity: Complexity.AUTO }

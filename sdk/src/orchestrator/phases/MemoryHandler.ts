@@ -96,7 +96,7 @@ export class MemoryHandler extends AbstractPhaseHandler {
         else {
           const result = await context.invokeAgent({
             agent: 'harness-kit:software-architect', skill: 'harness-kit:project-dreaming', mode: 'autonomous',
-            domain: episode.domain, workspacePath: project.root,
+            domain: episode.domain, workspacePath: project.root, phaseKey: 'memory',
             prompt: buildDreamingPrompt({ project: project.root, feature: episode.domain, episode_id: episode.id,
               attempts: chain.attempts, handoff_directory: handoffDirectory }, false),
           })
@@ -115,7 +115,7 @@ export class MemoryHandler extends AbstractPhaseHandler {
         try {
           const result = await context.invokeAgent({
             agent: 'harness-kit:software-architect', skill: 'harness-kit:dream-evaluator', mode: 'autonomous',
-            domain: episode.domain, workspacePath: project.root,
+            domain: episode.domain, workspacePath: project.root, phaseKey: 'memory',
             prompt: `Explicitly evaluate hypothesis ${hypothesis.id} in the current project using harness-kit:dream-evaluator. Use a fresh independent session and follow the paired evaluation contract. Do not run post-task Dreaming in either evaluation arm. Record the decision or a pending reason and retry trigger in the hypothesis record.`,
           })
           if (result.success === false) throw new Error(result.raw || 'Dream Evaluator runner failed.')

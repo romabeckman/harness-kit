@@ -132,7 +132,7 @@ describe('CodexCLIRunner', () => {
     mockSpawn.mockReturnValue(new MockChildProcess(mockOutputLines) as any)
 
     const runner = new CodexCLIRunner()
-    const result = await runner.run(invocation)
+    const result = await runner.run({ ...invocation, model: invocation.model ?? 'test-model' })
 
     expect(result.success).toBe(true)
     expect(result.raw).toBe('Hello response')
@@ -143,6 +143,12 @@ describe('CodexCLIRunner', () => {
       cacheReadTokens: 5,
       costUsd: 0.002,
     })
+  })
+
+  it('uses the invocation model when the runner model is blank', async () => {
+    mockSpawn.mockReturnValue(new MockChildProcess(['{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}']) as any)
+    await new CodexCLIRunner({ model: '  ' }).run({ ...invocation, model: ' chosen-model ' })
+    expect(mockSpawn.mock.calls[0][1]).toEqual(expect.arrayContaining(['--model', 'chosen-model']))
   })
 
   it('should parse real codex CLI output format with cached_input_tokens and cache_write_input_tokens', async () => {
@@ -156,7 +162,7 @@ describe('CodexCLIRunner', () => {
     mockSpawn.mockReturnValue(new MockChildProcess(mockOutputLines) as any)
 
     const runner = new CodexCLIRunner()
-    const result = await runner.run(invocation)
+    const result = await runner.run({ ...invocation, model: invocation.model ?? 'test-model' })
 
     expect(result.success).toBe(true)
     expect(result.raw).toBe('Hi! How can I help?')
@@ -178,7 +184,7 @@ describe('CodexCLIRunner', () => {
     mockSpawn.mockReturnValue(new MockChildProcess(mockOutputLines) as any)
     const runner = new CodexCLIRunner()
 
-    await expect(runner.run(invocation)).resolves.toMatchObject({
+    await expect(runner.run({ ...invocation, model: invocation.model ?? 'test-model' })).resolves.toMatchObject({
       success: true,
       raw: 'Trace recorded',
     })
@@ -197,7 +203,7 @@ describe('CodexCLIRunner', () => {
     mockSpawn.mockReturnValue(new MockChildProcess(mockOutputLines) as any)
     const runner = new CodexCLIRunner()
 
-    await expect(runner.run(invocation)).rejects.toMatchObject({
+    await expect(runner.run({ ...invocation, model: invocation.model ?? 'test-model' })).rejects.toMatchObject({
       code: AgentRunnerErrorCode.API_ERROR,
       message: 'codex agent returned an error: API request failed',
     })
@@ -213,7 +219,7 @@ describe('CodexCLIRunner', () => {
     ]
     mockSpawn.mockReturnValue(new MockChildProcess(events.map(event => JSON.stringify(event) + '\n'), [], exitCode) as any)
 
-    await expect(new CodexCLIRunner().run(invocation)).rejects.toMatchObject({
+    await expect(new CodexCLIRunner().run({ ...invocation, model: invocation.model ?? 'test-model' })).rejects.toMatchObject({
       code: 'SAFETY_POLICY_BLOCKED',
       message: 'The provider blocked this request under its cybersecurity safeguards.',
     })
@@ -226,7 +232,7 @@ describe('CodexCLIRunner', () => {
       const event = { type: 'turn.failed', error: { message } }
       mockSpawn.mockReturnValue(new MockChildProcess([JSON.stringify(event) + '\n']) as any)
 
-      await expect(new CodexCLIRunner().run(invocation)).rejects.toMatchObject({
+      await expect(new CodexCLIRunner().run({ ...invocation, model: invocation.model ?? 'test-model' })).rejects.toMatchObject({
         code: AgentRunnerErrorCode.API_ERROR,
       })
     },
@@ -237,7 +243,7 @@ describe('CodexCLIRunner', () => {
     const event = { type: 'item.completed', item: { type: 'agent_message', text } }
     mockSpawn.mockReturnValue(new MockChildProcess([JSON.stringify(event) + '\n'], [], 1) as any)
 
-    await expect(new CodexCLIRunner().run(invocation)).rejects.toMatchObject({
+    await expect(new CodexCLIRunner().run({ ...invocation, model: invocation.model ?? 'test-model' })).rejects.toMatchObject({
       code: AgentRunnerErrorCode.UNKNOWN_ERROR,
     })
   })
@@ -250,7 +256,7 @@ describe('CodexCLIRunner', () => {
 
     const runner = new CodexCLIRunner()
 
-    await expect(runner.run(invocation)).rejects.toThrow(
+    await expect(runner.run({ ...invocation, model: invocation.model ?? 'test-model' })).rejects.toThrow(
       expect.objectContaining({
         code: AgentRunnerErrorCode.NETWORK_ERROR,
         message: expect.stringContaining('codex CLI not found'),
@@ -263,7 +269,7 @@ describe('CodexCLIRunner', () => {
 
     const runner = new CodexCLIRunner()
 
-    await expect(runner.run({ ...invocation, timeoutMs: 50 })).rejects.toThrow(
+    await expect(runner.run({ model: 'test-model', ...invocation, timeoutMs: 50 })).rejects.toThrow(
       expect.objectContaining({
         code: AgentRunnerErrorCode.TIMEOUT,
         message: expect.stringContaining('codex runner timed out'),
@@ -299,7 +305,7 @@ describe('CodexCLIRunner', () => {
     mockSpawn.mockReturnValue(new MockChildProcess(mockOutputLines) as any)
 
     const runner = new CodexCLIRunner()
-    const result = await runner.run(invocation)
+    const result = await runner.run({ ...invocation, model: invocation.model ?? 'test-model' })
 
     expect(result.session).toEqual({ id: '019fdcc2-b0ac-73e2-922d-3f5a496c903e' })
   })

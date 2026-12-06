@@ -3,6 +3,8 @@ import { Runner, type AgentInvocation, type AgentOutput } from '../types'
 import { AgentRunnerRegistry } from '../AgentRunnerRegistry'
 import { AgentRunnerError, AgentRunnerErrorCode } from '../AgentRunnerError'
 import { DEFAULT_PHASE_TIMEOUT_MS } from '../../settings/DefaultSettings'
+import { resolveTimeout } from '../timeout'
+import { requireModel } from '../model'
 import { runWithAgentNameFallback } from '../AgentNameFallback'
 
 export interface CopilotSDKRunnerConfig {
@@ -18,7 +20,7 @@ export class CopilotSDKRunner implements IAgentRunner {
   constructor(config?: Partial<CopilotSDKRunnerConfig>) {
     this.config = {
       type: Runner.COPILOT_SDK,
-      model: config?.model ?? 'gpt-5.3-codex',
+      model: config?.model,
       timeoutMs: config?.timeoutMs ?? DEFAULT_PHASE_TIMEOUT_MS,
     }
   }
@@ -28,6 +30,7 @@ export class CopilotSDKRunner implements IAgentRunner {
   }
 
   private async runAttempt(invocation: AgentInvocation, options?: { signal?: AbortSignal }): Promise<AgentOutput> {
+    const model = requireModel(invocation, invocation.model, this.config.model)
     const { CopilotClient, approveAll } = await import('@github/copilot-sdk')
     const client = new CopilotClient({
       workingDirectory: invocation.workspacePath ?? process.cwd(),
@@ -45,11 +48,11 @@ export class CopilotSDKRunner implements IAgentRunner {
       })
     }
 
-    const timer = setTimeout(() => {
+    const timeoutMs = resolveTimeout(invocation.timeoutMs, this.config.timeoutMs)!
+    const timer = timeoutMs > 0 ? setTimeout(() => {
       controller.abort()
-    }, this.config.timeoutMs)
+    }, timeoutMs) : undefined
 
-    const model = invocation.model ?? this.config.model
     const reasoningEffort = invocation.effort as 'low' | 'medium' | 'high' | 'xhigh' | undefined
     let session: any
     try {
@@ -88,7 +91,7 @@ export class CopilotSDKRunner implements IAgentRunner {
           code: AgentRunnerErrorCode.TIMEOUT,
           skill: invocation.skill ?? '',
           phase: 'dispatch',
-          message: `Agent invocation timed out after ${this.config.timeoutMs}ms`,
+          message: `Agent invocation timed out after ${timeoutMs}ms`,
           cause: err as Error,
         })
       }

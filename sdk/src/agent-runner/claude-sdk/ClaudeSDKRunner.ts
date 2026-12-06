@@ -6,6 +6,8 @@ import { AgentRunnerError, AgentRunnerErrorCode } from '../AgentRunnerError'
 import { AgentRunnerRegistry } from '../AgentRunnerRegistry'
 import { extractJsonOrNull } from '../CliRunnerProgress'
 import { runWithAgentNameFallback } from '../AgentNameFallback'
+import { resolveTimeout } from '../timeout'
+import { requireModel } from '../model'
 
 // ─── Internal value object ────────────────────────────────────────────────────
 interface AgentResult {
@@ -84,7 +86,7 @@ export class ClaudeSDKRunner implements IAgentRunner {
 
   private async runAttempt(invocation: AgentInvocation, options?: { signal?: AbortSignal }): Promise<AgentOutput> {
     const controller = new AbortController()
-    const model = invocation.model ?? this.#config.model
+    const model = requireModel(invocation, invocation.model, this.#config.model)
 
     if (options?.signal) {
       if (options.signal.aborted) {
@@ -104,7 +106,8 @@ export class ClaudeSDKRunner implements IAgentRunner {
       })
     })
 
-    const timer = setTimeout(() => controller.abort(), this.#config.timeoutMs)
+    const timeoutMs = resolveTimeout(invocation.timeoutMs, this.#config.timeoutMs)!
+    const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : undefined
 
     let result: AgentResult
     let usage: import('../types').TokenUsage | undefined
@@ -152,7 +155,7 @@ export class ClaudeSDKRunner implements IAgentRunner {
           code: AgentRunnerErrorCode.TIMEOUT,
           skill: invocation.skill ?? '',
           phase: 'dispatch',
-          message: `Agent invocation timed out after ${this.#config.timeoutMs}ms`,
+          message: `Agent invocation timed out after ${timeoutMs}ms`,
           cause: err as Error,
         })
       }

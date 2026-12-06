@@ -107,7 +107,7 @@ describe('ClaudeCLIRunner', () => {
     mockSpawn.mockReturnValue(new MockChildProcess(mockOutputLines) as any)
 
     const runner = new ClaudeCLIRunner()
-    const result = await runner.run(invocation)
+    const result = await runner.run({ ...invocation, model: invocation.model ?? 'test-model' })
 
     expect(result.usage).toMatchObject({
       inputTokens: 100,
@@ -129,7 +129,7 @@ describe('ClaudeCLIRunner', () => {
 
     const runner = new ClaudeCLIRunner()
 
-    await expect(runner.run(invocation)).rejects.toThrow(
+    await expect(runner.run({ ...invocation, model: invocation.model ?? 'test-model' })).rejects.toThrow(
       expect.objectContaining({
         code: AgentRunnerErrorCode.NETWORK_ERROR,
         message: expect.stringContaining('CLI not found'),
@@ -143,7 +143,7 @@ describe('ClaudeCLIRunner', () => {
 
     const runner = new ClaudeCLIRunner()
 
-    await expect(runner.run({ ...invocation, timeoutMs: 50 })).rejects.toThrow(
+    await expect(runner.run({ model: 'test-model', ...invocation, timeoutMs: 50 })).rejects.toThrow(
       expect.objectContaining({
         code: AgentRunnerErrorCode.TIMEOUT,
         message: expect.stringContaining('timed out'),
@@ -180,7 +180,7 @@ describe('ClaudeCLIRunner', () => {
     mockSpawn.mockReturnValue(new MockChildProcess() as any)
 
     const runner = new ClaudeCLIRunner()
-    await runner.run(invocationWithSession)
+    await runner.run({ ...invocationWithSession, model: 'test-model' })
 
     expect(mockSpawn).toHaveBeenCalledWith(
       'claude',
@@ -198,7 +198,7 @@ describe('ClaudeCLIRunner', () => {
     mockSpawn.mockReturnValue(new MockChildProcess(mockOutputLines) as any)
 
     const runner = new ClaudeCLIRunner()
-    const result = await runner.run(invocation)
+    const result = await runner.run({ ...invocation, model: invocation.model ?? 'test-model' })
 
     expect(result.session).toEqual({ id: 'sess-claude-abc' })
   })

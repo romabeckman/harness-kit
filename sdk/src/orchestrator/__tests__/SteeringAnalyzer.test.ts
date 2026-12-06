@@ -19,6 +19,7 @@ describe('SteeringAnalyzer', () => {
     expect(mockRunner.run).toHaveBeenCalledWith(
       expect.objectContaining({
         agent: 'harness-kit:software-architect',
+        phaseKey: 'planning',
       })
     )
   })

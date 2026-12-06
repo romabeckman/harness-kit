@@ -215,7 +215,6 @@ function logOrchestrationStart(
 
 async function applySteeringRules(
   orchestrator: HarnessOrchestrator,
-  agentRunner: any,
   options: RunOptions,
   steeringMessage: string
 ) {
@@ -229,7 +228,7 @@ async function applySteeringRules(
   } else {
     console.log("\nAnalyzing steering message...");
     const { SteeringAnalyzer } = require("../../orchestrator/SteeringAnalyzer") as typeof import("../../orchestrator/SteeringAnalyzer");
-    const steeringRunner = agentRunner ?? AgentRunnerFactory.create({ type: "claude-cli" });
+    const steeringRunner = { run: (invocation: Parameters<HarnessOrchestrator['invokeAgent']>[0]) => orchestrator.invokeAgent(invocation) };
     const actions = await SteeringAnalyzer.analyze(steeringMessage, steeringRunner);
     if (actions.length > 0) {
       console.log(`${AnsiHelpers.green("✓")} Applying ${actions.length} steering action(s)...`);
@@ -344,7 +343,7 @@ export async function cmdRun(cwd: string, runArgs: string[], isFromInit?: boolea
       );
     }
 
-    await applySteeringRules(orchestrator, agentRunner, options, steeringMessage);
+    await applySteeringRules(orchestrator, options, steeringMessage);
   }
 
   await orchestrator.run();

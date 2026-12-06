@@ -1,5 +1,6 @@
 export enum AgentRunnerErrorCode {
   MISSING_API_KEY = 'MISSING_API_KEY',
+  MISSING_MODEL   = 'MISSING_MODEL',
   TIMEOUT         = 'TIMEOUT',
   API_ERROR       = 'API_ERROR',      // 4xx semantic errors (except 429)
   NETWORK_ERROR   = 'NETWORK_ERROR',  // connection failures (ENOENT, ECONNREFUSED)

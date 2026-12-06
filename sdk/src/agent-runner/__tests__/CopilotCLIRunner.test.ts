@@ -65,7 +65,7 @@ describe('CopilotCLIRunner', () => {
     vi.mocked(spawn).mockReturnValue(mockChild as any)
 
     const runner = new CopilotCLIRunner()
-    const promise = runner.run({ agent: 'a', mode: 'autonomous', prompt: 'do something' })
+    const promise = runner.run({ agent: 'a', mode: 'autonomous', model: 'test-model', prompt: 'do something' })
 
     expect(vi.mocked(spawn)).toHaveBeenCalledWith(
       'copilot',
@@ -119,7 +119,7 @@ describe('CopilotCLIRunner', () => {
     vi.mocked(spawn).mockReturnValue(mockChild as any)
 
     const runner = new CopilotCLIRunner()
-    const promise = runner.run({ agent: 'a', mode: 'autonomous', prompt: 'x', effort: 'high' })
+    const promise = runner.run({ agent: 'a', mode: 'autonomous', model: 'test-model', prompt: 'x', effort: 'high' })
 
     const [, args] = vi.mocked(spawn).mock.calls[0]
     expect(args).toContain('--reasoning-effort')
@@ -130,22 +130,10 @@ describe('CopilotCLIRunner', () => {
     await promise
   })
 
-  // TS06 — buildArgs: no model/effort flags when both absent
-  it('TS06 — no --model or --reasoning-effort when both absent; --prompt and --allow-all present', async () => {
-    const mockChild = createMockChild()
-    vi.mocked(spawn).mockReturnValue(mockChild as any)
-
+  it('TS06 - rejects when no model is supplied', async () => {
     const runner = new CopilotCLIRunner()
-    const promise = runner.run({ agent: 'a', mode: 'autonomous', prompt: 'x' })
-
-    const [, args] = vi.mocked(spawn).mock.calls[0]
-    expect(args).not.toContain('--model')
-    expect(args).not.toContain('--reasoning-effort')
-    expect(args).toContain('--prompt')
-    expect(args).toContain('--allow-all')
-
-    mockChild._emit('close', 0)
-    await promise
+    await expect(runner.run({ agent: 'a', mode: 'autonomous', prompt: 'x' })).rejects.toMatchObject({ code: 'MISSING_MODEL' })
+    expect(spawn).not.toHaveBeenCalled()
   })
 
   // TS07 — Successful execution resolves with stdout
@@ -154,7 +142,7 @@ describe('CopilotCLIRunner', () => {
     vi.mocked(spawn).mockReturnValue(mockChild as any)
 
     const runner = new CopilotCLIRunner()
-    const promise = runner.run({ agent: 'a', mode: 'autonomous', prompt: 'x' })
+    const promise = runner.run({ agent: 'a', mode: 'autonomous', model: 'test-model', prompt: 'x' })
 
     mockChild._emitStdout('hello from copilot\n')
     mockChild._emit('close', 0)
@@ -171,7 +159,7 @@ describe('CopilotCLIRunner', () => {
     vi.mocked(spawn).mockReturnValue(mockChild as any)
 
     const runner = new CopilotCLIRunner()
-    const promise = runner.run({ agent: 'a', mode: 'autonomous', prompt: 'x' })
+    const promise = runner.run({ agent: 'a', mode: 'autonomous', model: 'test-model', prompt: 'x' })
 
     const err = Object.assign(new Error('spawn copilot ENOENT'), { code: 'ENOENT' })
     mockChild._emit('error', err)
@@ -192,7 +180,7 @@ describe('CopilotCLIRunner', () => {
     vi.mocked(spawn).mockReturnValue(mockChild as any)
 
     const runner = new CopilotCLIRunner()
-    const promise = runner.run({ agent: 'a', mode: 'autonomous', prompt: 'x' })
+    const promise = runner.run({ agent: 'a', mode: 'autonomous', model: 'test-model', prompt: 'x' })
 
     mockChild._emitStderr('something went wrong')
     mockChild._emit('close', 1)
@@ -208,7 +196,7 @@ describe('CopilotCLIRunner', () => {
     vi.mocked(spawn).mockReturnValue(mockChild as any)
 
     const runner = new CopilotCLIRunner()
-    const promise = runner.run({ agent: 'a', mode: 'autonomous', prompt: 'x' })
+    const promise = runner.run({ agent: 'a', mode: 'autonomous', model: 'test-model', prompt: 'x' })
 
     mockChild._emitStderr('rate limit exceeded')
     mockChild._emit('close', 1)
@@ -226,7 +214,7 @@ describe('CopilotCLIRunner', () => {
     const controller = new AbortController()
     const runner = new CopilotCLIRunner()
     const promise = runner.run(
-      { agent: 'a', mode: 'autonomous', prompt: 'x' },
+      { agent: 'a', mode: 'autonomous', model: 'test-model', prompt: 'x' },
       { signal: controller.signal },
     )
 
@@ -248,7 +236,7 @@ describe('CopilotCLIRunner', () => {
     vi.mocked(spawn).mockReturnValue(mockChild as any)
 
     const runner = new CopilotCLIRunner()
-    const promise = runner.run({ agent: 'a', mode: 'autonomous', prompt: 'x', timeoutMs: 100 })
+    const promise = runner.run({ agent: 'a', mode: 'autonomous', model: 'test-model', prompt: 'x', timeoutMs: 100 })
     promise.catch(() => { /* suppress unhandled */ })
 
     await vi.advanceTimersByTimeAsync(150)
@@ -265,7 +253,7 @@ describe('CopilotCLIRunner', () => {
     vi.mocked(spawn).mockReturnValue(mockChild as any)
 
     const runner = new CopilotCLIRunner()
-    const promise = runner.run({ agent: 'a', mode: 'autonomous', prompt: 'x', session: { id: 'copilot-sess-456' } })
+    const promise = runner.run({ agent: 'a', mode: 'autonomous', model: 'test-model', prompt: 'x', session: { id: 'copilot-sess-456' } })
 
     const [, args] = vi.mocked(spawn).mock.calls[0]
     expect(args).toContain('--resume')
@@ -281,7 +269,7 @@ describe('CopilotCLIRunner', () => {
     vi.mocked(spawn).mockReturnValue(mockChild as any)
 
     const runner = new CopilotCLIRunner()
-    const promise = runner.run({ agent: 'a', mode: 'autonomous', prompt: 'x' })
+    const promise = runner.run({ agent: 'a', mode: 'autonomous', model: 'test-model', prompt: 'x' })
 
     mockChild._emitStdout('{"type":"session","session_id":"copilot-sess-789"}\n{"type":"result","exitCode":0}\n')
     mockChild._emit('close', 0)

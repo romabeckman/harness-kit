@@ -55,6 +55,7 @@ export class SteeringAnalyzer {
     const output = await runner.run({
       agent: 'harness-kit:software-architect',
       mode: 'autonomous',
+      phaseKey: 'planning',
       payload: {},
       prompt,
     })

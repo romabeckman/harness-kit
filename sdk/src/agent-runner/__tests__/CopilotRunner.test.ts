@@ -42,6 +42,13 @@ describe('CopilotSDKRunner', () => {
     })
   })
 
+  it.each([[2000, 2000], [-1, 1000], [undefined, 1000]])('uses invocation timeout %s or runner fallback', async (timeoutMs, expected) => {
+    const timer = vi.spyOn(globalThis, 'setTimeout')
+    await new CopilotSDKRunner({ model: 'test-model', timeoutMs: 1000 }).run({ agent: '', mode: 'autonomous', timeoutMs })
+    expect(timer).toHaveBeenCalledWith(expect.any(Function), expected)
+    timer.mockRestore()
+  })
+
   it('registers in global registry', () => {
     expect(AgentRunnerRegistry.has('copilot-sdk')).toBe(true)
     const runner = AgentRunnerFactory.create({ type: 'copilot-sdk' })

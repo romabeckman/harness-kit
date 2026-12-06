@@ -24,6 +24,8 @@ The settings module manages default and project-level configurations. It provide
 
 When invocation and settings provide no timeout, the default is **3,600,000 ms (one hour)**.
 
+For agent execution, a non-negative timeout from settings takes precedence over the orchestrator's timeout. A phase timeout takes precedence over the runner timeout in settings. If the setting is absent or negative, the runner's configured timeout applies; zero disables the SDK's timeout timer. QA phases follow the same settings resolution.
+
 ## FOLDER STRUCTURE
 <folder_structure>
 ```

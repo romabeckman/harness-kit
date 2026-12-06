@@ -7,6 +7,7 @@ import type { QaService } from '../services/QaService'
 import type { HarnessSettings } from '../../settings/HarnessSettings'
 import type { PhaseSettings } from '../../settings/SettingsSchema'
 import { DEFAULT_SETTINGS } from '../../settings/DefaultSettings'
+import { resolveTimeout } from '../../agent-runner/timeout'
 import type { QaProgressListener } from '../progress'
 import type { QaExecutionHint } from '../services/QaExecutionMemory'
 
@@ -53,9 +54,9 @@ export function resolveQaPhaseSettings(context: QaPhaseContext, phaseKey: string
   const defaultKey = DEFAULT_SETTINGS[runnerType] ? runnerType : runnerType.split('-')[0]
   const defaults = DEFAULT_SETTINGS[defaultKey]?.phases?.[phaseKey] ?? {}
   return {
-    model: context.model ?? configured.model ?? defaults.model,
+    model: context.model ?? configured.model,
     effort: context.effort ?? configured.effort ?? defaults.effort,
-    timeoutMs: configured.timeoutMs ?? defaults.timeoutMs,
+    timeoutMs: resolveTimeout(settingsKey ? context.settings?.getTimeoutMs(settingsKey, phaseKey) : undefined, undefined),
   }
 }
 

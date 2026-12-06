@@ -37,6 +37,7 @@ function makeChild(opts: { exitCode?: number; stdout?: string; stderr?: string; 
 }
 
 const baseInvocation = {
+  model: 'test-model',
   skill: 'test-skill',
   agent: 'test-agent',
   mode: 'autonomous' as const,

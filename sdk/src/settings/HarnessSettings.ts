@@ -5,6 +5,7 @@ import type { HarnessSettingsMap, PhaseSettings } from './SettingsSchema'
 import { DEFAULT_SETTINGS } from './DefaultSettings'
 
 const LEGACY_PHASE_FALLBACKS: Record<string, string> = {
+  bootstrap_project_memory: 'bootstrap',
   refinement_questions: 'planning',
   refinement_consolidation: 'planning',
   deploy_message: 'memory',
