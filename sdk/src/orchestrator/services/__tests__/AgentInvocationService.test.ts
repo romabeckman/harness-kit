@@ -181,7 +181,7 @@ describe('AgentInvocationService', () => {
   })
 
   describe('timeout resolution precedence', () => {
-    it('uses config.timeoutMs when explicitly set (highest priority)', async () => {
+    it('uses settings timeout ahead of config.timeoutMs', async () => {
       const runner = makeRunner()
       const settings = {
         resolve: vi.fn().mockReturnValue({}),
@@ -197,8 +197,8 @@ describe('AgentInvocationService', () => {
         settings
       )
 
-      // settings.getTimeoutMs should NOT be called when config.timeoutMs is defined
-      expect(settings.getTimeoutMs).not.toHaveBeenCalled()
+      expect(settings.getTimeoutMs).toHaveBeenCalled()
+      expect(runner.run).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 99999 }), expect.anything())
     })
 
     it('uses settings.getTimeoutMs when config.timeoutMs is undefined', async () => {
@@ -220,9 +220,7 @@ describe('AgentInvocationService', () => {
       expect(settings.getTimeoutMs).toHaveBeenCalledWith('claude', 'planning')
     })
 
-    it('falls back to DEFAULT_PHASE_TIMEOUT_MS when both config and settings return undefined', async () => {
-      // Verifying the default is applied: runner.run should be called (not rejected)
-      // because timeoutMs defaults to DEFAULT_PHASE_TIMEOUT_MS (60min), not 0.
+    it('leaves timeout resolution to the runner when config and settings are undefined', async () => {
       const runner = makeRunner()
       const settings = {
         resolve: vi.fn().mockReturnValue({}),
@@ -240,7 +238,7 @@ describe('AgentInvocationService', () => {
 
       expect(runner.run).toHaveBeenCalledTimes(1)
       expect(runner.run).toHaveBeenCalledWith(
-        expect.objectContaining({ timeoutMs: 3_600_000 }),
+        expect.objectContaining({ timeoutMs: undefined }),
         expect.objectContaining({ signal: expect.any(AbortSignal) })
       )
       expect(DEFAULT_PHASE_TIMEOUT_MS).toBe(3_600_000)

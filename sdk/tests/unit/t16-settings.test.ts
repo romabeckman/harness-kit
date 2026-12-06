@@ -96,6 +96,7 @@ describe('T16 — HarnessSettings', () => {
     writeFileSync(globalFile, JSON.stringify({
       codex: {
         phases: {
+          bootstrap: { model: 'bootstrap-model' },
           planning: { model: 'planning-model', effort: 'high', timeoutMs: 111 },
           memory: { model: 'memory-model', effort: 'low', timeoutMs: 222 },
         },
@@ -105,6 +106,7 @@ describe('T16 — HarnessSettings', () => {
     const settings = HarnessSettings.load(tmpDir)
 
     expect(settings.resolve('codex', 'refinement_questions')).toEqual({ model: 'planning-model', effort: 'high', timeoutMs: 111 })
+    expect(settings.resolve('codex', 'bootstrap_project_memory')).toEqual({ model: 'bootstrap-model' })
     expect(settings.resolve('codex', 'refinement_consolidation')).toEqual({ model: 'planning-model', effort: 'high', timeoutMs: 111 })
     expect(settings.resolve('codex', 'deploy_message')).toEqual({ model: 'memory-model', effort: 'low', timeoutMs: 222 })
     expect(settings.getTimeoutMs('codex', 'refinement_questions')).toBe(111)

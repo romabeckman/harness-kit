@@ -22,6 +22,7 @@ vi.mock('@cursor/sdk', () => ({
 import { CursorSDKRunner } from '../cursor-sdk/CursorSDKRunner'
 
 const baseInvocation = {
+  model: 'test-model',
   skill: 'test-skill',
   agent: 'test-agent',
   mode: 'autonomous' as const,
@@ -38,6 +39,13 @@ describe('CursorSDKRunner — timeout concurrency', () => {
     mockWait.mockReset().mockResolvedValue({ status: 'completed', result: 'done' })
     mockSend.mockReset().mockImplementation(async () => ({ wait: mockWait, cancel: mockCancel }))
     mockCreate.mockReset().mockImplementation(async () => ({ send: mockSend, close: mockClose }))
+  })
+
+  it.each([[2000, 2000], [-1, 1000], [undefined, 1000]])('uses invocation timeout %s or runner fallback', async (timeoutMs, expected) => {
+    const timer = vi.spyOn(globalThis, 'setTimeout')
+    await new CursorSDKRunner({ timeoutMs: 1000 }).run({ ...baseInvocation, timeoutMs })
+    expect(timer).toHaveBeenCalledWith(expect.any(Function), expected)
+    timer.mockRestore()
   })
 
   it('resolves successfully on happy path', async () => {

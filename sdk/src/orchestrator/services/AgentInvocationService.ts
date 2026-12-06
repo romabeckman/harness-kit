@@ -8,7 +8,8 @@ import type { HarnessSettings } from '../../settings/HarnessSettings'
 import type { TokenLedger } from '../../telemetry/TokenLedger'
 import type { ISessionLedger } from '../../diagnose/types'
 import { isDiagnosePhase } from '../../diagnose/types'
-import { DEFAULT_PHASE_TIMEOUT_MS, DEFAULT_WAIT_TIMEOUT_MS } from '../../settings/DefaultSettings'
+import { DEFAULT_WAIT_TIMEOUT_MS } from '../../settings/DefaultSettings'
+import { resolveTimeout } from '../../agent-runner/timeout'
 import { OrchestratorFormatter } from '../utils/OrchestratorFormatter'
 import { TerminalProgress } from '../../ui/TerminalProgress'
 import { AnsiHelpers } from '../../ui/AnsiHelpers'
@@ -33,13 +34,8 @@ export class AgentInvocationService {
     const settingKey = settings.hasSettings(runnerType) ? runnerType : runnerType.split('-')[0]
     const phaseKey = invocation.phaseKey?.toLowerCase()
 
-    let timeoutMs = config.timeoutMs
-    if (timeoutMs === undefined && settingKey) {
-      timeoutMs = settings.getTimeoutMs(settingKey, phaseKey)
-    }
-    if (timeoutMs === undefined) {
-      timeoutMs = DEFAULT_PHASE_TIMEOUT_MS
-    }
+    const configuredTimeout = settingKey ? settings.getTimeoutMs(settingKey, phaseKey) : undefined
+    const timeoutMs = resolveTimeout(configuredTimeout, resolveTimeout(config.timeoutMs, undefined))
 
     // Replace model if defined in settings for current phase
     let finalInvocation = {
@@ -94,7 +90,7 @@ export class AgentInvocationService {
      */
     let spinner: symbol | undefined
     const scheduleTimeout = (elapsedMs: number): (() => void) => {
-      if (timeoutMs! <= 0) return () => { /* no-op: timeout disabled */ }
+      if (timeoutMs === undefined || timeoutMs <= 0) return () => { /* runner controls timeout */ }
 
       let cancelled = false
       let closePrompt: (() => void) | undefined

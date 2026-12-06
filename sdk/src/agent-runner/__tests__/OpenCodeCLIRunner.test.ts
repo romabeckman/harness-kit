@@ -263,7 +263,7 @@ describe('OpenCodeCLIRunner', () => {
       mockSpawn.mockReturnValue(makeChild({ stdout: ansiOutput }))
 
       const runner = new OpenCodeCLIRunner()
-      const result = await runner.run(baseInvocation)
+      const result = await runner.run({ ...baseInvocation, model: 'test/model' })
 
       expect(result.success).toBe(true)
       expect(result.raw).toBe('Execution successful\nResult ready')
@@ -280,7 +280,7 @@ describe('OpenCodeCLIRunner', () => {
       mockSpawn.mockReturnValue(makeChild({ stdout: output }))
 
       const runner = new OpenCodeCLIRunner()
-      const result = await runner.run(baseInvocation)
+      const result = await runner.run({ ...baseInvocation, model: 'test/model' })
 
       expect(result.success).toBe(true)
       expect(result.artefacts).toEqual({ status: 'OK', coverage: 95 })
@@ -295,7 +295,7 @@ describe('OpenCodeCLIRunner', () => {
       mockSpawn.mockReturnValue(makeChild({ stdout: streamLines }))
 
       const runner = new OpenCodeCLIRunner()
-      const result = await runner.run(baseInvocation)
+      const result = await runner.run({ ...baseInvocation, model: 'test/model' })
 
       expect(result.success).toBe(true)
       expect(result.session).toEqual({ id: 'sess-stream-123' })
@@ -307,6 +307,7 @@ describe('OpenCodeCLIRunner', () => {
 
       const runner = new OpenCodeCLIRunner()
       const result = await runner.run({
+        model: 'test/model',
         ...baseInvocation,
         session: { id: 'sess-existing-456' },
       })
@@ -323,7 +324,7 @@ describe('OpenCodeCLIRunner', () => {
       mockSpawn.mockReturnValue(makeChild({ stdout: streamLines }))
 
       const runner = new OpenCodeCLIRunner()
-      const result = await runner.run(baseInvocation)
+      const result = await runner.run({ ...baseInvocation, model: 'test/model' })
 
       expect(result.success).toBe(true)
       expect(result.usage).toMatchObject({
@@ -354,7 +355,7 @@ describe('OpenCodeCLIRunner', () => {
       mockSpawn.mockReturnValue(makeChild({ stdout: singleJson }))
 
       const runner = new OpenCodeCLIRunner()
-      const result = await runner.run(baseInvocation)
+      const result = await runner.run({ ...baseInvocation, model: 'test/model' })
 
       expect(result.success).toBe(true)
       expect(result.raw).toBe('All tests passed')
@@ -383,7 +384,7 @@ describe('OpenCodeCLIRunner', () => {
       mockSpawn.mockReturnValue(makeChild({ enoent: true }))
 
       const runner = new OpenCodeCLIRunner()
-      await expect(runner.run(baseInvocation)).rejects.toMatchObject({
+      await expect(runner.run({ ...baseInvocation, model: 'test/model' })).rejects.toMatchObject({
         code: AgentRunnerErrorCode.NETWORK_ERROR,
         message: expect.stringContaining('opencode CLI not found'),
       })
@@ -393,7 +394,7 @@ describe('OpenCodeCLIRunner', () => {
       mockSpawn.mockReturnValue(makeChild({ hang: true }))
 
       const runner = new OpenCodeCLIRunner()
-      await expect(runner.run({ ...baseInvocation, timeoutMs: 50 })).rejects.toMatchObject({
+      await expect(runner.run({ model: 'test/model', ...baseInvocation, timeoutMs: 50 })).rejects.toMatchObject({
         code: AgentRunnerErrorCode.TIMEOUT,
         message: expect.stringContaining('opencode runner timed out'),
       })
@@ -403,7 +404,7 @@ describe('OpenCodeCLIRunner', () => {
       mockSpawn.mockReturnValue(makeChild({ exitCode: 1, stderr: 'Unknown flag --invalid' }))
 
       const runner = new OpenCodeCLIRunner()
-      await expect(runner.run(baseInvocation)).rejects.toMatchObject({
+      await expect(runner.run({ ...baseInvocation, model: 'test/model' })).rejects.toMatchObject({
         code: AgentRunnerErrorCode.API_ERROR,
         message: expect.stringContaining('opencode CLI exited with code 1'),
       })
@@ -413,7 +414,7 @@ describe('OpenCodeCLIRunner', () => {
       mockSpawn.mockReturnValue(makeChild({ exitCode: 2, stderr: 'Invalid invocation' }))
 
       const runner = new OpenCodeCLIRunner()
-      await expect(runner.run(baseInvocation)).rejects.toMatchObject({
+      await expect(runner.run({ ...baseInvocation, model: 'test/model' })).rejects.toMatchObject({
         code: AgentRunnerErrorCode.API_ERROR,
       })
     })
@@ -427,7 +428,7 @@ describe('OpenCodeCLIRunner', () => {
       mockSpawn.mockReturnValue(makeChild({ stdout: errorOutput }))
 
       const runner = new OpenCodeCLIRunner()
-      await expect(runner.run(baseInvocation)).rejects.toMatchObject({
+      await expect(runner.run({ ...baseInvocation, model: 'test/model' })).rejects.toMatchObject({
         code: AgentRunnerErrorCode.API_ERROR,
         message: expect.stringContaining('opencode agent returned an error'),
       })
@@ -441,7 +442,7 @@ describe('OpenCodeCLIRunner', () => {
       mockSpawn.mockReturnValue(makeChild({ stdout: streamLines }))
 
       const runner = new OpenCodeCLIRunner()
-      await expect(runner.run(baseInvocation)).rejects.toMatchObject({
+      await expect(runner.run({ ...baseInvocation, model: 'test/model' })).rejects.toMatchObject({
         code: AgentRunnerErrorCode.API_ERROR,
         message: expect.stringContaining('opencode agent returned an error: Syntax error in input prompt'),
       })
@@ -453,7 +454,7 @@ describe('OpenCodeCLIRunner', () => {
         mockSpawn.mockReturnValue(makeChild({ hang: true }))
         const runner = new OpenCodeCLIRunner()
         const controller = new AbortController()
-        const pending = runner.run({ ...baseInvocation, timeoutMs: 10 }, { signal: controller.signal })
+        const pending = runner.run({ model: 'test/model', ...baseInvocation, timeoutMs: 10 }, { signal: controller.signal })
         let settled = false
         void pending.then(() => { settled = true }, () => { settled = true })
 
@@ -471,6 +472,7 @@ describe('OpenCodeCLIRunner', () => {
       const runner = new OpenCodeCLIRunner()
 
       await runner.run({
+        model: 'test/model',
         ...baseInvocation,
         env: { API_KEY: 'secret', SAFE_VALUE: 'kept' },
       })
@@ -485,7 +487,7 @@ describe('OpenCodeCLIRunner', () => {
       try {
         mockSpawn.mockReturnValue(makeChild({ hang: true }))
         const runner = new OpenCodeCLIRunner({ type: Runner.OPENCODE_CLI, timeoutMs: 10 })
-        const pending = runner.run(baseInvocation)
+        const pending = runner.run({ ...baseInvocation, model: 'test/model' })
         let settled = false
         void pending.then(() => { settled = true }, () => { settled = true })
 
@@ -505,8 +507,8 @@ describe('OpenCodeCLIRunner', () => {
           .mockReturnValueOnce(makeChild({ hang: true }))
           .mockReturnValueOnce(makeChild({ hang: true }))
         const runner = new OpenCodeCLIRunner()
-        const first = runner.run({ ...baseInvocation, timeoutMs: 10 })
-        const second = runner.run({ ...baseInvocation, timeoutMs: 100 })
+        const first = runner.run({ model: 'test/model', ...baseInvocation, timeoutMs: 10 })
+        const second = runner.run({ model: 'test/model', ...baseInvocation, timeoutMs: 100 })
         let firstSettled = false
         let secondSettled = false
         void first.then(() => { firstSettled = true }, () => { firstSettled = true })
@@ -534,7 +536,7 @@ describe('OpenCodeCLIRunner', () => {
       mockSpawn.mockReturnValue(mockChild)
 
       const runner = new OpenCodeCLIRunner()
-      const result = await runner.run(baseInvocation)
+      const result = await runner.run({ ...baseInvocation, model: 'test/model' })
 
       expect(mockChild.stdin.write).toHaveBeenCalledWith('Hello OpenCode', 'utf8')
       expect(mockChild.stdin.end).toHaveBeenCalled()
@@ -548,6 +550,7 @@ describe('OpenCodeCLIRunner', () => {
 
       const runner = new OpenCodeCLIRunner()
       const result = await runner.run({
+        model: 'test/model',
         ...baseInvocation,
         session: { id: 'sess-12345' },
       })

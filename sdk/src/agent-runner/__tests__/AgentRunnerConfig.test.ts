@@ -4,8 +4,8 @@ import type { AgentRunnerConfig } from '../claude-sdk/AgentRunnerConfig'
 
 describe('AgentRunnerConfig', () => {
   describe('DEFAULT_AGENT_RUNNER_CONFIG', () => {
-    it('has model set to claude-sonnet-4-6', () => {
-      expect(DEFAULT_AGENT_RUNNER_CONFIG.model).toBe('claude-sonnet-4-6')
+    it('does not define a default model', () => {
+      expect(DEFAULT_AGENT_RUNNER_CONFIG.model).toBeUndefined()
     })
 
     it('has timeoutMs set to DEFAULT_PHASE_TIMEOUT_MS (3600000)', () => {
@@ -21,7 +21,7 @@ describe('AgentRunnerConfig', () => {
 
     it('satisfies the AgentRunnerConfig interface shape', () => {
       const config: AgentRunnerConfig = DEFAULT_AGENT_RUNNER_CONFIG
-      expect(typeof config.model).toBe('string')
+      expect(config.model).toBeUndefined()
       expect(typeof config.timeoutMs).toBe('number')
     })
   })

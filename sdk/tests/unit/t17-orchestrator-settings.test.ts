@@ -67,6 +67,9 @@ describe('T17 — Orchestrator Settings Overrides', () => {
   it('applies custom timeoutMs configuration and aborts when timeout expires', async () => {
     const fakeRunner = new FakeAgentRunner()
     Object.defineProperty(fakeRunner, 'type', { value: 'claude-cli', writable: true })
+    const settingsPath = join(tmpDir, 'settings.json')
+    writeFileSync(settingsPath, '{}')
+    vi.spyOn(HarnessSettings, 'getGlobalSettingsPath').mockReturnValue(settingsPath)
 
     // Stub runner to simulate a long running task that checks abort signal
     fakeRunner.run = async (invocation: AgentInvocation, options?: { signal?: AbortSignal }): Promise<AgentOutput> => {

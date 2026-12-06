@@ -49,7 +49,7 @@ describe('CursorSDKRunner — TC-CU', () => {
     process.env.CURSOR_API_KEY = 'test-cursor-sdk-key'
 
     try {
-      const runner = new CursorSDKRunner()
+      const runner = new CursorSDKRunner({ model: 'test-model' })
       const output = await runner.run({
         agent: 'developer-backend',
         mode: 'autonomous',
@@ -61,7 +61,7 @@ describe('CursorSDKRunner — TC-CU', () => {
         expect.objectContaining({
           apiKey: 'test-cursor-sdk-key',
           model: {
-            id: 'composer-2.5',
+            id: 'test-model',
             params: [],
           },
           local: {
@@ -87,7 +87,7 @@ describe('CursorSDKRunner — TC-CU', () => {
     process.env.CURSOR_API_KEY = 'test-cursor-sdk-key'
 
     try {
-      const runner = new CursorSDKRunner()
+      const runner = new CursorSDKRunner({ model: 'test-model' })
       await runner.run({
         agent: 'developer-backend',
         mode: 'autonomous',
@@ -99,7 +99,7 @@ describe('CursorSDKRunner — TC-CU', () => {
       expect(mockAgentCreate).toHaveBeenCalledWith(
         expect.objectContaining({
           model: {
-            id: 'composer-2.5',
+            id: 'test-model',
             params: [{ id: 'reasoning-effort', value: 'high' }],
           },
         })
@@ -154,7 +154,7 @@ describe('CursorSDKRunner — TC-CU', () => {
     process.env.CURSOR_API_KEY = 'test-cursor-sdk-key'
 
     try {
-      const runner = new CursorSDKRunner()
+      const runner = new CursorSDKRunner({ model: 'test-model' })
       let caught: unknown
       try {
         await runner.run({
@@ -185,7 +185,7 @@ describe('CursorSDKRunner — TC-CU', () => {
     process.env.CURSOR_API_KEY = 'test-cursor-sdk-key'
 
     try {
-      const runner = new CursorSDKRunner({ timeoutMs: 50 })
+      const runner = new CursorSDKRunner({ model: 'test-model', timeoutMs: 50 })
       let caught: unknown
       try {
         await runner.run({
@@ -218,7 +218,7 @@ describe('CursorSDKRunner — TC-CU', () => {
     })
 
     try {
-      const runner = new CursorSDKRunner()
+      const runner = new CursorSDKRunner({ model: 'test-model' })
       const controller = new AbortController()
 
       const runPromise = runner.run(

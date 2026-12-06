@@ -43,6 +43,8 @@ Verify installed CLI help before changing flags. SDK runners and `NullAgentRunne
 ## HOW TO RUN AGENTS
 Install the vendor CLI and configure credentials. Select its type through `AgentRunnerFactory`; pass an `AgentInvocation` with prompt, workspace, model, and optional session.
 
+A non-empty model is required for every built-in agent runner. Supply it through the runner configuration, the invocation, `--model`, or the applicable phase in `settings.json`. The SDK reports `MISSING_MODEL` before starting the provider when no model is available. OpenCode models must use the `provider/model` format.
+
 ## PARAMETERS / CONFIGURATIONS
 | SDK value | OpenCode mapping | Description |
 |---|---|---|

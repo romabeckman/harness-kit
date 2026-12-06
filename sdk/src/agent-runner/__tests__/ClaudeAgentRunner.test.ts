@@ -31,6 +31,7 @@ import { AgentRunnerError, AgentRunnerErrorCode } from '../AgentRunnerError'
 
 // ─── Fixture ──────────────────────────────────────────────────────────────────
 const fakeInvocation: AgentInvocation = {
+  model: 'test-model',
   skill: 'tdd-orchestrator',
   agent: 'developer',
   mode: 'autonomous',
@@ -46,6 +47,14 @@ describe('ClaudeSDKRunner — constructor', () => {
 
   afterEach(() => {
     delete process.env.ANTHROPIC_API_KEY
+  })
+
+  it.each([[2000, 2000], [-1, 1000], [undefined, 1000]])('uses invocation timeout %s or runner fallback', async (timeoutMs, expected) => {
+    mockMessagesCreate.mockResolvedValue({ content: [], usage: {} })
+    const timer = vi.spyOn(globalThis, 'setTimeout')
+    await new ClaudeSDKRunner({ timeoutMs: 1000 }).run({ ...fakeInvocation, timeoutMs })
+    expect(timer).toHaveBeenCalledWith(expect.any(Function), expected)
+    timer.mockRestore()
   })
 
   it('constructs successfully when ANTHROPIC_API_KEY is set', () => {
@@ -417,7 +426,7 @@ describe('ClaudeSDKRunner.run() — custom model config (TS10)', () => {
   it('passes the configured model to messages.create', async () => {
     mockMessagesCreate.mockResolvedValue({ content: [{ type: 'text', text: 'done' }] })
     const runner = new ClaudeSDKRunner({ model: 'claude-opus-4-5' })
-    await runner.run(fakeInvocation)
+    await runner.run({ ...fakeInvocation, model: undefined })
     expect(mockMessagesCreate).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'claude-opus-4-5' }),
       expect.objectContaining({ signal: expect.anything() })

@@ -329,8 +329,10 @@ describe('ReviewHandler', () => {
     expect(readFileSync(join(root, 'docs/harness-history/learning/active/restart-identity.md'), 'utf8')).toContain(retry.id)
     expect(context.invokeAgent).toHaveBeenCalledWith(expect.objectContaining({
       skill: 'harness-kit:dream-evaluator', workspacePath: root,
+      phaseKey: 'memory',
       prompt: expect.stringContaining('restart-identity'),
     }))
+    expect(context.invokeAgent).toHaveBeenCalledWith(expect.objectContaining({ skill: 'harness-kit:project-dreaming', phaseKey: 'memory' }))
     expect(vi.mocked(context.invokeAgent).mock.calls.slice(2).map(([invocation]) => invocation.skill)).toEqual([
       'harness-kit:project-dreaming', 'harness-kit:dream-evaluator', 'harness-kit:project-memory',
     ])

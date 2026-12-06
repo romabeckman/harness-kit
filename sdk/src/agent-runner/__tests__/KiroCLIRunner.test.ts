@@ -93,7 +93,7 @@ describe('KiroCLIRunner', () => {
     mockSpawn.mockReturnValue(child)
     const runner = new KiroCLIRunner()
 
-    const result = await runner.run({ ...baseInvocation, session: { id: 'kiro-session-123' } })
+    const result = await runner.run({ model: 'test-model', ...baseInvocation, session: { id: 'kiro-session-123' } })
 
     const args = mockSpawn.mock.calls[0][1] as string[]
     expect(args.slice(args.indexOf('--resume-id'), args.indexOf('--resume-id') + 2))
@@ -108,7 +108,7 @@ describe('KiroCLIRunner', () => {
     mockSpawn.mockReturnValue(makeChild({ stdout: 'New task' }))
     const runner = new KiroCLIRunner()
 
-    const result = await runner.run(baseInvocation)
+    const result = await runner.run({ ...baseInvocation, model: 'test-model' })
 
     const args = mockSpawn.mock.calls[0][1] as string[]
     expect(args).not.toContain('--resume-id')
@@ -124,7 +124,7 @@ describe('KiroCLIRunner', () => {
 
     mockSpawn.mockReturnValue(makeChild({ stdout: mockOutputLines }))
     const runner = new KiroCLIRunner()
-    const result = await runner.run(baseInvocation)
+    const result = await runner.run({ ...baseInvocation, model: 'test-model' })
 
     expect(result.success).toBe(true)
     expect(result.raw).toBe('Completed task')
@@ -142,7 +142,7 @@ describe('KiroCLIRunner', () => {
     mockSpawn.mockReturnValue(makeChild({ enoent: true }))
     const runner = new KiroCLIRunner()
 
-    await expect(runner.run(baseInvocation)).rejects.toMatchObject({
+    await expect(runner.run({ ...baseInvocation, model: 'test-model' })).rejects.toMatchObject({
       code: AgentRunnerErrorCode.NETWORK_ERROR,
       message: expect.stringContaining('kiro-cli CLI not found'),
     })

@@ -112,7 +112,7 @@ describe('AgentRunnerModular', () => {
       {
         skill: 'test',
         agent: 'test-agent',
-        mode: 'autonomous',
+        mode: 'autonomous', model: 'test-model',
         payload: {},
         prompt: 'test prompt',
       },

@@ -44,14 +44,14 @@ describe('T03 — IAgentRunner interface + NullAgentRunner', () => {
   it('NullAgentRunner.run() throws NotImplementedError', async () => {
     const runner = new NullAgentRunner()
     await expect(
-      runner.run({ skill: 'test', agent: 'test-agent', mode: 'autonomous', payload: {} })
+      runner.run({ model: 'test-model', skill: 'test', agent: 'test-agent', mode: 'autonomous', payload: {} })
     ).rejects.toThrow('NotImplementedError')
   })
 
   it('NullAgentRunner.run() throws with descriptive message', async () => {
     const runner = new NullAgentRunner()
     await expect(
-      runner.run({ skill: 'tdd-orchestrator', agent: 'developer-backend', mode: 'autonomous', payload: {} })
+      runner.run({ model: 'test-model', skill: 'tdd-orchestrator', agent: 'developer-backend', mode: 'autonomous', payload: {} })
     ).rejects.toThrow('tdd-orchestrator')
   })
 })
@@ -67,7 +67,7 @@ describe('T03 — ClaudeCLIRunner', () => {
 
   it('spawns with required args', async () => {
     const runner = new ClaudeCLIRunner()
-    await runner.run({ skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
+    await runner.run({ model: 'test-model', skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
     const args: string[] = mockSpawnFn.mock.calls[0][1]
     expect(args).toContain('--print')
     expect(args).toContain('--output-format')
@@ -81,7 +81,7 @@ describe('T03 — ClaudeCLIRunner', () => {
 
   it('adds --agent <agent> arg when invocation.agent is set', async () => {
     const runner = new ClaudeCLIRunner()
-    await runner.run({ skill: 's', agent: 'developer-backend', mode: 'autonomous', payload: {} })
+    await runner.run({ model: 'test-model', skill: 's', agent: 'developer-backend', mode: 'autonomous', payload: {} })
     const args: string[] = mockSpawnFn.mock.calls[0][1]
     const agentIdx = args.indexOf('--agent')
     expect(agentIdx).toBeGreaterThan(-1)
@@ -96,7 +96,7 @@ describe('T03 — ClaudeCLIRunner', () => {
     mockSpawnFn = vi.fn(() => makeChild([event], 0))
     const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
     const runner = new ClaudeCLIRunner()
-    await runner.run({ skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
+    await runner.run({ model: 'test-model', skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
     const output = stderrSpy.mock.calls.map(c => String(c[0])).join('')
     expect(output).toContain('hello world')
     stderrSpy.mockRestore()
@@ -110,7 +110,7 @@ describe('T03 — ClaudeCLIRunner', () => {
     mockSpawnFn = vi.fn(() => makeChild([event], 0))
     const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
     const runner = new ClaudeCLIRunner()
-    await runner.run({ skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
+    await runner.run({ model: 'test-model', skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
     const output = stderrSpy.mock.calls.map(c => String(c[0])).join('')
     expect(output).toContain('→ Bash')
     stderrSpy.mockRestore()
@@ -126,7 +126,7 @@ describe('T03 — ClaudeCLIRunner', () => {
     })
     mockSpawnFn = vi.fn(() => makeChild([event], 0))
     const runner = new ClaudeCLIRunner()
-    const out = await runner.run({ skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
+    const out = await runner.run({ model: 'test-model', skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
     expect(out.raw).toBe('final output')
     expect(out.usage).toBeDefined()
   })
@@ -141,7 +141,7 @@ describe('T03 — ClaudeCLIRunner', () => {
     })
     mockSpawnFn = vi.fn(() => makeChild([event], 0))
     const runner = new ClaudeCLIRunner()
-    const out = await runner.run({ skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
+    const out = await runner.run({ model: 'test-model', skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
     expect(out.usage).toMatchObject({
       inputTokens: 200,
       outputTokens: 80,
@@ -160,7 +160,7 @@ describe('T03 — ClaudeCLIRunner', () => {
     mockSpawnFn = vi.fn(() => makeChild([event], 0))
     const runner = new ClaudeCLIRunner()
     await expect(
-      runner.run({ skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
+      runner.run({ model: 'test-model', skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
     ).rejects.toMatchObject({ code: AgentRunnerErrorCode.API_ERROR })
   })
 
@@ -177,7 +177,7 @@ describe('T03 — ClaudeCLIRunner', () => {
     })
     const runner = new ClaudeCLIRunner()
     await expect(
-      runner.run({ skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
+      runner.run({ model: 'test-model', skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
     ).rejects.toMatchObject({ code: AgentRunnerErrorCode.NETWORK_ERROR })
   })
 
@@ -201,7 +201,7 @@ describe('T03 — ClaudeCLIRunner', () => {
       return child
     })
     const runner = new ClaudeCLIRunner()
-    await runner.run({
+    await runner.run({ model: 'test-model',
       skill: 's',
       agent: 'a',
       mode: 'autonomous',
@@ -219,7 +219,7 @@ describe('T03 — ClaudeCLIRunner', () => {
     mockSpawnFn = vi.fn(() => makeChild([event], 0))
     const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
     const runner = new ClaudeCLIRunner()
-    await runner.run({ skill: 'my-skill', agent: 'my-agent', mode: 'autonomous', payload: {} })
+    await runner.run({ model: 'test-model', skill: 'my-skill', agent: 'my-agent', mode: 'autonomous', payload: {} })
     const output = stderrSpy.mock.calls.map(c => String(c[0])).join('')
     expect(output).toContain('[my-skill]')
     expect(output).toContain('progress line')
@@ -232,7 +232,7 @@ describe('T03 — ClaudeCLIRunner', () => {
 
     const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
     const runner = new ClaudeCLIRunner()
-    await runner.run({ skill: 'my-skill', agent: 'my-agent', mode: 'autonomous', payload: {} })
+    await runner.run({ model: 'test-model', skill: 'my-skill', agent: 'my-agent', mode: 'autonomous', payload: {} })
 
     const output = stderrSpy.mock.calls.map(c => String(c[0])).join('')
     expect(output).toContain('[DEBUG] spawn:')

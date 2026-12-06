@@ -5,6 +5,8 @@ import { AgentRunnerRegistry } from '../AgentRunnerRegistry'
 import { AgentRunnerError, AgentRunnerErrorCode } from '../AgentRunnerError'
 import { DEFAULT_PHASE_TIMEOUT_MS } from '../../settings/DefaultSettings'
 import { runWithAgentNameFallback } from '../AgentNameFallback'
+import { resolveTimeout } from '../timeout'
+import { requireModel } from '../model'
 
 export interface CursorSDKRunnerConfig {
   readonly model?: string
@@ -32,6 +34,7 @@ export class CursorSDKRunner implements IAgentRunner {
     invocation: AgentInvocation,
     options?: { signal?: AbortSignal },
   ): Promise<AgentOutput> {
+    const modelName = requireModel(invocation, invocation.model, this.#model)
     const apiKey = process.env.CURSOR_API_KEY
     if (!apiKey) {
       throw new AgentRunnerError({
@@ -42,7 +45,6 @@ export class CursorSDKRunner implements IAgentRunner {
       })
     }
 
-    const modelName = invocation.model ?? this.#model ?? 'composer-2.5'
     const reasoningEffort = invocation.effort
 
     const params: { id: string; value: string }[] = []
@@ -86,8 +88,9 @@ export class CursorSDKRunner implements IAgentRunner {
       })
     })
 
+    const timeoutMs = resolveTimeout(invocation.timeoutMs, this.timeoutMs)!
     const timeoutPromise = new Promise<never>((_, reject) => {
-      if (this.timeoutMs > 0) {
+      if (timeoutMs > 0) {
         timer = setTimeout(() => {
           isTimeout = true
           controller.abort()
@@ -95,9 +98,9 @@ export class CursorSDKRunner implements IAgentRunner {
             code: AgentRunnerErrorCode.TIMEOUT,
             skill: invocation.skill ?? '',
             phase: 'dispatch',
-            message: `Cursor SDK runner timed out after ${this.timeoutMs}ms`,
+            message: `Cursor SDK runner timed out after ${timeoutMs}ms`,
           }))
-        }, this.timeoutMs)
+        }, timeoutMs)
       }
     })
 

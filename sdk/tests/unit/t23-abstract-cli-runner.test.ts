@@ -134,7 +134,7 @@ describe('T23 — AbstractCliRunner', () => {
     controller.abort()
 
     await expect(
-      runner.run({ skill: 's', agent: 'a', mode: 'autonomous', payload: {} }, { signal: controller.signal })
+      runner.run({ model: 'test-model', skill: 's', agent: 'a', mode: 'autonomous', payload: {} }, { signal: controller.signal })
     ).rejects.toThrow('aborted')
   })
 
@@ -151,7 +151,7 @@ describe('T23 — AbstractCliRunner', () => {
     const runner = new TestCliRunner()
 
     await expect(
-      runner.run({ skill: 's', agent: 'a', mode: 'autonomous', payload: {}, timeoutMs: 5 })
+      runner.run({ model: 'test-model', skill: 's', agent: 'a', mode: 'autonomous', payload: {}, timeoutMs: 5 })
     ).rejects.toThrow('timed out')
   })
 
@@ -179,7 +179,7 @@ describe('T23 — AbstractCliRunner', () => {
     const runner = new TestCliRunner()
 
     await expect(
-      runner.run({ skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
+      runner.run({ model: 'test-model', skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
     ).rejects.toMatchObject({ code: AgentRunnerErrorCode.API_ERROR })
   })
 
@@ -196,7 +196,7 @@ describe('T23 — AbstractCliRunner', () => {
     const runner = new TestCliRunner()
 
     await expect(
-      runner.run({ skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
+      runner.run({ model: 'test-model', skill: 's', agent: 'a', mode: 'autonomous', payload: {} })
     ).rejects.toMatchObject({ code: AgentRunnerErrorCode.QUOTA_EXCEEDED })
   })
 
@@ -227,7 +227,7 @@ describe('T23 — AbstractCliRunner', () => {
     }
     const runner = new TestCliRunner()
 
-    await runner.run({ skill: 's', agent: 'a', mode: 'autonomous', payload: {}, prompt: 'write me to stdin' })
+    await runner.run({ model: 'test-model', skill: 's', agent: 'a', mode: 'autonomous', payload: {}, prompt: 'write me to stdin' })
     expect(stdinContent).toBe('write me to stdin')
   })
 })

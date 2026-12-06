@@ -3,6 +3,8 @@ import type { IAgentRunner } from './IAgentRunner'
 import type { AgentInvocation, AgentOutput } from './types'
 import { AgentRunnerError, AgentRunnerErrorCode } from './AgentRunnerError'
 import { DEFAULT_PHASE_TIMEOUT_MS } from '../settings/DefaultSettings'
+import { resolveTimeout } from './timeout'
+import { requireModel } from './model'
 import { DebugContext } from '../cli/DebugContext'
 import { runWithAgentNameFallback } from './AgentNameFallback'
 
@@ -95,7 +97,7 @@ export abstract class AbstractCliRunner implements IAgentRunner {
    * when the runner's output does not include model information.
    */
   protected getModelName(invocation: AgentInvocation): string | undefined {
-    return this.#model ?? invocation.model
+    return this.#model?.trim() || invocation.model?.trim() || undefined
   }
 
   /**
@@ -175,9 +177,11 @@ export abstract class AbstractCliRunner implements IAgentRunner {
     invocation: AgentInvocation,
     options?: { signal?: AbortSignal },
   ): Promise<AgentOutput> {
+    const model = requireModel(invocation, this.#model, invocation.model)
+    invocation = { ...invocation, model }
     const prompt = invocation.prompt ?? this.buildPrompt(invocation)
-    const args = this.buildArgs(prompt, invocation)
-    const timeoutMs = invocation.timeoutMs ?? this.#timeoutMs
+    const timeoutMs = resolveTimeout(invocation.timeoutMs, this.#timeoutMs)!
+    const args = this.buildArgs(prompt, { ...invocation, timeoutMs })
     return this.spawnAndCollect(prompt, args, invocation, timeoutMs, options)
   }
 
