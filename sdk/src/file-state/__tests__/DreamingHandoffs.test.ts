@@ -110,7 +110,7 @@ describe('DreamingHandoffs', () => {
     expect(status()).toBe('applied')
   })
 
-  it('dispatches handoffs through the Memory phase and confirms the canonical update', async () => {
+  it.each([false, true])('publishes pending handoffs through Project Memory with enableDreaming=%s', async enableDreaming => {
     const invokeAgent = vi.fn<Reviewontext['invokeAgent']>().mockImplementation(async invocation => {
       expect(invocation.skill).toBe('harness-kit:project-memory')
       expect(invocation.prompt).toContain(JSON.stringify(handoff))
@@ -119,7 +119,7 @@ describe('DreamingHandoffs', () => {
     })
     const context: Reviewontext = {
       workingDir: root,
-      config: { scope: 'Recovery', complexity: Complexity.AUTO, score: 0.8, reworks: 1, projectPaths: [root] },
+      config: { scope: 'Recovery', complexity: Complexity.AUTO, score: 0.8, reworks: 1, projectPaths: [root], enableDreaming },
       fsm: {
         existRefinement: () => false, existScope: () => false,
         loadBootstrapConfig: () => ({}), loadRecentDecisions: () => [], appendDecision: vi.fn(),

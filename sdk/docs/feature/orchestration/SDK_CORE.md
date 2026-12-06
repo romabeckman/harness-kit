@@ -79,7 +79,7 @@ Instantiate `HarnessOrchestrator` with scope, project paths and an `IAgentRunner
 | `scope` | string | Yes | The objective for the current cycle | â€” |
 | `projectPaths` | string[] | Yes | Directories involved | â€” |
 | `agentRunner` | IAgentRunner | No | Runner implementation | Auto-detected |
-| `autoEvaluateDreaming` | boolean | No | Evaluate new hypotheses during MEMORY; CLI thinking and deep_thinking enable this automatically | false |
+| `enableDreaming` | boolean | No | Analyze eligible episodes and evaluate new hypotheses during MEMORY. Project Memory handles pending publication handoffs independently. | false |
 | `productDir` | string | No | Custom output directory for docs | `docs/product/` |
 
 ## BEST PRACTICES

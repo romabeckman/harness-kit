@@ -1,6 +1,6 @@
 import type { OrchestratorConfig } from '../../../../../orchestrator/types'
 
-export interface RunRequestDto extends Partial<Omit<OrchestratorConfig, 'autoEvaluateDreaming'>> {
+export interface RunRequestDto extends Partial<Omit<OrchestratorConfig, 'enableDreaming'>> {
   mode?: string
   action?: 'reset' | 'resume'
 }

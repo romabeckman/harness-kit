@@ -6,9 +6,10 @@ import { RunMode, Complexity } from '../../../orchestrator/types'
 // ─── parseRunArgs ────────────────────────────────────────────────────────────
 
 describe('parseRunArgs', () => {
-  it('enables automatic Dreaming evaluation only by explicit flag', () => {
-    expect(parseRunArgs([]).autoEvaluateDreaming).toBeUndefined()
-    expect(parseRunArgs(['--auto-evaluate-dreaming']).autoEvaluateDreaming).toBe(true)
+  it('enables Dreaming only with --dreaming', () => {
+    expect(parseRunArgs([]).enableDreaming).toBeUndefined()
+    expect(parseRunArgs(['--dreaming']).enableDreaming).toBe(true)
+    expect(parseRunArgs(['--auto-evaluate-dreaming']).enableDreaming).toBeUndefined()
   })
 
   describe('--run', () => {
@@ -129,14 +130,6 @@ describe('parseRunArgs', () => {
 // ─── resolveMode ─────────────────────────────────────────────────────────────
 
 describe('resolveMode', () => {
-  it.each([RunMode.THINKING, RunMode.DEEP_THINKING])('enables automatic Dreaming for %s', mode => {
-    expect(resolveMode(mode).autoEvaluateDreaming).toBe(true)
-  })
-
-  it.each([RunMode.QUICK, RunMode.FAST])('does not enable automatic Dreaming by default for %s', mode => {
-    expect(resolveMode(mode).autoEvaluateDreaming).toBe(false)
-  })
-
   it('keeps AUTO complexity for undefined mode fallback', () => {
     const r = resolveMode(undefined)
     expect(r.complexity).toBe(Complexity.AUTO)

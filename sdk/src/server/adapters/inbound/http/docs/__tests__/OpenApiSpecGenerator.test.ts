@@ -64,6 +64,7 @@ describe('OpenApiSpecGenerator', () => {
     expect(schema.properties.enableRefinement).toBeUndefined()
     expect(schema.properties.skipValidation).toBeUndefined()
     expect(schema.properties.autoEvaluateDreaming).toBeUndefined()
+    expect(schema.properties.enableDreaming).toBeUndefined()
     expect(schema.properties.skipMemory).toBeUndefined()
     expect(schema.properties.score).toBeDefined()
   })
