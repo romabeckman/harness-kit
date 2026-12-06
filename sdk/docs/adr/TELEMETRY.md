@@ -15,6 +15,7 @@ Tracks token consumption, execution costs, and quota limits across agent run cyc
 ## OVERVIEW
 Telemetry is written to an NDJSON ledger file after every agent execution to calculate costs, prompt token savings, and abort gracefully when rate limits or quotas are exceeded.
 New records store token metrics only in `tokenUsage`; readers normalize legacy flat records for backward compatibility.
+Records with a `sessionId` retain the latest reported usage for that session within the same runner, project, and tenant. A resumed Codex session can report cumulative usage, so the new snapshot replaces the previous one. Records without a session ID are appended individually.
 
 ## FOLDER STRUCTURE
 <folder_structure>
@@ -37,13 +38,16 @@ sdk/
 
 ### Steps
 1. Capture agent invocation output containing `usage` metadata.
-2. Call `ledger.record(skill, agent, usage)` to append a canonical audit event to `tokens.jsonl`.
+2. Call `ledger.record(skill, agent, usage)` with the session ID when available to store the canonical audit event in `tokens.jsonl`.
 3. Invoke `ledger.printReport()` to view token usage and estimated cache savings in the terminal.
 
 <code_example>
 # CORRECT: Log token usage and cost metrics to the ledger
 if (output.usage) {
-  this.ledger.record(invocation.skill, invocation.agent, output.usage)
+  this.ledger.record(invocation.skill, invocation.agent, {
+    ...output.usage,
+    sessionId: output.session?.id ?? invocation.session?.id,
+  })
 }
 
 # WRONG: Discard agent execution usage details without updating the ledger

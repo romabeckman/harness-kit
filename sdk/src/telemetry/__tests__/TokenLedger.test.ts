@@ -55,6 +55,31 @@ describe('TokenLedger', () => {
       expect(lines).toHaveLength(2)
     })
 
+    it('replaces cumulative usage for the same session across ledger instances', () => {
+      const ledger = new TokenLedger(ledgerPath)
+      const session = { runner: 'codex-cli', sessionId: 'thread-1' }
+      ledger.record('planning', 'agent', { ...makeUsage(), ...session })
+      ledger.record('planning', 'agent', { ...makeUsage({ inputTokens: 10 }), runner: session.runner })
+      ledger.record('planning', 'agent', {
+        ...makeUsage({ inputTokens: 20 }), ...session, sessionId: 'thread-2',
+      })
+
+      const reopened = new TokenLedger(ledgerPath)
+      reopened.record('planning', 'agent', {
+        ...makeUsage({ inputTokens: 135, outputTokens: 57, cacheReadTokens: 30 }), ...session,
+      })
+
+      const records = readFileSync(ledgerPath, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+      expect(records.map(record => [record.sessionId, record.tokenUsage.inputTokens])).toEqual([
+        ['thread-1', 135], [undefined, 10], ['thread-2', 20],
+      ])
+      expect(records[0].tokenUsage).toMatchObject({ outputTokens: 57, cacheReadTokens: 30 })
+      const report = reopened.report()
+      expect(report.events[0]).toMatchObject({ sessionId: 'thread-1' })
+      expect(report.entries[0]).toMatchObject({ sessionId: 'thread-1' })
+      expect(report.totals.inputTokens).toBe(165)
+    })
+
     it('writes model to the entry when usage.model is defined', () => {
       const ledger = new TokenLedger(ledgerPath)
       ledger.record('skill', 'agent', makeUsage({ model: 'claude-opus-4-8' }))
