@@ -37,7 +37,6 @@ interface ResolvedMode {
   skipValidation: boolean
   skipMemory: boolean
   enableRefinement: boolean
-  autoEvaluateDreaming: boolean
 }
 
 /**
@@ -49,15 +48,15 @@ interface ResolvedMode {
 export function resolveMode(mode?: RunMode): ResolvedMode {
   switch (mode) {
     case RunMode.QUICK:
-      return { complexity: Complexity.LOW, skipValidation: true, skipMemory: false, enableRefinement: false, autoEvaluateDreaming: false }
+      return { complexity: Complexity.LOW, skipValidation: true, skipMemory: false, enableRefinement: false }
     case RunMode.FAST:
-      return { complexity: Complexity.LOW, skipValidation: false, skipMemory: false, enableRefinement: false, autoEvaluateDreaming: false }
+      return { complexity: Complexity.LOW, skipValidation: false, skipMemory: false, enableRefinement: false }
     case RunMode.THINKING:
-      return { complexity: Complexity.LOW, skipValidation: false, skipMemory: false, enableRefinement: true, autoEvaluateDreaming: true }
+      return { complexity: Complexity.LOW, skipValidation: false, skipMemory: false, enableRefinement: true }
     case RunMode.DEEP_THINKING:
-      return { complexity: Complexity.HIGH, skipValidation: false, skipMemory: false, enableRefinement: true, autoEvaluateDreaming: true }
+      return { complexity: Complexity.HIGH, skipValidation: false, skipMemory: false, enableRefinement: true }
     default:
-      return { complexity: Complexity.AUTO, skipValidation: false, skipMemory: false, enableRefinement: true, autoEvaluateDreaming: false }
+      return { complexity: Complexity.AUTO, skipValidation: false, skipMemory: false, enableRefinement: true }
   }
 }
 
@@ -327,7 +326,7 @@ export async function cmdRun(cwd: string, runArgs: string[], isFromInit?: boolea
     skipMemory,
     skipDeploy,
     enableRefinement,
-    autoEvaluateDreaming: resolved.autoEvaluateDreaming || !!parsed.autoEvaluateDreaming,
+    enableDreaming: parsed.mode === RunMode.DEEP_THINKING || !!parsed.enableDreaming,
   });
 
   if (action === "resume") {

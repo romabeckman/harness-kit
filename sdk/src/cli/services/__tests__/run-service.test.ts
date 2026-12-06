@@ -56,8 +56,8 @@ describe('run service QA correction', () => {
   })
 
   it.each([
-    ['thinking', [], true], ['deep_thinking', [], true], ['fast', [], false],
-    ['quick', ['--auto-evaluate-dreaming'], true],
+    ['thinking', [], false], ['deep_thinking', [], true], ['fast', [], false],
+    ['quick', ['--dreaming'], true], ['thinking', ['--dreaming'], true],
   ])('passes Dreaming configuration for %s', async (mode, extra, expected) => {
     const workspace = mkdtempSync(join(tmpdir(), 'hrns-run-mode-'))
     workspaces.push(workspace)
@@ -66,7 +66,7 @@ describe('run service QA correction', () => {
     vi.spyOn(FileStateManager.prototype, 'loadBacklog').mockReturnValue([])
     try {
       await cmdRun(workspace, ['--reset', '--mode', mode, '--scope', 'Test', '--path', workspace, '--agent', 'codex-cli', ...extra])
-      expect(orchestrator.configure).toHaveBeenLastCalledWith(expect.objectContaining({ autoEvaluateDreaming: expected }))
+      expect(orchestrator.configure).toHaveBeenLastCalledWith(expect.objectContaining({ enableDreaming: expected }))
     } finally {
       vi.restoreAllMocks()
     }

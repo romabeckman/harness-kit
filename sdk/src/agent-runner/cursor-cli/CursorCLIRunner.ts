@@ -15,6 +15,12 @@ export class CursorCLIRunner extends AbstractCliRunner {
     return true
   }
 
+  protected override buildEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    const filtered = super.buildEnv(env)
+    if (env.CURSOR_API_KEY) filtered.CURSOR_API_KEY = env.CURSOR_API_KEY
+    return filtered
+  }
+
   protected buildArgs(_prompt: string, invocation: AgentInvocation): string[] {
     const args = [
       '--print',
@@ -44,6 +50,8 @@ export class CursorCLIRunner extends AbstractCliRunner {
     let event: Record<string, unknown>
     try { event = JSON.parse(line) as Record<string, unknown> }
     catch { return }
+
+    if (!event || typeof event !== 'object') return
 
     if (event.type === 'thinking' && event.subtype === 'delta') {
       const text = event.text
@@ -107,7 +115,7 @@ export class CursorCLIRunner extends AbstractCliRunner {
     invocation: AgentInvocation,
   ): Partial<AgentOutput> {
     let finalUsage: AgentOutput['usage'] | undefined
-    let finalResult = ''
+    let finalResult: string | undefined
     let isFinalError = false
     let sessionId: string | undefined = invocation.session?.id
 
@@ -117,6 +125,7 @@ export class CursorCLIRunner extends AbstractCliRunner {
       let event: Record<string, unknown>
       try { event = JSON.parse(line) as Record<string, unknown> }
       catch { continue }
+      if (!event || typeof event !== 'object') continue
 
       if (typeof event.session_id === 'string') sessionId = event.session_id
       else if (typeof event.sessionId === 'string') sessionId = event.sessionId
@@ -126,12 +135,13 @@ export class CursorCLIRunner extends AbstractCliRunner {
       if (type === 'result') {
         const subtype = event.subtype as string
         isFinalError = event.is_error === true || subtype === 'error'
-        finalResult = typeof event.result === 'string' ? event.result : ''
+        finalResult = typeof event.result === 'string' ? event.result : undefined
 
         const u = event.usage as Record<string, number> | undefined
         if (u) {
           finalUsage = {
             inputTokens: u.inputTokens ?? 0,
+            ...(typeof u.reasoningTokens === 'number' ? { reasoningTokens: u.reasoningTokens } : {}),
             outputTokens: u.outputTokens ?? 0,
             cacheCreationTokens: u.cacheWriteTokens ?? 0,
             cacheReadTokens: u.cacheReadTokens ?? 0,
@@ -144,14 +154,14 @@ export class CursorCLIRunner extends AbstractCliRunner {
     }
 
     return {
-      success: !isFinalError,
-      stdout: finalResult || stdout,
-      stderr: stderr,
-      raw: finalResult || stdout,
+      success: !isFinalError && finalResult !== undefined,
+      stdout: finalResult ?? stdout,
+      stderr,
+      raw: finalResult ?? (isFinalError ? 'Cursor reported a failed result' : 'Cursor stream ended without a valid result event'),
       usage: finalUsage,
       session: sessionId ? { id: sessionId } : undefined,
       artefacts: (() => {
-        const j = extractJsonOrNull(finalResult)
+        const j = extractJsonOrNull(finalResult ?? '')
         if (j && typeof j === 'object' && !Array.isArray(j)) {
           return j as Record<string, string>
         }

@@ -12,6 +12,7 @@ export interface ExecutionMetrics {
 export interface DetailedTokenUsage {
   inputTokens: number
   outputTokens: number
+  reasoningTokens?: number
   cacheCreationTokens: number
   cacheReadTokens: number
   calculatedCostUsd: number
@@ -96,6 +97,7 @@ export function normalizeTelemetryEvent(raw: any): TelemetryAuditEvent {
       tokenUsage: {
         inputTokens: typeof tu.inputTokens === 'number' ? tu.inputTokens : 0,
         outputTokens: typeof tu.outputTokens === 'number' ? tu.outputTokens : 0,
+        ...(typeof tu.reasoningTokens === 'number' ? { reasoningTokens: tu.reasoningTokens } : {}),
         cacheCreationTokens: typeof tu.cacheCreationTokens === 'number' ? tu.cacheCreationTokens : 0,
         cacheReadTokens: typeof tu.cacheReadTokens === 'number' ? tu.cacheReadTokens : 0,
         calculatedCostUsd: typeof tu.calculatedCostUsd === 'number' ? tu.calculatedCostUsd : (typeof tu.costUsd === 'number' ? tu.costUsd : 0),
@@ -132,6 +134,7 @@ export function normalizeTelemetryEvent(raw: any): TelemetryAuditEvent {
     tokenUsage: {
       inputTokens,
       outputTokens,
+      ...(typeof raw.reasoningTokens === 'number' ? { reasoningTokens: raw.reasoningTokens } : {}),
       cacheCreationTokens,
       cacheReadTokens,
       calculatedCostUsd,
@@ -174,6 +177,7 @@ export class TokenLedger {
       tokenUsage: {
         inputTokens,
         outputTokens,
+        ...(usage.reasoningTokens === undefined ? {} : { reasoningTokens: usage.reasoningTokens }),
         cacheCreationTokens,
         cacheReadTokens,
         calculatedCostUsd,
@@ -189,6 +193,7 @@ export class TokenLedger {
   recordAudit(event: Partial<TelemetryAuditEvent> & Record<string, any>): void {
     const inputTokens = event.tokenUsage?.inputTokens ?? event.inputTokens ?? 0
     const outputTokens = event.tokenUsage?.outputTokens ?? event.outputTokens ?? 0
+    const reasoningTokens = event.tokenUsage?.reasoningTokens ?? event.reasoningTokens
     const cacheCreationTokens = event.tokenUsage?.cacheCreationTokens ?? event.cacheCreationTokens ?? 0
     const cacheReadTokens = event.tokenUsage?.cacheReadTokens ?? event.cacheReadTokens ?? 0
     const calculatedCostUsd = event.tokenUsage?.calculatedCostUsd ?? event.costUsd ?? 0
@@ -214,6 +219,7 @@ export class TokenLedger {
       tokenUsage: {
         inputTokens,
         outputTokens,
+        ...(reasoningTokens === undefined ? {} : { reasoningTokens }),
         cacheCreationTokens,
         cacheReadTokens,
         calculatedCostUsd,
@@ -294,6 +300,7 @@ export class TokenLedger {
       userId: ev.userId,
       inputTokens: ev.tokenUsage.inputTokens,
       outputTokens: ev.tokenUsage.outputTokens,
+      ...(ev.tokenUsage.reasoningTokens === undefined ? {} : { reasoningTokens: ev.tokenUsage.reasoningTokens }),
       cacheCreationTokens: ev.tokenUsage.cacheCreationTokens,
       cacheReadTokens: ev.tokenUsage.cacheReadTokens,
       costUsd: ev.tokenUsage.calculatedCostUsd,
@@ -320,6 +327,10 @@ export class TokenLedger {
       bySkill[e.skill].inputTokens += e.inputTokens
       bySkill[e.skill].outputTokens += e.outputTokens
       bySkill[e.skill].cacheCreationTokens += e.cacheCreationTokens
+      if (e.reasoningTokens !== undefined) {
+        totals.reasoningTokens = (totals.reasoningTokens ?? 0) + e.reasoningTokens
+        bySkill[e.skill].reasoningTokens = (bySkill[e.skill].reasoningTokens ?? 0) + e.reasoningTokens
+      }
       bySkill[e.skill].cacheReadTokens += e.cacheReadTokens
       bySkill[e.skill].costUsd += e.costUsd
     }

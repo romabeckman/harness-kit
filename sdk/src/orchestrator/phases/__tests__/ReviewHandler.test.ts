@@ -268,7 +268,7 @@ describe('ReviewHandler', () => {
     const context = makeContext(workingDir, fsm, async inv => {
       if (inv.skill === 'harness-kit:project-dreaming') return { success: false, raw: 'Unavailable' }
       return { raw: JSON.stringify({ score, learning_evidence: [finding] }) }
-    }, { projectPaths: roots })
+    }, { projectPaths: roots, enableDreaming: true })
     const phase = await handler.handle(Phase.REVIEW, { ...context, dreaming: store })
     expect(context.invokeAgent).toHaveBeenCalledTimes(2)
     store.closeFeature(feature)
@@ -308,7 +308,7 @@ describe('ReviewHandler', () => {
       mkdirSync(folder, { recursive: true })
       writeFileSync(join(folder, 'restart-identity.md'), `---\nid: restart-identity\nfeature_node_id: "feature:recovery"\napplies_when: recovery changes\nproposed_action: test restart\nskip_when: equivalent coverage exists\nprediction: finds lost identity\nrefutation: baseline finds it\nreview_trigger: next recovery change\n---\n## Origin evidence\n${retry.id}\n`)
       return { raw: JSON.stringify({ episode_id: data.episode_id, project: root, feature: 'feature:recovery', inspected_episode_ids: [retry.id, data.episode_id], status: 'recorded', evidence_refs: ['recovery.test.ts#retains identity after restart'], hypotheses: [{ id: 'restart-identity', disposition: 'created', origin_episode_ids: [retry.id] }] }) }
-    }, { projectPaths: ['server'], autoEvaluateDreaming: true })
+    }, { projectPaths: ['server'], enableDreaming: true })
     vi.mocked(context.getActiveFeature).mockReturnValue(accepted)
     expect(await handler.handle(Phase.REVIEW, { ...context, dreaming: store })).toBe(Phase.TRANSITION)
     const terminal = store.list().find(item => item.reworks === 1)!
@@ -342,7 +342,7 @@ describe('ReviewHandler', () => {
     ])
   })
 
-  it('extracts a first-pass test decision when reviewers provide no learning evidence', async () => {
+  it.each([undefined, false, true])('processes a first-pass test decision with enableDreaming=%s', async enableDreaming => {
     const feature = makeFeature()
     const root = join(workingDir, 'server')
     mkdirSync(root)
@@ -360,13 +360,22 @@ describe('ReviewHandler', () => {
       mkdirSync(folder, { recursive: true })
       writeFileSync(join(folder, 'restart-identity.md'), `---\nid: restart-identity\nfeature_node_id: "feature:recovery"\napplies_when: recovery changes\nproposed_action: test persisted recovery after restart\nskip_when: equivalent coverage exists\nprediction: finds lost identity\nrefutation: baseline finds it\nreview_trigger: next recovery change\n---\n## Origin evidence\n${data.episode_id}\n`)
       return { raw: JSON.stringify({ episode_id: data.episode_id, project: root, feature: 'feature:recovery', inspected_episode_ids: [data.episode_id], status: 'recorded', evidence_refs: ['recovery.test.ts#recovery'], hypotheses: [{ id: 'restart-identity', disposition: 'created', origin_episode_ids: [data.episode_id] }] }) }
-    }, { projectPaths: ['server'] })
+    }, { projectPaths: ['server'], enableDreaming })
     vi.mocked(context.getActiveFeature).mockReturnValue(feature)
     expect(await handler.handle(Phase.REVIEW, { ...context, dreaming: store })).toBe(Phase.TRANSITION)
     store.closeFeature(feature)
     await new MemoryHandler().handle(Phase.MEMORY, { ...context, dreaming: store })
-    expect(store.list()[0].projects[0].analysis?.receipt).toMatchObject({ status: 'recorded', hypotheses: [{ id: 'restart-identity' }] })
-    expect(context.invokeAgent).not.toHaveBeenCalledWith(expect.objectContaining({ skill: 'harness-kit:dream-evaluator' }))
+    expect(vi.mocked(context.invokeAgent).mock.calls.slice(2).map(([invocation]) => invocation.skill)).toEqual(
+      enableDreaming
+        ? ['harness-kit:project-dreaming', 'harness-kit:dream-evaluator', 'harness-kit:project-memory']
+        : ['harness-kit:project-memory'],
+    )
+    const receipt = store.list()[0].projects[0].analysis?.receipt
+    if (enableDreaming) {
+      expect(receipt).toMatchObject({ status: 'recorded', hypotheses: [{ id: 'restart-identity' }] })
+    } else {
+      expect(receipt).toBeUndefined()
+    }
   })
 
   it('clears developerSession and transitions when skipValidation is true', async () => {

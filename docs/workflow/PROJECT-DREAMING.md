@@ -93,7 +93,7 @@ For example, ask Project Dreaming to “triage pending hypotheses for <project-p
 
 In the autonomous workflow, Review records accepted episodes, and Memory runs Dreaming on those episodes. Existing hypotheses can be referred through triage and evaluated by explicit request.
 
-The SDK automatically evaluates newly recorded hypotheses during Memory in the Thinking and Deep Thinking CLI modes and in server jobs. In other CLI modes, opt in with `hrns run --auto-evaluate-dreaming`. To enable it programmatically, set `autoEvaluateDreaming: true` in `OrchestratorConfig`. The CLI flag `--skip-memory` skips the entire Memory phase, including Dreaming, automatic evaluation, and Project Memory. [SDK CLI options](../../sdk/README.md)
+Deep Thinking automatically analyzes eligible episodes and evaluates newly recorded hypotheses during Memory. In other CLI modes, use `hrns run --dreaming`. To enable that workflow programmatically, set `enableDreaming: true` in `OrchestratorConfig`. Project Memory processes pending publication handoffs independently. The CLI flag `--skip-memory` skips the entire Memory phase. [SDK CLI options](../../sdk/README.md)
 
 ## Worked example
 

@@ -45,6 +45,7 @@ export interface AgentOutput {
 export interface TokenUsage {
   inputTokens: number
   outputTokens: number
+  reasoningTokens?: number
   cacheCreationTokens: number
   cacheReadTokens: number
   costUsd: number

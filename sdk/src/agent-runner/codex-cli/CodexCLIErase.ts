@@ -4,12 +4,12 @@ import type { EraseEnvironment, EraseFileSystem, EraseManifest } from '../erase/
 
 const RUNTIME_ENTRIES = [
   'history.jsonl', 'session_index.jsonl', 'sessions', 'archived_sessions', 'log', 'logs', 'cache',
-  'models_cache.json', 'shell_snapshots', 'thread-writer-locks', '.tmp', 'tmp', 'installation_id',
-  'version.json', '.sandbox_migration',
+  'models_cache.json', 'shell_snapshots', 'thread-writer-locks', '.tmp', 'tmp',
+  'version.json',
 ] as const
 
 const SQLITE_PATTERNS = [
-  '^thread_history_.*\\.sqlite(?:-shm|-wal)?$', '^state_.*\\.sqlite(?:-shm|-wal)?$',
+  '^thread_history_.*\\.sqlite(?:-shm|-wal)?$',
   '^memories_.*\\.sqlite(?:-shm|-wal)?$', '^goals_.*\\.sqlite(?:-shm|-wal)?$',
   '^queue_.*\\.sqlite(?:-shm|-wal)?$', '^logs_.*\\.sqlite(?:-shm|-wal)?$',
 ] as const

@@ -10,7 +10,9 @@ describe('CodexCLIErase', () => {
 
     expect(manifest.roots.map(item => item.path)).toEqual([root])
     expect(entries).toEqual(expect.arrayContaining(['history.jsonl', 'sessions', 'archived_sessions', 'cache', 'shell_snapshots']))
-    expect(manifest.entries.some(entry => entry.fileNamePattern?.includes('state_'))).toBe(true)
+    expect(manifest.entries.some(entry => entry.fileNamePattern?.includes('state_'))).toBe(false)
+    expect(entries).not.toContain('installation_id')
+    expect(entries).not.toContain('.sandbox_migration')
     expect(entries).not.toEqual(expect.arrayContaining(['auth.json', 'config.toml', 'plugins', 'plugins/cache', 'RTK.md', 'AGENTS.md']))
   })
 })

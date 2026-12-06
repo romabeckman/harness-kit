@@ -54,6 +54,28 @@ describe('CursorSDKRunner — timeout concurrency', () => {
     expect(out.success).toBe(true)
   })
 
+  it('reports the token usage returned by the SDK', async () => {
+    mockWait.mockResolvedValueOnce({
+      status: 'completed', result: 'done',
+      usage: { inputTokens: 20, outputTokens: 10, cacheWriteTokens: 5, cacheReadTokens: 8, reasoningTokens: 3 },
+    })
+
+    const result = await new CursorSDKRunner().run(baseInvocation)
+
+    expect(result.usage).toMatchObject({
+      inputTokens: 20, outputTokens: 10, cacheCreationTokens: 5, cacheReadTokens: 8, reasoningTokens: 3,
+    })
+  })
+
+  it.each(['create', 'send'])('times out while waiting for %s', async stage => {
+    const operation = stage === 'create' ? mockCreate : mockSend
+    operation.mockImplementationOnce(() => new Promise(() => {}))
+
+    await expect(new CursorSDKRunner({ timeoutMs: 10 }).run(baseInvocation)).rejects.toMatchObject({
+      code: AgentRunnerErrorCode.TIMEOUT,
+    })
+  }, 200)
+
   it('throws TIMEOUT error when run.wait() hangs past timeoutMs', async () => {
     // wait() never resolves
     mockWait.mockImplementation(() => new Promise(() => { }))

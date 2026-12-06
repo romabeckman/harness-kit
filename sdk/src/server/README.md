@@ -295,7 +295,7 @@ curl -X DELETE http://localhost:3000/orchestrator/jobs/clean \
 > âš ï¸ **Important Execution Constraints:**
 > - Refinement parameters (`refine` and `enableRefinement`) are **forbidden** in HTTP mode, including `false`. The server returns `HTTP 400 Bad Request`.
 > - Execution mode is fixed to **fast**. Omit `mode` or send `"fast"`; every other value returns `HTTP 400 Bad Request`. Validation and memory remain enabled; `skipValidation` and `skipMemory` overrides return `HTTP 400 Bad Request`.
-> - Automatic Dreaming evaluation is enabled for server jobs. The run request cannot set `autoEvaluateDreaming`.
+> - Project Dreaming analysis and hypothesis evaluation are disabled for server jobs. Project Memory processes pending publication handoffs.
 > - Parameter `project` is required and must contain at least 1 project identifier.
 > - One project is supported per job. Arrays with multiple projects return `HTTP 400 Bad Request`.
 > - `idempotencyKey`, `scope`, and `agent` are required.

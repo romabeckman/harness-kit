@@ -140,7 +140,7 @@ A blocked feature may leave independent work executable. `HALTED` means the loop
 - Apply ready Project Dreaming handoffs through the RED orientation procedure and record verified receipts; leave conflicts pending.
 - Keep harness history outside this skill's access.
 
-The SDK can evaluate newly created hypotheses during Memory with `--auto-evaluate-dreaming`. [Project Dreaming workflow](PROJECT-DREAMING.md#triage-at-release-review)
+Use `--dreaming` to analyze eligible episodes and evaluate newly created hypotheses during Memory. [Project Dreaming workflow](PROJECT-DREAMING.md#triage-at-release-review)
 
 Project memory executes its six-stage workflow, including one bounded Dream-inspired consolidation pass and digest curation. Preserve evidence, IDs, uncertainty, and canonical ownership. Review scores and TDD process history remain in product records rather than feature documentation. Do not create extra ADRs during this phase without the human decision required by the orchestrator.
 
