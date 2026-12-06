@@ -23,7 +23,7 @@ export class OpenCodeCLIErase extends AbstractCLIErase {
     return Object.freeze({
       target: 'opencode',
       roots: Object.freeze([{ id: 'data', path: data }, { id: 'cache', path: cache }, { id: 'state', path: state }]),
-      entries: Object.freeze([...mapped('data', DATA_ENTRIES), { rootId: 'cache', relativePath: '.' }, { rootId: 'state', relativePath: '.' }]),
+      entries: Object.freeze(mapped('data', DATA_ENTRIES)),
     })
   }
 }

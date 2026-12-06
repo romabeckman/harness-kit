@@ -109,13 +109,14 @@ describe('TokenLedger', () => {
 
     it('sums all tokens across multiple entries', () => {
       const ledger = new TokenLedger(ledgerPath)
-      ledger.record('skill-a', 'agent', makeUsage({ inputTokens: 100, outputTokens: 50, cacheReadTokens: 10, cacheCreationTokens: 5, costUsd: 0.001 }))
+      ledger.record('skill-a', 'agent', makeUsage({ inputTokens: 100, outputTokens: 50, reasoningTokens: 7, cacheReadTokens: 10, cacheCreationTokens: 5, costUsd: 0.001 }))
       ledger.record('skill-b', 'agent', makeUsage({ inputTokens: 200, outputTokens: 75, cacheReadTokens: 20, cacheCreationTokens: 10, costUsd: 0.002 }))
 
       const { totals } = ledger.report()
       expect(totals.inputTokens).toBe(300)
       expect(totals.outputTokens).toBe(125)
       expect(totals.cacheReadTokens).toBe(30)
+      expect(totals.reasoningTokens).toBe(7)
       expect(totals.cacheCreationTokens).toBe(15)
       expect(totals.costUsd).toBeCloseTo(0.003)
     })

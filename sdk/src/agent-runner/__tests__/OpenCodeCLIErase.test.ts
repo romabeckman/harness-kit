@@ -12,8 +12,9 @@ describe('OpenCodeCLIErase', () => {
     const entries = manifest.entries.map(entry => entry.relativePath)
 
     expect(roots).toEqual(['/xdg/data/opencode', '/xdg/cache/opencode', '/xdg/state/opencode'])
-    expect(entries).toEqual(expect.arrayContaining(['storage', 'project', 'snapshot', 'tool-output', 'sessions', 'opencode.db-wal', '.']))
+    expect(entries).toEqual(expect.arrayContaining(['storage', 'project', 'snapshot', 'tool-output', 'sessions', 'opencode.db-wal']))
     expect(entries).not.toEqual(expect.arrayContaining(['bin', 'auth.json', 'service.json', 'plugins']))
+    expect(entries).not.toContain('.')
     expect(roots).not.toContain('/xdg/config/opencode')
   })
 

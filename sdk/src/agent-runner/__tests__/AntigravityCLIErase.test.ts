@@ -10,6 +10,7 @@ describe('AntigravityCLIErase', () => {
 
     expect(manifest.roots.map(root => root.path)).toEqual(['/runtime/agy'])
     expect(entries).toEqual(expect.arrayContaining(['conversations', 'brain', 'implicit', 'history.jsonl', 'cache', 'logs', 'scratch', 'tmp']))
+    expect(manifest.entries.every(entry => !entry.fileNamePattern)).toBe(true)
     expect(entries).not.toEqual(expect.arrayContaining(['config/agents', 'antigravity/mcp_oauth_tokens.json', 'settings.json', 'plugins']))
   })
 })

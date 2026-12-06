@@ -1,5 +1,5 @@
 import { AbstractCLIErase } from '../erase/AbstractCLIErase'
-import { environmentPath, mapped, mappedPattern } from '../erase/manifest-utils'
+import { environmentPath, mapped } from '../erase/manifest-utils'
 import type { EraseEnvironment, EraseFileSystem, EraseManifest } from '../erase/types'
 
 const RUNTIME_ENTRIES = [
@@ -18,10 +18,7 @@ export class AntigravityCLIErase extends AbstractCLIErase {
     return Object.freeze({
       target: 'antigravity',
       roots: Object.freeze([{ id: 'runtime', path: runtime }]),
-      entries: Object.freeze([
-        ...mapped('runtime', RUNTIME_ENTRIES),
-        mappedPattern('runtime', '.', '^.*\\.(?:db|sqlite)-(?:wal|shm)$'),
-      ]),
+      entries: Object.freeze(mapped('runtime', RUNTIME_ENTRIES)),
     })
   }
 }

@@ -9,8 +9,10 @@ describe('CopilotCLIErase', () => {
     const entries = manifest.entries.map(entry => entry.relativePath)
 
     expect(manifest.roots.map(root => root.path)).toContain(path.posix.join(homeDir, 'Library/Caches/copilot'))
-    expect(entries).toEqual(expect.arrayContaining(['session-state', 'command-history-state', 'session-store.db-wal', 'logs', 'ide', 'plugin-data', '.']))
-    expect(entries).not.toContain('installed-plugins')
+    expect(entries).toEqual(expect.arrayContaining(['session-state', 'command-history-state', 'session-store.db-wal', 'logs', 'ide']))
+    for (const protectedPath of ['installed-plugins', 'plugin-data', '.']) {
+      expect(entries).not.toContain(protectedPath)
+    }
   })
 
   it('uses injected XDG cache on Linux-like platforms', () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { EventEmitter } from 'node:events'
 import { AgentRunnerRegistry } from '../AgentRunnerRegistry'
 import { AgentRunnerFactory } from '../AgentRunnerFactory'
@@ -50,6 +50,8 @@ describe('CursorCLIRunner', () => {
     vi.clearAllMocks()
   })
 
+  afterEach(() => vi.unstubAllEnvs())
+
   it('registers with type "cursor-cli"', () => {
     expect(AgentRunnerRegistry.has('cursor-cli')).toBe(true)
     const runner = AgentRunnerFactory.create({ type: 'cursor-cli' })
@@ -57,21 +59,21 @@ describe('CursorCLIRunner', () => {
   })
 
   it('uses "agent" as default binary', () => {
-    mockSpawn.mockReturnValue(makeChild({ stdout: 'ok' }))
+    mockSpawn.mockReturnValue(makeChild({ stdout: '{"type":"result","result":"ok"}' }))
     const runner = new CursorCLIRunner()
     runner.run(baseInvocation)
     expect(mockSpawn).toHaveBeenCalledWith('agent', expect.arrayContaining(['--print', '--force']), expect.any(Object))
   })
 
   it('uses "agent" as binary (no custom bin override via config)', () => {
-    mockSpawn.mockReturnValue(makeChild({ stdout: 'ok' }))
+    mockSpawn.mockReturnValue(makeChild({ stdout: '{"type":"result","result":"ok"}' }))
     const runner = new CursorCLIRunner()
     runner.run(baseInvocation)
     expect(mockSpawn).toHaveBeenCalledWith('agent', expect.any(Array), expect.any(Object))
   })
 
   it('includes --model when model is provided in invocation', () => {
-    mockSpawn.mockReturnValue(makeChild({ stdout: 'ok' }))
+    mockSpawn.mockReturnValue(makeChild({ stdout: '{"type":"result","result":"ok"}' }))
     const runner = new CursorCLIRunner()
     runner.run({ ...baseInvocation, model: 'gpt-5' })
     const args = mockSpawn.mock.calls[0][1] as string[]
@@ -80,7 +82,7 @@ describe('CursorCLIRunner', () => {
   })
 
   it('uses model from invocation', () => {
-    mockSpawn.mockReturnValue(makeChild({ stdout: 'ok' }))
+    mockSpawn.mockReturnValue(makeChild({ stdout: '{"type":"result","result":"ok"}' }))
     const runner = new CursorCLIRunner()
     runner.run({ ...baseInvocation, model: 'claude-opus-4-8' })
     const args = mockSpawn.mock.calls[0][1] as string[]
@@ -88,7 +90,7 @@ describe('CursorCLIRunner', () => {
   })
 
   it('includes --workspace when workspacePath is provided', () => {
-    mockSpawn.mockReturnValue(makeChild({ stdout: 'ok' }))
+    mockSpawn.mockReturnValue(makeChild({ stdout: '{"type":"result","result":"ok"}' }))
     const runner = new CursorCLIRunner()
     runner.run({ ...baseInvocation, workspacePath: '/my/project' })
     const args = mockSpawn.mock.calls[0][1] as string[]
@@ -97,7 +99,7 @@ describe('CursorCLIRunner', () => {
   })
 
   it('includes --add-dir for each additionalDir', () => {
-    mockSpawn.mockReturnValue(makeChild({ stdout: 'ok' }))
+    mockSpawn.mockReturnValue(makeChild({ stdout: '{"type":"result","result":"ok"}' }))
     const runner = new CursorCLIRunner()
     runner.run({ ...baseInvocation, additionalDirs: ['/a', '/b'] })
     const args = mockSpawn.mock.calls[0][1] as string[]
@@ -107,12 +109,12 @@ describe('CursorCLIRunner', () => {
     expect(args[addDirIndexes[1] + 1]).toBe('/b')
   })
 
-  it('resolves with success:true on exit code 0', async () => {
-    mockSpawn.mockReturnValue(makeChild({ stdout: 'hello from cursor' }))
+  it('accepts a valid terminal result with an empty answer', async () => {
+    mockSpawn.mockReturnValue(makeChild({ stdout: '{"type":"result","result":""}' }))
     const runner = new CursorCLIRunner()
     const out = await runner.run(baseInvocation)
     expect(out.success).toBe(true)
-    expect(out.stdout).toBe('hello from cursor')
+    expect(out.raw).toBe('')
   })
 
   it('extracts raw from stream-json result line', async () => {
@@ -123,11 +125,23 @@ describe('CursorCLIRunner', () => {
     expect(out.raw).toBe('the answer')
   })
 
-  it('falls back to full stdout when no parseable result line', async () => {
-    mockSpawn.mockReturnValue(makeChild({ stdout: 'plain text output' }))
-    const runner = new CursorCLIRunner()
-    const out = await runner.run(baseInvocation)
-    expect(out.raw).toBe('plain text output')
+  it.each(['plain text', 'null', '{"type":"result"}'])('rejects an incomplete stream: %s', async stdout => {
+    mockSpawn.mockReturnValue(makeChild({ stdout }))
+    await expect(new CursorCLIRunner().run(baseInvocation)).rejects.toMatchObject({ code: AgentRunnerErrorCode.API_ERROR })
+  })
+
+  it('passes the Cursor credential to the CLI and filters other secrets', async () => {
+    vi.stubEnv('CURSOR_API_KEY', 'environment-key')
+    mockSpawn.mockReturnValue(makeChild({ stdout: '{"type":"result","result":"ok","usage":{"reasoningTokens":12}}' }))
+
+    const result = await new CursorCLIRunner().run({
+      ...baseInvocation,
+      env: { CURSOR_API_KEY: 'invocation-key', OTHER_API_KEY: 'excluded' },
+    })
+
+    expect(mockSpawn.mock.calls[0][2].env.CURSOR_API_KEY).toBe('invocation-key')
+    expect(mockSpawn.mock.calls[0][2].env).not.toHaveProperty('OTHER_API_KEY')
+    expect(result.usage?.reasoningTokens).toBe(12)
   })
 
   it('rejects with NETWORK_ERROR when cursor binary is not found', async () => {
@@ -157,7 +171,7 @@ describe('CursorCLIRunner', () => {
   it('rejects with aborted when signal is already aborted', async () => {
     const controller = new AbortController()
     controller.abort()
-    mockSpawn.mockReturnValue(makeChild({ stdout: 'ok' }))
+    mockSpawn.mockReturnValue(makeChild({ stdout: '{"type":"result","result":"ok"}' }))
     const runner = new CursorCLIRunner()
     await expect(runner.run(baseInvocation, { signal: controller.signal })).rejects.toThrow('aborted')
   })
@@ -178,7 +192,7 @@ describe('CursorCLIRunner', () => {
   })
 
   it('includes --resume when session is provided in invocation', () => {
-    mockSpawn.mockReturnValue(makeChild({ stdout: 'ok' }))
+    mockSpawn.mockReturnValue(makeChild({ stdout: '{"type":"result","result":"ok"}' }))
     const runner = new CursorCLIRunner()
     runner.run({ ...baseInvocation, session: { id: 'cursor-sess-123' } })
     const args = mockSpawn.mock.calls[0][1] as string[]
@@ -188,7 +202,7 @@ describe('CursorCLIRunner', () => {
 
   it('extracts session from session_id event in stdout', async () => {
     const jsonLine = JSON.stringify({ type: 'assistant', session_id: 'cursor-sess-abc', timestamp_ms: 123456, message: { content: [] } })
-    mockSpawn.mockReturnValue(makeChild({ stdout: jsonLine + '\n' }))
+    mockSpawn.mockReturnValue(makeChild({ stdout: jsonLine + '\n{"type":"result","result":"ok"}\n' }))
     const runner = new CursorCLIRunner()
     const out = await runner.run(baseInvocation)
     expect(out.session).toEqual({ id: 'cursor-sess-abc' })

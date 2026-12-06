@@ -185,6 +185,10 @@ export abstract class AbstractCliRunner implements IAgentRunner {
     return this.spawnAndCollect(prompt, args, invocation, timeoutMs, options)
   }
 
+  protected buildEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    return AbstractCliRunner.filterSensitiveEnv(env)
+  }
+
   private spawnAndCollect(
     prompt: string,
     args: string[],
@@ -205,7 +209,7 @@ export abstract class AbstractCliRunner implements IAgentRunner {
         cwd,
         stdio: ['pipe', 'pipe', 'pipe'],
         detached: process.platform !== 'win32',
-        env: AbstractCliRunner.filterSensitiveEnv({ ...process.env, ...(invocation.env ?? {}) }),
+        env: this.buildEnv({ ...process.env, ...(invocation.env ?? {}) }),
       })
 
       let timer: ReturnType<typeof setTimeout> | undefined
@@ -338,6 +342,7 @@ export abstract class AbstractCliRunner implements IAgentRunner {
           usage: {
             inputTokens: parsed.usage?.inputTokens ?? 0,
             outputTokens: parsed.usage?.outputTokens ?? 0,
+            ...(parsed.usage?.reasoningTokens === undefined ? {} : { reasoningTokens: parsed.usage.reasoningTokens }),
             cacheCreationTokens: parsed.usage?.cacheCreationTokens ?? 0,
             cacheReadTokens: parsed.usage?.cacheReadTokens ?? 0,
             costUsd: parsed.usage?.costUsd ?? 0,

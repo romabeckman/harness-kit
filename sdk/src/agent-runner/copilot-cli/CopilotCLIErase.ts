@@ -4,7 +4,7 @@ import type { EraseEnvironment, EraseFileSystem, EraseManifest } from '../erase/
 
 const RUNTIME_ENTRIES = [
   'session-state', 'history-session-state', 'command-history-state', 'session-store.db',
-  'session-store.db-shm', 'session-store.db-wal', 'logs', 'log', 'ide', 'plugin-data',
+  'session-store.db-shm', 'session-store.db-wal', 'logs', 'log', 'ide',
 ] as const
 
 export class CopilotCLIErase extends AbstractCLIErase {
@@ -22,7 +22,7 @@ export class CopilotCLIErase extends AbstractCLIErase {
     return Object.freeze({
       target: 'copilot',
       roots: Object.freeze([{ id: 'runtime', path: runtime }, { id: 'cache', path: cache }]),
-      entries: Object.freeze([...mapped('runtime', RUNTIME_ENTRIES), { rootId: 'cache', relativePath: '.' }]),
+      entries: Object.freeze(mapped('runtime', RUNTIME_ENTRIES)),
     })
   }
 }

@@ -10,6 +10,8 @@ describe('ClaudeCLIErase', () => {
 
     expect(manifest.roots.map(item => item.path)).toEqual([root])
     expect(entries).toEqual(expect.arrayContaining(['history.jsonl', 'projects', 'sessions', 'agent-memory', 'cache', 'sessions.db-wal']))
+    expect(entries).not.toContain('backups')
+    expect(entries).not.toContain('.update.lock')
     expect(entries).not.toEqual(expect.arrayContaining(['settings.json', 'credentials.json', 'plugins', 'CLAUDE.md']))
   })
 })

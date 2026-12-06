@@ -1,4 +1,4 @@
-import { Agent } from '@cursor/sdk'
+import { Agent, type SDKAgent, type Run } from '@cursor/sdk'
 import type { IAgentRunner } from '../IAgentRunner'
 import { Runner, type AgentInvocation, type AgentOutput } from '../types'
 import { AgentRunnerRegistry } from '../AgentRunnerRegistry'
@@ -52,127 +52,98 @@ export class CursorSDKRunner implements IAgentRunner {
       params.push({ id: 'reasoning-effort', value: reasoningEffort })
     }
 
-    const agent = await Agent.create({
-      apiKey,
-      model: {
-        id: modelName,
-        params,
-      },
-      local: {
-        cwd: invocation.workspacePath ?? process.cwd(),
-      },
-    })
+    const timeoutMs = resolveTimeout(invocation.timeoutMs, this.timeoutMs)!
+    const signal = options?.signal
+    if (signal?.aborted) throw new Error('aborted')
 
-    const controller = new AbortController()
-    if (options?.signal) {
-      if (options.signal.aborted) {
-        controller.abort()
-      }
-      options.signal.addEventListener('abort', () => {
-        controller.abort()
-      })
+    let interrupted = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let interrupt: (error: Error) => void = () => {}
+    const interruption = new Promise<never>((_, reject) => { interrupt = reject })
+    const stop = (error: Error) => {
+      interrupted = true
+      interrupt(error)
+    }
+    const abort = () => stop(new Error('aborted'))
+    signal?.addEventListener('abort', abort, { once: true })
+    if (timeoutMs > 0) {
+      timer = setTimeout(() => stop(new AgentRunnerError({
+        code: AgentRunnerErrorCode.TIMEOUT,
+        skill: invocation.skill ?? '',
+        phase: 'dispatch',
+        message: 'Cursor SDK runner timed out after ' + timeoutMs + 'ms',
+      })), timeoutMs)
     }
 
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let isTimeout = false
+    let agent: SDKAgent | undefined
+    let run: Run | undefined
+    const cancel = async (activeRun: Run) => {
+      try { await activeRun.cancel() } catch { /* best effort */ }
+    }
+    const close = (activeAgent: SDKAgent) => {
+      try { activeAgent.close() } catch { /* best effort */ }
+    }
 
-    const abortPromise = new Promise<never>((_, reject) => {
-      if (controller.signal.aborted) {
-        reject(new Error('aborted'))
-        return
-      }
-      controller.signal.addEventListener('abort', () => {
-        if (!isTimeout) {
-          reject(new Error('aborted'))
-        }
-      })
-    })
-
-    const timeoutMs = resolveTimeout(invocation.timeoutMs, this.timeoutMs)!
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      if (timeoutMs > 0) {
-        timer = setTimeout(() => {
-          isTimeout = true
-          controller.abort()
-          reject(new AgentRunnerError({
-            code: AgentRunnerErrorCode.TIMEOUT,
-            skill: invocation.skill ?? '',
-            phase: 'dispatch',
-            message: `Cursor SDK runner timed out after ${timeoutMs}ms`,
-          }))
-        }, timeoutMs)
-      }
-    })
-
-    let run: any
     try {
+      agent = await Promise.race([Agent.create({
+        apiKey,
+        model: { id: modelName, params },
+        local: { cwd: invocation.workspacePath ?? process.cwd() },
+      }).then(created => {
+        if (interrupted) close(created)
+        return created
+      }), interruption])
+
       const prompt = invocation.prompt ?? this.#buildPrompt(invocation)
-      run = await agent.send(prompt)
+      run = await Promise.race([agent.send(prompt).then(sent => {
+        if (interrupted) void cancel(sent)
+        return sent
+      }), interruption])
+      const result = await Promise.race([run.wait(), interruption])
 
-      const workPromise = (async () => {
-        const result = await run.wait()
-        clearTimeout(timer)
-
-        if (result.status === 'cancelled') {
-          throw new Error('aborted')
-        }
-        if (result.status === 'error') {
-          throw new AgentRunnerError({
-            code: AgentRunnerErrorCode.UNKNOWN_ERROR,
-            skill: invocation.skill ?? '',
-            phase: 'dispatch',
-            message: `Cursor SDK run ended with error`,
-          })
-        }
-
-        const raw = result.result ?? ''
-
-        return {
-          success: true,
-          stdout: raw,
-          stderr: '',
-          raw,
-          usage: {
-            inputTokens: 0,
-            outputTokens: 0,
-            cacheCreationTokens: 0,
-            cacheReadTokens: 0,
-            costUsd: 0,
-            model: modelName,
-            effort: reasoningEffort,
-          },
-        }
-      })()
-
-      return await Promise.race([workPromise, abortPromise, timeoutPromise])
-    } catch (err: any) {
-      clearTimeout(timer)
-      if (run) {
-        try {
-          await run.cancel()
-        } catch {
-          // ignore
-        }
+      if (result.status === 'cancelled') throw new Error('aborted')
+      if (result.status === 'error') {
+        throw new AgentRunnerError({
+          code: AgentRunnerErrorCode.UNKNOWN_ERROR,
+          skill: invocation.skill ?? '',
+          phase: 'dispatch',
+          message: result.error?.message ?? 'Cursor SDK run ended with error',
+        })
       }
-      if (err instanceof AgentRunnerError) {
-        throw err
+
+      const raw = result.result ?? ''
+      const tokens = result.usage
+      return {
+        success: true,
+        stdout: raw,
+        stderr: '',
+        raw,
+        usage: tokens && {
+          inputTokens: tokens.inputTokens,
+          outputTokens: tokens.outputTokens,
+          cacheCreationTokens: tokens.cacheWriteTokens,
+          cacheReadTokens: tokens.cacheReadTokens,
+          ...(tokens.reasoningTokens === undefined ? {} : { reasoningTokens: tokens.reasoningTokens }),
+          costUsd: 0,
+          model: modelName,
+          effort: reasoningEffort,
+        },
       }
-      if (controller.signal.aborted || err.message === 'aborted') {
-        throw new Error('aborted')
-      }
+    } catch (err) {
+      if (run) void cancel(run)
+      if (err instanceof AgentRunnerError) throw err
+      if (interrupted || (err instanceof Error && err.message === 'aborted')) throw new Error('aborted')
       throw new AgentRunnerError({
         code: AgentRunnerErrorCode.UNKNOWN_ERROR,
         skill: invocation.skill ?? '',
         phase: 'dispatch',
-        message: `Cursor SDK error: ${err.message || String(err)}`,
-        cause: err,
+        message: 'Cursor SDK error: ' + (err instanceof Error ? err.message : String(err)),
+        cause: err instanceof Error ? err : undefined,
       })
     } finally {
-      try {
-        agent.close()
-      } catch {
-        // ignore
-      }
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', abort)
+      if (agent) close(agent)
     }
   }
 
