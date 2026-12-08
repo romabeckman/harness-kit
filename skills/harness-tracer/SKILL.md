@@ -34,7 +34,7 @@ Record the execution trace of the invoking skill session. This trace becomes par
      baseline.md         ← currently active skill configuration (create from template if missing)
    ```
 
-4. **Compute session ID** — format: `session-YYYY-MM-DD-NNN` where NNN is the zero-padded count of existing sessions that day plus 1 (`001` for the first session).
+4. Use the trace ID supplied by the caller when available. For a new standalone trace, **compute session ID** — format: `session-YYYY-MM-DD-NNN` where NNN is the highest existing sequence that day plus 1, zero-padded (`001` for the first session).
 
 ---
 
@@ -57,6 +57,7 @@ Capture the session header. Ask yourself these questions and record the answers:
 # Session Metadata
 
 - **session_id:** {session_id}
+- **source_session_id:** {original runner session ID when supplied; omit this field when unavailable}
 - **date:** {YYYY-MM-DD HH:MM}
 - **skill_used:** {skill_name}
 - **skill_chain:** {ordered skill names, separated by ` → `}
@@ -73,7 +74,7 @@ Capture the session header. Ask yourself these questions and record the answers:
 - **task_id:** [case ID within the benchmark, if applicable]
 ```
 
-Use the versions that actually ran. Record `unknown` for unavailable values. A repository revision identifies a skill only when its executed contents match that revision. Use the same observed `skill_chain` in `metadata.md` and `steps.md`.
+For each entry in `skill_versions`, cite the loader event or retained invocation snapshot that identifies the executed skill source. Record its path and SHA-256 of the loaded bytes when available. A digest computed during diagnosis is usable only if the original session evidence ties those exact bytes to the invocation. Keep the original runner ID distinct from the trace directory ID. Omit the `source_session_id` entry entirely for standalone sessions without a known source ID. Record `unknown` for unavailable values. A repository revision identifies a skill only when its executed contents match that revision. Use the same observed `skill_chain` in `metadata.md` and `steps.md`.
 
 ### Step 3 — Write `input.md`
 
@@ -116,7 +117,7 @@ For a TDD session with an observed guidance lookup, add `## RED Orientation Use`
 
 ### Step 5 — Write `score.md`
 
-Record the final task outcome against the applicable acceptance criteria. Use `pass` or `fail` when the evidence establishes the result and `unknown` otherwise. Cite the acceptance check or the corresponding step and evidence. For each metric, use `n/a` when it does not apply, `unknown` when evidence is missing, and `0` only for an observed zero.
+Record the final task outcome against the applicable acceptance criteria. Use `pass` or `fail` when the evidence establishes the result and `unknown` otherwise. Record the acceptance check, observed result and a redacted log location or tool event ID in the corresponding step. Point `outcome_evidence` to that step. If only a runner completion message survives, record `unknown` and the missing check. For each metric, use `n/a` when it does not apply, `unknown` when evidence is missing, and `0` only for an observed zero.
 
 ```markdown
 # Session Score

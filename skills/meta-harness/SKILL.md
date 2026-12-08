@@ -12,8 +12,8 @@ You are the **Meta-Harness proposer**. Your mission is to inspect the accumulate
 ## PRECONDITIONS
 
 1. **Verify prerequisites for proposal mode:**
-   - Require at least 3 recorded sessions. With fewer sessions, return `no_candidate` and state the evidence gap.
-   - Use `docs/harness-history/pareto-frontier.md` as an index when available. If its input sessions or score formula differ from current history, use raw evidence or a refreshed report.
+   - Require at least 3 complete eligible traces for a new proposal. Count each source session once when its ID is known. The default agent workflow requests a frontier refresh after recording each positive multiple of five complete traces. A proposal can use eligible raw traces between refreshes. With fewer sessions, return `no_candidate` and state the evidence gap.
+   - Use `docs/harness-history/pareto-frontier.md` as an index when available. Compare its analyzed session IDs and formula digest with the eligible history. In the rationale, record which report revision or raw trace IDs informed the proposal and any material coverage gap.
 
 2. **Compute next candidate ID when creating a proposal:**
    - List all directories in `docs/harness-history/candidates/`.
@@ -28,7 +28,7 @@ When called with results for an existing candidate, go directly to Evaluation an
 
 ### Step 1 — Read History (Selective, Not Monolithic)
 
-Use the frontier and prior hypotheses as starting points. Search for relevant sessions by skill, version, task and observed failure. Choose comparable successes and failures, inspect their steps and linked evidence, and read relevant prior skill contents, diffs, and candidate search results, including unsuccessful candidates. Select the target based on the mechanism supported by the evidence. Use the active target skill as the baseline for a candidate intended for promotion. Treat known differences in task, model, or versions of other skills as possible confounders. Keep reserved evaluation cases, traces, and scores out of proposal-mode reads.
+Use the frontier and prior hypotheses as starting points. Search for relevant sessions by skill, version, task and observed failure. Choose comparable successes and failures, inspect their steps and linked evidence, and read relevant prior skill contents, diffs, and candidate search results, including unsuccessful candidates. Select the target based on the mechanism supported by the evidence. Use the active target skill as the baseline for a candidate intended for promotion. Treat known differences in task, model, or versions of other skills as possible confounders. Use the candidate score and `evaluations/{candidate_id}/search.md` for prior search results when available. Leave the promotion summary `evaluations/{candidate_id}.json` and reserved evidence to the independent evaluator and promotion reviewer.
 
 ### Step 2 — Diagnose
 
@@ -39,7 +39,7 @@ Form one testable hypothesis linking an observed divergence to a specific skill 
 Create `docs/harness-history/candidates/{candidate_id}/` with these files:
 
 #### `rationale.md`
-Record the target, baseline path and SHA-256 digest, diagnosis with trace references, proposed change, and expected effect. Specify the paired search evaluation before running it. Define the versioned task set, task acceptance checks, model, effort, per-run budget, process score formula if used, and what evidence counts as an improvement or is inconclusive. Plan an independent confirmation on reserved tasks for candidates that pass search evaluation.
+Use the headings `## Target Skill` (bare skill name on the next line), `## Diagnosis` and `## Proposed Change`. Record the baseline path, SHA-256 digests of the baseline and finished candidate, trace references and expected effect. Specify the paired search evaluation before running it. Define the versioned task set, task acceptance checks, model, effort, per-run budget, process score formula if used, and what evidence counts as an improvement or is inconclusive. State the rejection rule, how repetitions are aggregated, and any task regressions that preclude promotion. Hand the plan to `harness-evaluator` in an independent session for paired search and conditional reserved confirmation.
 
 #### `SKILL.md`
 Store the complete modified skill with valid YAML frontmatter at the beginning. Keep candidate metadata in `rationale.md`. Before requesting evaluation, check that the candidate loads and its references resolve in the target layout. Use the project's skill validator when available, and record the result in `rationale.md`.
@@ -68,7 +68,7 @@ Do NOT output conversational text. Your final response must be strictly a valid 
 
 ### Evaluation and Promotion Mode
 
-Review results supplied by the independent evaluator. Verify that the baseline and candidate digests match the tested files and that both arms used the same task cases, acceptance checks, starting conditions, model, effort, budget, and score formula when applicable. Inspect the paired results against the predeclared criteria. Use verified task outcomes as the primary measure and any predeclared process objective only after the task outcome criterion is satisfied. Use the frontier for historical context.
+Review results supplied by the independent evaluator. Verify that the baseline and candidate digests match the tested files and that both arms used the same task cases, acceptance checks, starting conditions, model, effort, budget, and score formula when applicable. Recompute the pass counts and denominators from task IDs and evidence-backed paired outcomes. Verify complete coverage in each required stage and reproduce any claimed process gain from both arms’ raw values, units and the declared formula. Summarize the tasks improved and regressed for the human reviewer. An aggregate-only legacy summary can guide diagnosis; request its paired evidence before promotion. Use verified task outcomes as the primary measure and any predeclared process objective only after the task outcome criterion is satisfied. Use the frontier for historical context.
 
 - If the paired results or required confirmation are missing, invalid, or inconclusive, return `PROPOSED` / `EVALUATE_CANDIDATE` with `scoreImprovement: null`.
 - If a valid comparison meets the predeclared criterion for rejecting the candidate, return `PROPOSED` / `REVERT`. This decision leaves the active skill unchanged.

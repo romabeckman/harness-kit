@@ -1,6 +1,6 @@
 ---
 name: harness-evaluator
-description: Harness performance evaluator. Scores recorded execution traces, compares skill chain versions within comparable task contexts, and reports Pareto frontiers and evidence for improvement.
+description: Harness performance evaluator. Scores recorded execution traces, reports Pareto frontiers for comparable skill chains, and evaluates named candidates on paired tasks in an independent session.
 ---
 
 # Harness Evaluator — Performance Analyzer
@@ -15,10 +15,20 @@ Aggregate search and ordinary session traces from `docs/harness-history/traces/`
 
 ---
 
-## PRECONDITIONS
+## Independent candidate evaluation
+
+Use this mode for an explicit request to evaluate a named candidate against its active baseline. Run it in a fresh evaluator session. For a history comparison or frontier refresh, continue with the history workflow below.
+
+1. Read the candidate's `rationale.md` and verify the two skill digests. Freeze the task-set revision, cases, acceptance checks, starting state, other skill versions, model, effort, budget and decision criteria before either arm runs. Verify that the reserved task IDs and inputs are disjoint from search and that the proposer has not seen them. If the runner, cases or checks are unavailable, report the missing input and an inconclusive result.
+2. Run each search case once per arm, or use the repetitions specified in the plan. Use separate fresh sessions and equivalent disposable working copies. Load the exact skill version for each arm and retain evidence of which bytes ran. Apply the same acceptance check to both outputs. Keep the active skill in the original workspace intact. When supplied with completed runs, verify the same evidence before counting them.
+3. Record one row per case and repetition. Include task ID, starting revision, both skill digests, run settings, each outcome (`pass`, `fail` or `unknown`), and each acceptance evidence reference. Record both raw values and units for any predeclared process metric. A missing arm or unverified acceptance check leaves the comparison inconclusive. Apply the planned aggregation to complete pairs, count each task equally, and identify improvements and regressions by task ID.
+4. Run the distinct reserved set only after search meets the predeclared improvement criterion. Keep reserved inputs, rows and logs in evaluator-only storage. Give the proposer only search evidence. In promotion mode, supply the human reviewer with the paired results and the decision. Derive `processImproved` from the recorded values and formula only when the primary outcome criterion holds.
+5. Save the SDK-compatible summary at `docs/harness-history/evaluations/{candidate_id}.json`. Include `candidateId`, `targetSkill`, `baselineSha256`, `candidateSha256`, and a result for each performed stage (`search`, `holdout`). Each stage records `taskSetId`, `paired`, `decision`, `cases`, `baselinePasses` and `candidatePasses`. For the SDK's integer pass counts use one planned task verdict per arm per case. Use `improved` only for verified improvement; record rejection or inconclusive evidence as such. Store the search rows in `docs/harness-history/evaluations/{candidate_id}/search.md`. For each stage record its evidence locator in the summary. Use an evaluator-only locator for reserved rows. Write the summary after saving the evidence. End this mode after reporting the decision.
+
+## History evaluation preconditions
 
 1. **Verify history exists** — check that `docs/harness-history/traces/` exists and contains at least one session.
-   - If empty or missing: inform the user and stop. Suggest running `/harness-kit:tdd-orchestrator` first to generate sessions.
+   - If empty or missing: inform the user and stop. Ask for a completed session to record with `/harness-kit:harness-tracer`.
 
 2. **Read `config.md`** — load the process score formula and weights from `docs/harness-history/config.md`. Record its SHA-256 digest as `score_config` for this evaluation.
    - If missing: create it using the template in `harness-tracer/SKILL.md`, then proceed.
@@ -28,13 +38,13 @@ Aggregate search and ordinary session traces from `docs/harness-history/traces/`
 
 ---
 
-## EXECUTION STEPS
+## History evaluation steps
 
 Execute steps in order. Do not skip steps.
 
 ### Step 1 — Read All Traces
 
-For each `session-*/` directory in `docs/harness-history/traces/`:
+Use the caller’s eligible trace IDs when supplied. Otherwise use all ordinary and search traces. For each eligible session:
 
 1. Read `metadata.md` for session ID, ordered `skill_chain`, `skill_versions`, task type, benchmark and task IDs when applicable, model, effort, and budget. For legacy traces without `skill_chain`, use the ordered chain in `steps.md` under `## Skill Chain`. Keep unknown versions unknown.
 2. Read `score.md` for `outcome`, its evidence reference, and all raw metrics. Count a pass or failure only when the acceptance evidence supports it. For a legacy trace, use an explicit acceptance result in `steps.md` if available.
@@ -76,14 +86,15 @@ Backfill an empty or placeholder `Computed Score` block only when a process scor
 
 ### Step 6 — Update `pareto-frontier.md`
 
-Overwrite `docs/harness-history/pareto-frontier.md` with:
+Prepare the report from the eligible traces, listing exclusions and reasons. Publish the completed report to `docs/harness-history/pareto-frontier.md` and verify its session IDs and formula digest. If the refresh fails, preserve the last completed report and identify its timestamp, covered IDs and the failed refresh in the response.
 
 ```markdown
 # Pareto Frontier — Best Harness Candidates
 
 Last updated: {date}
 Score config: sha256:{digest}
-Sessions analyzed: {IDs and count}
+Sessions analyzed: {eligible IDs actually analyzed and count}
+Excluded or unreadable sessions: {IDs and reasons, or none}
 
 ## Frontier per Comparable Context
 
@@ -143,17 +154,17 @@ Next step — automatic optimization cycle:
 
 ---
 
-## RULES
+## History evaluation rules
 
 ### ALWAYS
-- Read ALL sessions — do not sample.
+- Read ALL eligible sessions in history mode — do not sample.
 - Flag groups with fewer than 3 verified sessions in their comparison context as insufficient.
-- Overwrite `pareto-frontier.md` with fresh data on every run.
+- Publish the frontier on successful history refresh.
 - Backfill `score.md` only when the computed block is blank and a process score is available.
 - Show formula version, objectives, and sample sizes in the report.
 
 ### NEVER
 - Delete or modify session trace evidence (`metadata.md`, `input.md`, `steps.md`, `verdict.md`, or raw metrics). The only permitted trace edit is filling a previously blank `Computed Score` block in `score.md`.
 - Modify `candidates/` — that is `meta-harness` territory.
-- Invent metrics — only use values from actual `score.md` files.
+- Invent metrics — use observed trace metrics or paired acceptance evidence for the selected mode.
 - Declare a winner across incompatible contexts or in a comparison without sufficient verified evidence.
