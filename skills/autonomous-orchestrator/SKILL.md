@@ -487,7 +487,17 @@ DECISIONS.md → "Phase E: persisting project memory across configured project p
 
 **E2. Review accepted deliveries with Project Dreaming:**
 
-Delegate `harness-kit:project-dreaming` once per owning project and feature, including first-pass deliveries and reviews without classified findings. Supply the terminal episode and related rework attempts in chronological order, filtered by project and feature, retaining the attempt of each signal. Supply preserved task, session, test and event locators as well as reviewer findings; `review_reason` and observed impact are optional prioritization context. Check for broken or cyclic links and ambiguous ownership; keep affected analysis pending rather than attributing evidence incorrectly. Request and verify the [analysis receipt](../project-dreaming/references/CONTRACTS.md#analysis-receipt) against records in the owning project. Persist the verified result; log an incomplete analysis and its required input for retry without changing the acceptance decision. The operator can request Dream Evaluator by project and ID, including for an existing hypothesis referred at release triage. If an already validated legacy publish or withdrawal handoff is present, stage it for phase E under the [handoff contract](../project-dreaming/references/CONTRACTS.md#project-memory-handoff).
+Delegate `harness-kit:project-dreaming` once per owning project and feature, including first-pass deliveries and reviews without classified findings. Supply the terminal episode and related rework attempts in chronological order, filtered by project and feature, retaining the attempt of each signal. Supply preserved task, session, test and event locators as well as reviewer findings; `review_reason` and observed impact are optional prioritization context. Check for broken or cyclic links and ambiguous ownership; keep affected analysis pending rather than attributing evidence incorrectly. When a review finding spans modules, pass the producer, the consumer and the originating attempt with their available locators. Distinguish an observed consequence from a prediction.
+
+Request the [analysis receipt](../project-dreaming/references/CONTRACTS.md#analysis-receipt) and verify it before accepting `recorded`:
+
+1. Resolve each file reference from the owning project root and inspect the cited location. For session evidence, check the identified session and event. Match each referenced hypothesis to its stored ID, feature and originating attempts.
+2. Check each proposed test assertion against the applicable feature contract. A requirement to avoid omissions supports checking that every item arrives. Requiring exactly-once delivery also needs evidence for a uniqueness requirement.
+3. Verify each disposition against the stored change: `created`, `updated` or `already_linked`. On replay of an existing origin with no new evidence, require `already_linked` and preserve the existing hypothesis ID, revision and contents. Apply the receipt contract's compatibility rule when reading legacy receipts.
+
+Persist the verified result. If evidence, scope or disposition fails verification, record the affected analysis as incomplete with the required correction and reconcile the existing record on retry. Preserve the feature's acceptance decision.
+
+The operator can request Dream Evaluator by project and ID, including for an existing hypothesis referred at release triage. If an already validated legacy publish or withdrawal handoff is present, stage it for phase E under the [handoff contract](../project-dreaming/references/CONTRACTS.md#project-memory-handoff).
 
 **E3. MANDATORY — Delegate `project-memory` skill to `software-architect` agent (Autonomous Mode, no exceptions, no skipping):**
 
