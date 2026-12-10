@@ -24,7 +24,8 @@ export async function cmdSettings(cwd: string, args: string[] = []): Promise<voi
   if (!['edit', 'renew', 'delete'].includes(subcommand)) {
     console.error(`${AnsiHelpers.red('Error:')} Unknown settings subcommand: ${subcommand}`);
     console.error(`Valid subcommands are: edit, renew, delete`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   const target = await select({

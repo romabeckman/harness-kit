@@ -26,12 +26,15 @@ describe('update notification', () => {
     response.emit('end')
   }
 
-  it('returns immediately and reports a newer version with an update command', () => {
-    expect(checkForUpdates('0.9.3')).toBeUndefined()
+  it('returns a boxed notice after a newer version is found', async () => {
+    const result = checkForUpdates('0.9.3')
     expect(mocks.get.mock.calls[0][0]).toBe('https://raw.githubusercontent.com/romabeckman/harness-kit/main/sdk/package.json')
     reply('{"version":"0.10.0"}')
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('npm install -g @romabeckman/hrns@latest'))
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('0.9.3 → 0.10.0'))
+    const notice = await result
+    expect(notice).toContain('npm install -g @romabeckman/hrns@latest')
+    expect(notice).toContain('0.9.3 → 0.10.0')
+    expect(notice).toMatch(/┌[^\n]*┐[\s\S]*└[^\n]*┘/)
+    expect(warn).not.toHaveBeenCalled()
     expect(vi.getTimerCount()).toBe(0)
   })
 
