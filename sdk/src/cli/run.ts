@@ -6,9 +6,10 @@ import { HELP, COMMAND_HELP } from './utils/constants'
 import { DebugContext } from './DebugContext'
 import { checkForUpdates } from './utils/update-notifier'
 
+const { version } = require('../../package.json') as { version: string }
+const update = checkForUpdates(version)
+
 async function main(): Promise<void> {
-  const { version } = require('../../package.json') as { version: string }
-  checkForUpdates(version)
   const args = process.argv.slice(2)
   const cmd = args[0]
   const cwd = process.cwd()
@@ -89,13 +90,13 @@ async function main(): Promise<void> {
   }
 
   console.error(`Unknown command: ${cmd}\nRun "hrns help" for usage.`)
-  process.exit(1)
+  process.exitCode = 1
 }
 
 main().catch((err) => {
   if ((err as NodeJS.ErrnoException).name === 'ExitPromptError') {
     console.log('\nAborted.')
-    process.exit(0)
+    return
   }
   if (DebugContext.enabled) {
     console.error('\n[DEBUG] Unhandled error:')
@@ -103,5 +104,8 @@ main().catch((err) => {
   } else {
     console.error(err instanceof Error ? err.message : err)
   }
-  process.exit(1)
+  process.exitCode = 1
+}).finally(async () => {
+  const notice = await update
+  if (notice) console.error(`\n${notice}\n`)
 })
