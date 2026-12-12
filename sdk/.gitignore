@@ -154,4 +154,5 @@ docs/superpowers
 .harness-kit/settings.json
 .harness-kit/auth.json
 docs/sh
-.github/tests
+.github/tests!.github/tests/
+!.github/tests/index.html

@@ -144,6 +144,8 @@ Runs an interactive wizard to initialize your workspace:
 
 Starts or resumes an orchestration session. If a backlog exists on disk, it picks up exactly where the previous run stopped.
 
+Use `hrns run --sandbox` to run a supported agent CLI in Docker. See the [Sandbox Guide (Alpha)](docs/SANDBOX_GUIDE.md) for setup, delivery modes, recovery, and troubleshooting.
+
 ### `hrns settings`
 
 Manages the `settings.json` configuration file interactively. Supports three subcommands:
