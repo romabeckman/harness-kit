@@ -23,6 +23,8 @@ review_trigger: "The next distinct change to grant lifetime, runner invocation r
 
 The issue is a reviewer-identified lifecycle gap verified against preparation/reuse code and available tests. A safe stop or renewal outcome under mid-run expiry remains a test prediction.
 
+- Project `sdk`, session `sdk-sandbox-tdd-20261212-01`, attempt 1. `src/sandbox/__tests__/DockerSandboxProvider.test.ts`, `rechecks grant expiry between invocations without forwarding an expired grant`, checks acceptance immediately before expiry and rejection at expiry through the executor credential accessor. `src/sandbox/DockerSandboxProvider.ts`, `runnerAuthenticationEnvironment`, performs that check on invocation. This test calls the executor accessor directly. Multi-phase execution and renewal are separate coverage questions.
+
 ## Evaluations
 
 No independent evaluation yet.

@@ -23,6 +23,8 @@ review_trigger: "The next distinct change to sandbox rebuild, stage adoption/val
 
 The sequencing defect is verified against the implementation and its unit fixture. Detection of the missing confirmation on a failing stage remains a prediction; no new test was run.
 
+- Project `sdk`, session `sdk-sandbox-tdd-20261212-01`, attempt 1. `src/sandbox/management/__tests__/SandboxRebuildService.test.ts`, `U12: warns about pending work when the saved stage cannot be adopted`, rejects adoption, passes a stale token and checks the warning and preservation of resources and manifest. `src/sandbox/management/SandboxRebuildService.ts`, `rebuild`, now stops and advises restoring the stage. The exact confirmation boundary still applies when a usable stage is present and the container is missing.
+
 ## Evaluations
 
 No independent evaluation yet.

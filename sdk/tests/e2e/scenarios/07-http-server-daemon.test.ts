@@ -188,12 +188,18 @@ describe('E2E Scenario 07: HTTP Server Daemon Workflows & Security', () => {
       error: { code: 'PREV_FAIL', message: 'Simulated failure' },
     })
 
-    // Call Resume endpoint
+    const invalid = await makeHttpRequest(
+      port, `/orchestrator/jobs/${previousJobId}/resume`, 'POST', { agent: 'claude-cli' }
+    )
+    expect(invalid.statusCode).toBe(400)
+    expect(invalid.json.code).toBe('INVALID_RESUME_OVERRIDE')
+
+    // The resumed job inherits its agent from the previous request.
     const resumeRes = await makeHttpRequest(
       port,
       `/orchestrator/jobs/${previousJobId}/resume`,
       'POST',
-      { steeringMessage: 'resume with steering', agent: 'claude-cli' }
+      { steeringMessage: 'resume with steering' }
     )
 
     expect(resumeRes.statusCode).toBe(202)
@@ -203,6 +209,7 @@ describe('E2E Scenario 07: HTTP Server Daemon Workflows & Security', () => {
 
     // Verify stored resumed job has action: 'resume'
     const newJob = await jobStore.findById(resumeRes.json.jobId)
+    expect(newJob?.request.agent).toBe('claude-cli')
     expect(newJob?.request.action).toBe('resume')
     expect(newJob?.request.steeringMessage).toBe('resume with steering')
   })

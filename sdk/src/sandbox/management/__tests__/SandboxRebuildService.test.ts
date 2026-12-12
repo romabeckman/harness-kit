@@ -63,6 +63,17 @@ describe('SandboxRebuildService', () => {
     expect(f.stages.dispose).not.toHaveBeenCalled()
   })
 
+  it('U12: warns about pending work when the saved stage cannot be adopted', async () => {
+    const f = fixture()
+    vi.mocked(f.stages.adopt).mockRejectedValue(new Error('unavailable'))
+    await expect(f.service.rebuild(f.manifest.sourceRoot, f.manifest.runId, 'old-token'))
+      .rejects.toThrow(/pending work.*stage.*restore/i)
+    expect(f.provider.start).not.toHaveBeenCalled()
+    expect(f.provider.stop).not.toHaveBeenCalled()
+    expect(f.stages.dispose).not.toHaveBeenCalled()
+    expect(f.current).toEqual(f.manifest)
+  })
+
   it('U12 rejects a stale or absent confirmation and leaves pending data intact', async () => {
     const f = fixture()
     const result = await f.service.rebuild(f.manifest.sourceRoot, f.manifest.runId, 'wrong-token')

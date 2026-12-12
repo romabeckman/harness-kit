@@ -19,7 +19,7 @@ function setup(projectId = 'a'.repeat(32)) {
   const manifestFingerprint = 'c'.repeat(64)
   const runtimePlan = { runtimes: [{ name: 'node' as const, version: '22', packageManager: 'npm' as const }], tools: ['vite'], skills: [] }
   const baseImageIdentity = `sha256:${'d'.repeat(64)}`
-  const imagePlan = new SandboxImagePlanFactory().create({ baseImage: 'harness-kit/sandbox:latest', baseImageIdentity, runner: 'codex-cli', ...runtimePlan })
+  const imagePlan = new SandboxImagePlanFactory().create({ manifestFingerprint, baseImage: 'harness-kit/sandbox:latest', baseImageIdentity, runner: 'codex-cli', ...runtimePlan })
   const hash = createSandboxConfigurationFingerprint({ manifestFingerprint, ...runtimePlan }, 'codex-cli', imagePlan.baseImage, imagePlan.baseImageIdentity)
   const config: SandboxProjectConfiguration = {
     schemaVersion: 3,

@@ -117,7 +117,7 @@ export class SandboxConfigurationResolver {
 
       let imagePlan
       try {
-        imagePlan = this.imagePlanFactory.create({ ...runtimePlan, runner: selectedRunner, baseImage, baseImageIdentity })
+        imagePlan = this.imagePlanFactory.create({ ...runtimePlan, manifestFingerprint: snapshot.manifestFingerprint, runner: selectedRunner, baseImage, baseImageIdentity })
       } catch {
         return invalidConfiguration()
       }
@@ -184,6 +184,7 @@ export class SandboxConfigurationResolver {
       if (!/^sha256:[a-f0-9]{64}$/.test(baseImageIdentity)) return invalidConfiguration()
       const imagePlan = this.imagePlanFactory.create({
         ...runtimePlan,
+        manifestFingerprint: snapshot.manifestFingerprint,
         runner: config.runner,
         baseImage: config.imagePlan.baseImage,
         baseImageIdentity,

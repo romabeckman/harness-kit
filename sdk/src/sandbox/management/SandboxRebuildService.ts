@@ -31,7 +31,11 @@ export class SandboxRebuildService {
         || hash(JSON.stringify(manifest)) !== hash(JSON.stringify(initial))) {
         throw new Error('Sandbox recovery state changed before rebuild; inspect the run and retry.')
       }
-      await this.stages.adopt(manifest.workspace)
+      try {
+        await this.stages.adopt(manifest.workspace)
+      } catch (cause) {
+        throw new Error('Pending work may be lost if rebuilt without the saved stage. Restore the stage and retry. No resources were replaced.', { cause })
+      }
       throwIfAborted(signal)
       let connected
       try { connected = await this.provider.reconnect(manifest.sandbox) }

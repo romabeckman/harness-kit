@@ -23,6 +23,8 @@ review_trigger: "The next distinct change to package manifest tool requirements,
 
 The attempt-2 concern is verified against current detector, plan and test scope. Incorrect reuse under a changed version constraint remains a prediction, not an observed runtime failure.
 
+- Project `sdk`, session `sdk-sandbox-tdd-20261212-01`, attempt 1. `src/sandbox/configuration/__tests__/SandboxConfigurationResolver.test.ts`, `SC22: invalidates the prepared image when the manifest changes with identical tool names`, changes the manifest fingerprint with the same detected names and checks for a different image reference. `src/sandbox/configuration/SandboxImagePlanFactory.ts`, `create`, includes the manifest in the plan key when supplied. `src/sandbox/configuration/SandboxConfigurationResolver.ts`, `resolvePreparationFailure`, supplies it for the recovered plan. The test establishes invalidation by fingerprint. It does not establish installed-version satisfaction.
+
 ## Evaluations
 
 No independent evaluation yet.

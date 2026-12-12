@@ -5,7 +5,7 @@ import type { AgentProcessContext, AgentProcessOutput, IAgentProcessExecutor } f
 import type { DockerPreflightResult, SandboxHandle, SupportedCli, WorkspaceDescriptor } from './types'
 import type { IPhaseNetworkPolicy } from './types'
 import { SandboxExecutionError, SandboxExecutionErrorCode } from './errors'
-import { SANDBOX_AUTH_ENVIRONMENT_KEYS } from './SandboxAuthBroker'
+import { assertGrantCurrent, SANDBOX_AUTH_ENVIRONMENT_KEYS } from './SandboxAuthBroker'
 
 export interface DockerCommandOutput {
   readonly exitCode: number | null
@@ -509,6 +509,7 @@ export class DockerExecProcessExecutor implements IAgentProcessExecutor {
   }
 
   runnerAuthenticationEnvironment(): Readonly<Record<string, string>> {
+    assertGrantCurrent(this.authGrant)
     const allowedKeys = new Set(SANDBOX_AUTH_ENVIRONMENT_KEYS[this.authGrant.runner])
     const environment = Object.fromEntries(Object.entries(this.authGrant.env)
       .filter(([key, value]) => allowedKeys.has(key) && typeof value === 'string' && value.length > 0))

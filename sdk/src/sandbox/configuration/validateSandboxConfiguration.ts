@@ -30,9 +30,8 @@ export function validateSandboxConfiguration(value: unknown): SandboxConfigurati
   const imagePlan = validateRuntimePlan(value.imagePlan)
   if (!runtimePlan || !imagePlan || runtimePlan.runtimes.length === 0 || imagePlan.runtimes.length === 0) return invalid()
   if (JSON.stringify(runtimePlan) !== JSON.stringify(imagePlan)) return invalid()
-  const imageFingerprint = createSandboxConfigurationFingerprint({ manifestFingerprint: '0'.repeat(64), ...imagePlan }, value.runner as SupportedCli, value.imagePlan.baseImage, value.imagePlan.baseImageIdentity)
   const configurationFingerprint = createSandboxConfigurationFingerprint({ manifestFingerprint: value.manifestFingerprint, ...runtimePlan }, value.runner as SupportedCli, value.imagePlan.baseImage, value.imagePlan.baseImageIdentity)
-  if (imageFingerprint !== value.imagePlan.fingerprint || configurationFingerprint !== value.fingerprint) return invalid()
+  if (configurationFingerprint !== value.imagePlan.fingerprint || configurationFingerprint !== value.fingerprint) return invalid()
 
   const result: SandboxProjectConfiguration = Object.freeze({
     schemaVersion: SANDBOX_CONFIGURATION_SCHEMA_VERSION,

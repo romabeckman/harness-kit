@@ -13,8 +13,8 @@ import { PatchDeliveryAdapter } from './PatchDeliveryAdapter'
 import type { IManualDeliveryApproval, ILocalBranchRepository } from './ports'
 import { SandboxFeatureCheckpointService } from './SandboxFeatureCheckpointService'
 import { SandboxRunRecoveryStore } from './SandboxRunRecoveryStore'
-import type { DeliveryJournalEntry, SandboxDeliveryMode, SandboxRunManifest } from './types'
-import { readSafeFile, safeResolve } from './filesystem'
+import type { DeliveryJournalEntry, FeatureDeltaOperation, SandboxDeliveryMode, SandboxRunManifest } from './types'
+import { safeResolve } from './filesystem'
 import { SandboxDeliveryConflictError } from './AutoDeliveryService'
 
 export class SandboxDeliveryPendingError extends Error {
@@ -150,14 +150,14 @@ export class SandboxFeatureDeliverySession {
     let artifactPath: string | undefined
     if (this.options.mode === 'auto') {
       await new AutoDeliveryService().apply(plan)
-      await updateBaseline(this.manifest.baselineRoot, this.options.sourceRoot, delta.operations)
+      await updateBaseline(this.manifest.baselineRoot, delta.operations)
     } else if (this.options.mode === 'manual') {
       const outcome = await new ManualDeliveryService(this.options.manualApproval).deliver(plan, feature, this.options.signal)
       if (outcome === 'pending' || outcome === 'rejected') {
         await this.persistEntry({ featureId: feature.id, deltaDigest: delta.digest, mode: this.options.mode, state: 'rejected', updatedAt: new Date().toISOString() })
         throw new SandboxDeliveryPendingError(`Manual delivery for ${feature.id} was ${outcome}. Resume sandbox run ${this.manifest.runId} to continue.`)
       }
-      await updateBaseline(this.manifest.baselineRoot, this.options.sourceRoot, delta.operations)
+      await updateBaseline(this.manifest.baselineRoot, delta.operations)
     } else if (this.options.mode === 'patch') {
       const result = await new PatchDeliveryAdapter().deliver(plan, feature, this.manifest.runId, this.options.signal)
       artifactPath = result.artifactPath
@@ -210,16 +210,17 @@ export class SandboxFeatureDeliverySession {
   }
 }
 
-async function updateBaseline(baselineRoot: string, hostRoot: string, operations: readonly { path: string; kind: string }[]): Promise<void> {
+// Only the reviewed bytes belong to the baseline. An editor may already have changed the host.
+async function updateBaseline(baselineRoot: string, operations: readonly FeatureDeltaOperation[]): Promise<void> {
   for (const operation of operations) {
-    const host = await readSafeFile(hostRoot, operation.path)
     const baseline = await safeResolve(baselineRoot, operation.path)
-    if (!host) {
-      await rm(baseline, { force: true }).catch(() => undefined)
+    if (operation.kind === 'removed') {
+      await rm(baseline, { force: true })
       continue
     }
     await mkdir(path.dirname(baseline), { recursive: true })
-    await writeFile(baseline, host.content, { mode: host.mode })
-    await chmod(baseline, host.mode)
+    if (!operation.after) throw new Error('Missing reviewed file content for ' + operation.path)
+    await writeFile(baseline, operation.after, { mode: operation.mode })
+    await chmod(baseline, operation.mode)
   }
 }

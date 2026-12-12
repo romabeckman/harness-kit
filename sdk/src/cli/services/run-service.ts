@@ -50,7 +50,7 @@ export interface RunOptions {
 }
 
 export interface SandboxRunRuntime {
-  readonly provider: Pick<DockerSandboxProvider, "diagnose">;
+  readonly provider: Pick<DockerSandboxProvider, "diagnose"> & Partial<Pick<DockerSandboxProvider, "stop">>;
   readonly preflight: Pick<DockerPreflight, "execute">;
   readonly coordinator: Pick<SandboxRunCoordinator, "create" | "dispose"> & Partial<Pick<SandboxRunCoordinator, "preserve" | "resume">>;
   readonly authBroker: ISandboxAuthBroker;
@@ -768,6 +768,10 @@ export async function cmdRun(
   } finally {
     try {
       if (sandboxContext) {
+        // A replacement is resumable only after its identity is durable.
+        if (recoveryManifest && !sandboxFeatureDelivery && sandboxContext.sandbox.id !== recoveryManifest.sandbox.id) {
+          await sandboxRuntime!.provider.stop?.(sandboxContext.sandbox).catch(() => undefined)
+        }
         if (sandboxFinalized) await sandboxRuntime!.coordinator.dispose(sandboxContext)
         else if (sandboxRuntime!.coordinator.preserve) await sandboxRuntime!.coordinator.preserve(sandboxContext)
         else await sandboxRuntime!.authBroker.revoke?.(sandboxContext.authGrant)

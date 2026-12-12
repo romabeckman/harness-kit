@@ -4,6 +4,7 @@ import { isSupportedRunner, isSupportedRuntime, isSupportedRuntimeVersion, prepa
 import type { RuntimeRequirement, SandboxImagePlan, SandboxRuntimePlan } from './types'
 
 export interface CreateSandboxImagePlanOptions extends SandboxRuntimePlan {
+  readonly manifestFingerprint?: string
   readonly runner: string
   readonly baseImage: string
   readonly baseImageIdentity: string
@@ -27,7 +28,7 @@ export class SandboxImagePlanFactory {
     const tools = normalizeNames(options.tools, isSafeToolName)
     const skills = normalizeNames(options.skills, isSafeSkillName)
     const fingerprint = createSandboxConfigurationFingerprint({
-      manifestFingerprint: '0'.repeat(64), runtimes, tools, skills,
+      manifestFingerprint: options.manifestFingerprint ?? '0'.repeat(64), runtimes, tools, skills,
     }, options.runner as SupportedCli, options.baseImage, options.baseImageIdentity)
     return Object.freeze({
       baseImage: options.baseImage,

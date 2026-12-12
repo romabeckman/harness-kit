@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, rename, rm, writeFile, chmod, lstat } from 'node:fs/promises'
+import { link, mkdir, rename, rm, rmdir, writeFile, chmod, lstat } from 'node:fs/promises'
 import path from 'node:path'
 import { assertDeliverablePath, type DeliveryPlan, type FeatureDeltaOperation } from './types'
 import { readSafeFile, safeResolve } from './filesystem'
@@ -9,7 +9,7 @@ interface PreparedOperation {
   readonly target: string
   readonly temporary?: string
   readonly backup?: string
-  readonly hadOriginal: boolean
+  backedUp?: boolean
   applied: boolean
 }
 
@@ -32,12 +32,12 @@ export class HostWorkspaceDeliveryAdapter {
         const hadOriginal = latest !== null
         const backup = hadOriginal ? `${target}.harness-backup-${randomUUID()}` : undefined
         if (operation.kind === 'removed') {
-          prepared.push({ operation, target, backup, hadOriginal, applied: false })
+          prepared.push({ operation, target, backup, applied: false })
           continue
         }
         if (!operation.after) throw new Error(`Delivery content is missing for ${operation.path}`)
         const temporary = `${target}.harness-new-${randomUUID()}`
-        prepared.push({ operation, target, temporary, backup, hadOriginal, applied: false })
+        prepared.push({ operation, target, temporary, backup, applied: false })
         await writeFile(temporary, operation.after, { mode: operation.mode })
         await chmod(temporary, operation.mode)
       }
@@ -45,23 +45,70 @@ export class HostWorkspaceDeliveryAdapter {
       for (const item of prepared) {
         const current = await readSafeFile(plan.targetRoot, item.operation.path)
         if (fileIdentity(current) !== plan.observedHostDigests[item.operation.path]) throw new Error(`Host path changed during delivery: ${item.operation.path}`)
-        if (item.hadOriginal && item.backup) await rename(item.target, item.backup)
-        if (item.temporary) await rename(item.temporary, item.target)
+        if (item.backup) {
+          await rename(item.target, item.backup)
+          item.backedUp = true
+          const moved = await readSafeFile(plan.targetRoot, relativeName(plan.targetRoot, item.backup))
+          if (fileIdentity(moved) !== plan.observedHostDigests[item.operation.path]) {
+            throw new Error('Host path changed during delivery: ' + item.operation.path)
+          }
+        }
+        // Exclusive installation fails if a local editor created the destination.
+        if (item.temporary) await link(item.temporary, item.target)
         item.applied = true
       }
 
-      for (const item of prepared) if (item.backup) await rm(item.backup, { force: true }).catch(() => undefined)
-    } catch (error) {
-      for (const item of [...prepared].reverse()) {
-        if (item.applied) await rm(item.target, { force: true }).catch(() => undefined)
-        if (item.backup) await rename(item.backup, item.target).catch(() => undefined)
+      for (const item of prepared) {
         if (item.temporary) await rm(item.temporary, { force: true }).catch(() => undefined)
+        if (item.backup) await rm(item.backup, { force: true }).catch(() => undefined)
+      }
+    } catch (error) {
+      const conflicts: string[] = []
+      for (const item of prepared.reverse()) {
+        try {
+          if (item.applied || item.backedUp) await undoWrite(plan.targetRoot, item)
+        } catch {
+          conflicts.push(item.backedUp && item.backup ? relativeName(plan.targetRoot, item.backup) : item.operation.path)
+        } finally {
+          if (item.temporary) await rm(item.temporary, { force: true }).catch(() => undefined)
+        }
       }
       for (const directory of [...createdDirectories].sort((left, right) => right.length - left.length)) {
-        await rm(directory, { recursive: false }).catch(() => undefined)
+        await rmdir(directory).catch(() => undefined)
+      }
+      if (conflicts.length) {
+        throw new Error(`${String(error)}. Rollback conflict. Inspect retained paths: ${conflicts.join(', ')}`, { cause: error })
       }
       throw error
     }
+  }
+}
+
+function relativeName(root: string, file: string): string {
+  return path.relative(root, file).split(path.sep).join('/')
+}
+
+async function undoWrite(root: string, item: PreparedOperation): Promise<void> {
+  const { operation, target, backup } = item
+  const current = await readSafeFile(root, operation.path)
+  const expected = item.applied && operation.kind !== 'removed' ? `${operation.afterDigest}:${operation.mode}` : null
+  if (fileIdentity(current) !== expected) throw new Error('Host changed after delivery')
+  if (current) {
+    // Check the actual displaced file too, closing the read/unlink race.
+    const displaced = target + '.harness-rollback-' + randomUUID()
+    await rename(target, displaced)
+    const moved = await readSafeFile(root, relativeName(root, displaced))
+    if (fileIdentity(moved) !== expected) {
+      await link(displaced, target)
+      await rm(displaced)
+      throw new Error('Host changed during rollback')
+    }
+    await rm(displaced)
+  }
+  if (item.backedUp && backup) {
+    // An editor may recreate a removed file. Never replace it with the backup.
+    await link(backup, target)
+    await rm(backup)
   }
 }
 

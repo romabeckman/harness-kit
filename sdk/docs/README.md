@@ -23,6 +23,7 @@ Index of project documentation for **harness-kit SDK**. Use links below to navig
 | [**SDK_CLI.md**](./feature/cli/sdk_cli.md) | CLI commands and run options. | Optional |
 | [**ISOLATED_DOCKER_CLI_EXECUTION.md**](./feature/sandbox/ISOLATED_DOCKER_CLI_EXECUTION.md) | Docker CLI execution, auth, egress, and host-side limits. | Optional |
 | [**SANDBOX_AUTOCONFIGURATION.md**](./feature/sandbox/SANDBOX_AUTOCONFIGURATION.md) | Manifest-based configuration and image preparation. | Optional |
+| [**SANDBOX_DELIVERY.md**](./feature/sandbox/SANDBOX_DELIVERY.md) | Host-side delivery, conflicts, and resume. | Optional |
 | [**SANDBOX_MANAGEMENT.md**](./feature/sandbox/SANDBOX_MANAGEMENT.md) | Sandbox inventory, diagnostics, rebuild, and cleanup. | Optional |
 | [**SDK_CORE.md**](./feature/orchestration/SDK_CORE.md) | Orchestrator lifecycle and phase invariants. | Optional |
 | [**SDK_REFINEMENT.md**](./feature/orchestration/SDK_REFINEMENT.md) | Refinement questions, PBB validation, and publication. | Optional |

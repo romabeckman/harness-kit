@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import * as files from '../filesystem'
 import { FeatureDeltaCollector } from '../FeatureDeltaCollector'
 import { DeliveryConflictPlanner } from '../DeliveryConflictPlanner'
 import { HostWorkspaceDeliveryAdapter } from '../HostWorkspaceDeliveryAdapter'
@@ -46,6 +47,57 @@ describe('sandbox delivery adapters', () => {
     expect(readFileSync(join(root, 'changed.txt'), 'utf8')).toBe('feature\n')
     expect(readFileSync(join(root, 'new.txt'), 'utf8')).toBe('new\n')
     expect(readFileSync(join(root, 'unrelated.txt'), 'utf8')).toBe('host edit\n')
+  })
+
+  it.each(['modified', 'removed', 'added'])('SC24: preserves concurrent edits to a %s file during rollback', async kind => {
+    const root = tempRoot('sandbox-race-')
+    const before = join(root, 'baseline')
+    const stage = join(root, 'stage')
+    mkdirSync(before)
+    mkdirSync(stage)
+    for (const name of ['a.txt', 'b.txt', 'c.txt']) {
+      if (name !== 'b.txt' || kind !== 'added') {
+        writeFileSync(join(before, name), 'original')
+        writeFileSync(join(root, name), 'original')
+      }
+      if (name !== 'b.txt' || kind !== 'removed') writeFileSync(join(stage, name), 'feature')
+    }
+    const plan = await planFor(root, before, stage)
+    const read = files.readSafeFile
+    const spy = vi.spyOn(files, 'readSafeFile').mockImplementation(async (dir, name) => {
+      if (name === 'c.txt' && readFileSync(join(root, 'a.txt'), 'utf8') === 'feature') {
+        writeFileSync(join(root, 'b.txt'), 'concurrent edit')
+        writeFileSync(join(root, 'c.txt'), 'conflict')
+      }
+      return read(dir, name)
+    })
+    try {
+      await expect(new HostWorkspaceDeliveryAdapter().applyAtomic(plan)).rejects.toThrow(/c\.txt/)
+      expect(readFileSync(join(root, 'b.txt'), 'utf8')).toBe('concurrent edit')
+      expect(readFileSync(join(root, 'a.txt'), 'utf8')).toBe('original')
+      expect(readFileSync(join(root, 'c.txt'), 'utf8')).toBe('conflict')
+    } finally { spy.mockRestore() }
+  })
+
+  it('SC24: does not overwrite a new host file created after the final read', async () => {
+    const root = tempRoot('sandbox-concurrent-create-')
+    const before = join(root, 'baseline')
+    const stage = join(root, 'stage')
+    mkdirSync(before)
+    mkdirSync(stage)
+    writeFileSync(join(stage, 'new.txt'), 'feature')
+    const plan = await planFor(root, before, stage)
+    const read = files.readSafeFile
+    let reads = 0
+    const spy = vi.spyOn(files, 'readSafeFile').mockImplementation(async (dir, name) => {
+      const result = await read(dir, name)
+      if (++reads === 3) writeFileSync(join(root, 'new.txt'), 'local')
+      return result
+    })
+    try {
+      await expect(new HostWorkspaceDeliveryAdapter().applyAtomic(plan)).rejects.toThrow()
+      expect(readFileSync(join(root, 'new.txt'), 'utf8')).toBe('local')
+    } finally { spy.mockRestore() }
   })
 
   it('SC24: rejects a conflicting file before changing any feature path', async () => {

@@ -23,7 +23,7 @@ const snapshot: SandboxManifestSnapshot = {
 }
 
 function ready(runner: 'codex-cli' | 'claude-cli' = 'codex-cli', baseImage = 'harness-kit/sandbox:latest', baseImageIdentity = `sha256:${'1'.repeat(64)}`): SandboxProjectConfiguration {
-  const imagePlan = new SandboxImagePlanFactory().create({ ...runtimePlan, runner, baseImage, baseImageIdentity })
+  const imagePlan = new SandboxImagePlanFactory().create({ manifestFingerprint, ...runtimePlan, runner, baseImage, baseImageIdentity })
   return {
     schemaVersion: 3,
     projectId,
@@ -127,6 +127,18 @@ describe('SandboxConfigurationResolver', () => {
     const first = await fakes.resolver.resolve({ source: { kind: 'current-tree', root: 'C:\\project-a' }, flags: { runner: 'codex-cli' } })
     expect(first.kind).toBe('ready')
     expect(fakes.store.saveAtomic).toHaveBeenCalledOnce()
+  })
+
+  it('SC22: invalidates the prepared image when the manifest changes with identical tool names', async () => {
+    const cached = ready()
+    const currentFingerprint = 'e'.repeat(64)
+    const fakes = resolver({ cached, currentFingerprint, detection: { ...snapshot, manifestFingerprint: currentFingerprint } })
+    const result = await fakes.resolver.resolve({ source: { kind: 'current-tree', root: '/project' } })
+    expect(result.kind).toBe('ready')
+    if (result.kind === 'ready') {
+      expect(result.config.imagePlan.tools).toEqual(cached.imagePlan.tools)
+      expect(result.config.imagePlan.preparedImage).not.toBe(cached.imagePlan.preparedImage)
+    }
   })
 
   it('SC07/SC22: invalidates a prepared image when the same base tag resolves to a new immutable image ID', async () => {

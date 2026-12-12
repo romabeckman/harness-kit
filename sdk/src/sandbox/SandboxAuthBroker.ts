@@ -91,7 +91,7 @@ export class SandboxAuthBroker implements ISandboxAuthBroker {
       throw authRequired()
     }
 
-    if (grantRunner !== runner || !this.isCurrent(expiresAt)) {
+    if (grantRunner !== runner || !isGrantCurrent(expiresAt, this.now())) {
       throw authRequired()
     }
 
@@ -118,13 +118,14 @@ export class SandboxAuthBroker implements ISandboxAuthBroker {
       ...(expiresAt === undefined ? {} : { expiresAt }),
     })
   }
+}
 
-  private isCurrent(expiresAt: string | undefined): boolean {
-    if (expiresAt === undefined) return true
-    if (typeof expiresAt !== 'string') return false
-    const expiration = Date.parse(expiresAt)
-    return Number.isFinite(expiration) && expiration > this.now()
-  }
+function isGrantCurrent(expiresAt: string | undefined, now: number): boolean {
+  return expiresAt === undefined || (typeof expiresAt === 'string' && Date.parse(expiresAt) > now)
+}
+
+export function assertGrantCurrent(grant: SandboxAuthGrant): void {
+  if (!isGrantCurrent(grant.expiresAt, Date.now())) throw authRequired()
 }
 
 function isEnvironmentKey(key: string): boolean {

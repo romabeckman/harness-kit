@@ -34,6 +34,7 @@ describe('Scenario 4: Multi-Project Read-Only Boundary Safety', () => {
     const mockEnv = await setupMockBinaryInPath(sandboxDir, ['agy', 'claude'], {
       delayMs: 50,
       autoGenerateProductState: false,
+      developmentReport: { project: appDir, domain: 'multi_project_telemetry_and_quota_e2e', featureId: 'F003' },
     });
 
     const productDir = path.join(appDir, 'docs', 'product');
@@ -48,25 +49,20 @@ describe('Scenario 4: Multi-Project Read-Only Boundary Safety', () => {
     fs.writeFileSync(path.join(productDir, 'BACKLOG.md'), backlogTable);
 
     const devState = `# Development State
-| Feature | Task | Agent | Status |
-|---|---|---|---|
-| F003 | T01 | backend | IN_PROGRESS |
+| Feature ID | Task ID | Project | Description | Domain | Current Phase | Status |
+|---|---|---|---|---|---|---|
+| F003 | T01 | ${path.basename(appDir)} | Implement test feature | multi_project_telemetry_and_quota_e2e | IMPLEMENTATION | IN_PROGRESS |
 `;
     fs.writeFileSync(path.join(productDir, 'DEVELOPMENT-STATE.md'), devState);
 
     const specDir = path.join(appDir, 'docs', 'specs', 'multi_project_telemetry_and_quota_e2e');
     fs.mkdirSync(specDir, { recursive: true });
     const tacticalDesign = [
-      { id: 'T01', title: 'Task 1', scope: ['src/index.ts'] }
+      { id: 'T01', title: 'Task 1', description: 'Implement test feature', scope: ['src/index.ts'] }
     ];
-    fs.writeFileSync(path.join(specDir, '003-sdk-tactical-design.md'), JSON.stringify(tacticalDesign, null, 2));
-    fs.writeFileSync(path.join(specDir, 'TDD-OUTPUT.json'), JSON.stringify({
-      featureId: 'F003',
-      status: 'SUCCESS',
-      metrics: { totalTests: 1, passed: 1, failed: 0, coverage: 100 },
-      modifiedFiles: ['src/index.ts'],
-      reworksCount: 0
-    }, null, 2));
+    fs.writeFileSync(path.join(specDir, '003-sdk-tactical-design.md'), [
+      '## Section 6 — Ordered Development Tasks', '```json', JSON.stringify(tacticalDesign, null, 2), '```',
+    ].join('\n'));
 
     const bootConfig = {
       currentPhase: 'DEVELOPMENT',

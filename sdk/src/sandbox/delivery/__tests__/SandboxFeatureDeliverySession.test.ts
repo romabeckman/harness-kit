@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FileStateManager } from '../../../file-state/FileStateManager'
 import type { SandboxRunContext } from '../../SandboxRunCoordinator'
+import { HostWorkspaceDeliveryAdapter } from '../HostWorkspaceDeliveryAdapter'
 import { SandboxFeatureDeliverySession } from '../SandboxFeatureDeliverySession'
 import { SandboxRunRecoveryStore } from '../SandboxRunRecoveryStore'
 import type { Feature } from '../../../file-state/types'
@@ -25,6 +26,36 @@ function createRun(root: string, stage: string): SandboxRunContext {
 }
 
 describe('SandboxFeatureDeliverySession', () => {
+  it('SC24: a local edit after apply is not part of the next feature baseline', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'sandbox-late-edit-'))
+    roots.push(root)
+    const stage = join(root, 'stage')
+    mkdirSync(stage)
+    const session = await SandboxFeatureDeliverySession.create({
+      projectRoot: root, sourceRoot: root, run: createRun(root, stage), mode: 'auto',
+      manualApproval: { approve: async () => false },
+    })
+    const first = { id: 'F001', status: 'COMPLETED' } as Feature
+    const second = { ...first, id: 'F002' }
+    await session.ensureFeatureCheckpoint(first)
+    writeFileSync(join(stage, 'file.txt'), 'validated')
+    await session.recordReviewResult(first, true)
+    const apply = HostWorkspaceDeliveryAdapter.prototype.applyAtomic
+    const spy = vi.spyOn(HostWorkspaceDeliveryAdapter.prototype, 'applyAtomic')
+      .mockImplementationOnce(async function (this: HostWorkspaceDeliveryAdapter, plan) {
+        await apply.call(this, plan)
+        writeFileSync(join(root, 'file.txt'), 'local edit')
+      })
+    try { await session.transitionFeature(first, second, true) }
+    finally { spy.mockRestore() }
+
+    await session.ensureFeatureCheckpoint(second)
+    writeFileSync(join(stage, 'file.txt'), 'next')
+    await session.recordReviewResult(second, true)
+    await expect(session.transitionFeature(second, null, true)).rejects.toMatchObject({ code: 'SANDBOX_DELIVERY_CONFLICT' })
+    expect(readFileSync(join(root, 'file.txt'), 'utf8')).toBe('local edit')
+  })
+
   it('SC22/SC31: applies a reviewed feature delta and cleans recovery state only after completion', async () => {
     const root = mkdtempSync(join(tmpdir(), 'sandbox-delivery-session-'))
     roots.push(root)

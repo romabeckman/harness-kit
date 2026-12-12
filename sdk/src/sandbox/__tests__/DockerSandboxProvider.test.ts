@@ -216,6 +216,22 @@ describe('DockerSandboxProvider', () => {
     })).toThrow(/outside its staged project workspace/i)
   })
 
+  it('rechecks grant expiry between invocations without forwarding an expired grant', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1000)
+    try {
+      const executor = new DockerExecProcessExecutor(
+        new DockerSandboxProvider(new FakeDockerCommands()),
+        { id: 'box', projectId: 'p', containerRoot: '/workspace', networkName: 'net', image: 'test' },
+        '/stage', '/project',
+        { runner: 'codex-cli', env: { OPENAI_API_KEY: 'synthetic' }, expiresAt: new Date(2000).toISOString() },
+        { resolve: () => [], authorize: () => ({ allowed: false, phase: 'unknown', destination: '' }) },
+      )
+      expect(executor.runnerAuthenticationEnvironment()).toHaveProperty('OPENAI_API_KEY')
+      now.mockReturnValue(2000)
+      expect(() => executor.runnerAuthenticationEnvironment()).toThrow(/valid runner-scoped/i)
+    } finally { now.mockRestore() }
+  })
+
   it('I02: terminates and restarts the project container after a timeout', async () => {
     const commands = new FakeDockerCommands()
     commands.execFailure = new SandboxExecutionError(SandboxExecutionErrorCode.SANDBOX_TIMEOUT, 'timed out')

@@ -38,9 +38,9 @@ describe('Scenario 6: Quota Exceeded and POC Mode Recovery', () => {
     fs.writeFileSync(path.join(productDir, 'BACKLOG.md'), backlogTable);
 
     const devState = `# Development State
-| Feature | Task | Agent | Status |
-|---|---|---|---|
-| F003 | T01 | backend | IN_PROGRESS |
+| Feature ID | Task ID | Project | Description | Domain | Current Phase | Status |
+|---|---|---|---|---|---|---|
+| F003 | T01 | ${path.basename(sandboxDir)} | Implement test feature | multi_project_telemetry_and_quota_e2e | IMPLEMENTATION | IN_PROGRESS |
 `;
     fs.writeFileSync(path.join(productDir, 'DEVELOPMENT-STATE.md'), devState);
 
@@ -98,9 +98,9 @@ describe('Scenario 6: Quota Exceeded and POC Mode Recovery', () => {
     fs.writeFileSync(path.join(productDir, 'BACKLOG.md'), backlogTable);
 
     const devState = `# Development State
-| Feature | Task | Agent | Status |
-|---|---|---|---|
-| F003 | T01 | backend | IN_PROGRESS |
+| Feature ID | Task ID | Project | Description | Domain | Current Phase | Status |
+|---|---|---|---|---|---|---|
+| F003 | T01 | ${path.basename(sandboxDir)} | Implement test feature | multi_project_telemetry_and_quota_e2e | IMPLEMENTATION | IN_PROGRESS |
 `;
     fs.writeFileSync(path.join(productDir, 'DEVELOPMENT-STATE.md'), devState);
 

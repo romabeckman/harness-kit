@@ -8,9 +8,8 @@ function config(overrides: Partial<SandboxProjectConfiguration> = {}): SandboxPr
   const runtimePlan = { runtimes: [{ name: 'node' as const, version: '22' }], tools: ['npm'], skills: [] }
   const manifestFingerprint = 'c'.repeat(64)
   const baseImageIdentity = `sha256:${'e'.repeat(64)}`
-  const imageFingerprint = createSandboxConfigurationFingerprint({ manifestFingerprint: '0'.repeat(64), ...runtimePlan }, 'codex-cli', baseImage, baseImageIdentity)
   const fingerprint = createSandboxConfigurationFingerprint({ manifestFingerprint, ...runtimePlan }, 'codex-cli', baseImage, baseImageIdentity)
-  const imagePlan = { ...runtimePlan, baseImage, baseImageIdentity, preparedImage: `harness-kit/sandbox-config:${imageFingerprint.slice(0, 32)}`, runner: 'codex-cli' as const, fingerprint: imageFingerprint }
+  const imagePlan = { ...runtimePlan, baseImage, baseImageIdentity, preparedImage: `harness-kit/sandbox-config:${fingerprint.slice(0, 32)}`, runner: 'codex-cli' as const, fingerprint }
   return {
     schemaVersion: 3,
     projectId: 'b'.repeat(32),

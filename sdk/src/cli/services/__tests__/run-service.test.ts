@@ -231,7 +231,7 @@ describe('run service QA correction', () => {
     })
     const resumedContext = { ...retainedContext, sandbox: { ...retainedContext.sandbox, id: 'replacement-container' } }
     const runtime: SandboxRunRuntime = {
-      provider: { diagnose: vi.fn().mockResolvedValue({ state: 'ready' }) },
+      provider: { stop: vi.fn().mockResolvedValue(undefined), diagnose: vi.fn().mockResolvedValue({ state: 'ready' }) },
       preflight: { execute: vi.fn().mockResolvedValue({ runner: 'codex-cli', image: 'resume/image:stable' }) },
       coordinator: { create: vi.fn(), resume: vi.fn().mockResolvedValue(resumedContext), dispose: vi.fn(), preserve: vi.fn() },
       authBroker: { prepare: vi.fn().mockResolvedValue(resumedContext.authGrant), revoke: vi.fn() },
@@ -255,6 +255,7 @@ describe('run service QA correction', () => {
       expect(existsSync(stage)).toBe(true)
       const manifestPath = join(workspace, '.harness-kit', 'sandbox-runs', 'persist-retry-run', 'manifest.json')
       expect(JSON.parse(readFileSync(manifestPath, 'utf8')).sandbox.id).toBe('original-container')
+      expect(runtime.provider.stop).toHaveBeenCalledExactlyOnceWith(resumedContext.sandbox)
       const releasedAfterFailure = await SandboxRunOwnershipLock.acquire(workspace, 'persist-retry-run')
       await releasedAfterFailure.release()
 
@@ -267,6 +268,7 @@ describe('run service QA correction', () => {
       expect(runtime.coordinator.preserve).toHaveBeenLastCalledWith(resumedContext)
       expect(existsSync(stage)).toBe(true)
       expect(JSON.parse(readFileSync(manifestPath, 'utf8')).sandbox.id).toBe('replacement-container')
+      expect(runtime.provider.stop).toHaveBeenCalledTimes(1)
       const releasedAfterRetry = await SandboxRunOwnershipLock.acquire(workspace, 'persist-retry-run')
       await releasedAfterRetry.release()
     } finally {

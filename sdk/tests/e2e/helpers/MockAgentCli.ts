@@ -6,6 +6,7 @@ export interface MockAgentOptions {
   exitCode?: number;
   stdoutPayload?: string;
   stderrPayload?: string;
+  developmentReport?: { project: string; domain: string; featureId: string };
   autoGenerateProductState?: boolean;
 }
 
@@ -28,6 +29,16 @@ const exitCode = ${exitCode};
 const stdoutPayload = ${JSON.stringify(stdoutPayload)};
 const stderrPayload = ${JSON.stringify(stderrPayload)};
 const autoGenerate = ${autoGenerate};
+
+const report = ${JSON.stringify(options.developmentReport ?? null)};
+if (report) {
+  const output = path.join(report.project, 'docs', 'specs', report.domain, 'TDD-OUTPUT.json');
+  fs.writeFileSync(output, JSON.stringify({
+    featureId: report.featureId, status: 'SUCCESS', reworksCount: 0,
+    metrics: { totalTests: 1, passed: 1, failed: 0, coverage: 100 },
+    modifiedFiles: ['src/index.ts'], developerHandoff: 'Mock development completed.',
+  }));
+}
 
 if (autoGenerate) {
   try {
