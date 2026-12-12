@@ -33,8 +33,12 @@ export interface ParsedRunArgs {
 
   // Explicit isolated Docker execution mode
   sandbox?: boolean
+  sandboxDelivery?: 'auto' | 'manual' | 'branch' | 'patch'
+  sandboxRunId?: string
   sandboxImage?: string
   sandboxRef?: string
+  sandboxRuntime?: string
+  sandboxPackageManager?: string
   sandboxAuthEnv?: string[]
   sandboxAllow?: string[]
 
@@ -168,12 +172,33 @@ export function parseRunArgs(args: string[]): ParsedRunArgs {
         result.sandbox = true
         break
 
+      case '--sandbox-delivery': {
+        const mode = nextArg()
+        if (mode !== 'auto' && mode !== 'manual' && mode !== 'branch' && mode !== 'patch') {
+          throw new TypeError('Sandbox delivery must be auto, manual, branch, or patch.')
+        }
+        result.sandboxDelivery = mode
+        break
+      }
+
+      case '--sandbox-run':
+        result.sandboxRunId = nextArg()
+        break
+
       case '--sandbox-image':
         result.sandboxImage = nextArg()
         break
 
       case '--sandbox-ref':
         result.sandboxRef = nextArg()
+        break
+
+      case '--sandbox-runtime':
+        result.sandboxRuntime = nextArg()
+        break
+
+      case '--sandbox-package-manager':
+        result.sandboxPackageManager = nextArg()
         break
 
       case '--sandbox-auth-env':

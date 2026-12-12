@@ -19,6 +19,7 @@ export class DevelopmentHandler extends AbstractPhaseHandler {
     const features = context.fsm.loadBacklog()
     const activeFeature = context.getActiveFeature(features)
     if (!activeFeature) throw new Error(`Illegal state: phase ${phase} requires an active feature but none is set`)
+    await context.config.featureDelivery?.ensureFeatureCheckpoint(activeFeature)
 
     const tddOutput = new TddOutputService(context.workingDir, activeFeature)
     const pendingTasks = context.fsm.getPendingTasks(activeFeature.id)

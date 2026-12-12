@@ -2,6 +2,7 @@ import type { IAgentRunner } from '../agent-runner/IAgentRunner'
 import type { Feature, Task, BootstrapConfig } from '../file-state/types'
 import type { HarnessSettings } from '../settings/HarnessSettings'
 import type { IPhaseHandler } from './phases/AbstractPhaseHandler'
+import type { IFeatureDeliveryPort } from '../sandbox/delivery/ports'
 
 export interface OrchestratorConfig {
   scope: string
@@ -25,6 +26,8 @@ export interface OrchestratorConfig {
   skipDeploy?: boolean
   /** When true, interactive PBB REFINEMENT runs before BOOTSTRAP. */
   enableRefinement?: boolean
+  /** Delivers validated sandbox feature deltas at the transition boundary. */
+  featureDelivery?: IFeatureDeliveryPort
 }
 
 export enum Complexity {

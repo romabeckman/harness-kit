@@ -3,6 +3,7 @@ import path from 'path';
 import os from 'os';
 import { randomUUID } from 'crypto';
 import spawn from 'cross-spawn';
+import { FileStateManager } from '../../../src/file-state/FileStateManager';
 
 export interface SandboxOptions {
   prefix?: string;
@@ -40,6 +41,24 @@ export class SandboxEnvironment {
 
   public getDirPath(): string {
     return this.dirPath;
+  }
+
+  public writeProjectFile(relativePath: string, content: string): string {
+    if (!this.dirPath) throw new Error('Sandbox environment has not been created.')
+    const target = path.resolve(this.dirPath, relativePath)
+    const relative = path.relative(this.dirPath, target)
+    if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+      throw new Error('Sandbox fixture path must remain inside its project root.')
+    }
+    fs.mkdirSync(path.dirname(target), { recursive: true })
+    fs.writeFileSync(target, content, 'utf8')
+    return target
+  }
+
+  public readSandboxConfiguration(): string | null {
+    if (!this.dirPath) return null
+    const state = new FileStateManager({ productDir: path.join(this.dirPath, '.harness-kit'), workingDir: this.dirPath })
+    return state.loadSandboxConfiguration()
   }
 
   public registerPid(pid: number): void {

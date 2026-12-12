@@ -19,6 +19,7 @@ export interface SandboxNetworkBlockEvent {
   readonly phase: SandboxPhase
   readonly destination: SandboxNetworkDestination
   readonly reason: NetworkBlockReason
+  readonly runId?: string
 }
 
 export interface PhaseNetworkPolicyOptions {
@@ -43,6 +44,7 @@ const SAFE_PHASE = /^[a-zA-Z0-9:_-]{1,64}$/
  */
 export class PhaseNetworkPolicy implements IPhaseNetworkPolicy {
   private readonly policies = new Map<SandboxPhase, readonly NormalizedDestination[]>()
+  private runId?: string
 
   constructor(private readonly options: PhaseNetworkPolicyOptions) {
     for (const entry of options.allowlist) {
@@ -67,6 +69,10 @@ export class PhaseNetworkPolicy implements IPhaseNetworkPolicy {
 
     const destinations = this.policies.get(phase) ?? []
     return Object.freeze(destinations.map(({ tuple }) => Object.freeze({ ...tuple })))
+  }
+
+  bindRunId(runId?: string): void {
+    this.runId = runId && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(runId) ? runId : undefined
   }
 
   authorize(phase: SandboxPhase, destination: SandboxNetworkDestination): SandboxNetworkDecision {
@@ -104,6 +110,7 @@ export class PhaseNetworkPolicy implements IPhaseNetworkPolicy {
         phase: event.phase,
         destination: Object.freeze({ ...event.destination }),
         reason: event.reason,
+        ...(this.runId ? { runId: this.runId } : {}),
       }))
     } catch {
       // Do not expose an adapter's exception, which may contain request context.

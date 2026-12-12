@@ -7,7 +7,7 @@ tags: [state, persistence, atomic, file-state]
 edges:
   - relation: references
     target: "adr:architecture"
-updated: "2026-09-25"
+updated: "2026-12-12"
 ---
 # State Persistence
 Governs localized file state mutations and data structures for features and tasks.
@@ -53,6 +53,12 @@ renameSync(tmpPath, filePath) // Prevents corruption during crashes
 writeFileSync(filePath, content, 'utf-8')
 </code_example>
 
+## SANDBOX RUNTIME STATE
+
+`FileStateManager` stores validated sandbox configuration at `.harness-kit/sandbox-config.json` and run manifests under `.harness-kit/sandbox-runs/<runId>/manifest.json`, using atomic writes and project-local path checks. The workspace stage lives outside the project and uses an ownership marker for safe adoption and cleanup. Sandbox runtime state is separate from orchestration control state in `docs/product/`; manifests must not contain credentials.
+
+Management services reconcile manifests with Docker resources and preserve pending stages when ownership is uncertain. See [SANDBOX_AUTOCONFIGURATION.md](../feature/sandbox/SANDBOX_AUTOCONFIGURATION.md) and [SANDBOX_MANAGEMENT.md](../feature/sandbox/SANDBOX_MANAGEMENT.md).
+
 ## PARAMETERS / CONFIGURATIONS
 | Name | Type | Required | Description | Default |
 |------|------|----------|-------------|---------|
@@ -68,3 +74,4 @@ PROHIBITED: Mutate development files directly without calling the file state man
 ## REFERENCES
 - [**ARCHITECTURE.md**](ARCHITECTURE.md): Ports-and-Adapters structure and dependencies.
 - [**TESTS.md**](TESTS.md): Vitest runner mock execution protocols.
+- [**SANDBOX_MANAGEMENT.md**](../feature/sandbox/SANDBOX_MANAGEMENT.md): Sandbox run-manifest retention and cleanup behavior.

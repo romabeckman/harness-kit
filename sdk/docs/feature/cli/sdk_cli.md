@@ -11,11 +11,23 @@ edges:
     target: "adr:tests"
   - relation: depends_on
     target: "feature:sdk_core"
-updated: 2026-09-26
+  - relation: references
+    target: "feature:sandbox_execution"
+    read: optional
+    when: "When changing sandbox run flags or execution setup."
+  - relation: references
+    target: "feature:sandbox_configuration"
+    read: optional
+    when: "When changing sandbox runtime inputs or image preparation."
+  - relation: references
+    target: "feature:sandbox_management"
+    read: optional
+    when: "When changing the hrns sandbox command group."
+updated: 2026-12-12
 ---
 
 ```graph
-{"node_id":"feature:sdk_cli","domain":"cli","implements":["adr:architecture"],"tested_by":["adr:tests"],"depends_on":["feature:sdk_core"],"entrypoints":["src/cli/run.ts"],"registration_files":["package.json"],"reference_files":["src/cli/services/run-service.ts"],"code_files":["src/cli/DebugContext.ts","src/cli/services/candidate-service.ts","src/cli/services/diagnose-service.ts","src/cli/services/erase-service.ts","src/cli/services/init-service.ts","src/cli/services/qa-service.ts","src/cli/services/report-service.ts","src/cli/services/report/ReportDataAggregator.ts","src/cli/services/report/ReportExporter.ts","src/cli/services/report/ReportRenderer.ts","src/cli/services/report/types.ts","src/cli/services/reset-service.ts","src/cli/services/settings-service.ts","src/cli/services/qa/QaOrchestratorFactory.ts","src/cli/utils/agent-selection.ts","src/cli/utils/cli-utils.ts","src/cli/utils/constants.ts","src/cli/utils/report-args-parser.ts","src/cli/utils/run-args-parser.ts","src/cli/utils/runner-args-parser.ts","src/cli/utils/update-notifier.ts"],"test_files":["src/cli/services/__tests__/candidate-service.test.ts","src/cli/services/__tests__/diagnose-service.test.ts","src/cli/services/__tests__/erase-service.test.ts","src/cli/services/__tests__/qa-service.test.ts","src/cli/services/__tests__/run-service.test.ts","src/cli/services/report/__tests__/ReportDataAggregator.test.ts","src/cli/services/report/__tests__/ReportExporter.test.ts","src/cli/services/report/__tests__/ReportRenderer.test.ts","src/cli/services/report/__tests__/report-service.test.ts","src/cli/utils/__tests__/agent-selection.test.ts","src/cli/utils/__tests__/report-args-parser.test.ts","src/cli/utils/__tests__/run-args-parser.test.ts","src/cli/utils/__tests__/runner-args-parser.test.ts","tests/e2e/integration/cli-sandbox.test.ts","tests/e2e/integration/erase-cli.test.ts","tests/unit/t19-run-args-parser.test.ts","tests/unit/t20-debug-context.test.ts","tests/unit/t27-cli-utils.test.ts","tests/unit/t29-init-service.test.ts","tests/unit/t30-resolve-mode.test.ts","tests/unit/t33-resume-phase-choices.test.ts","src/cli/utils/__tests__/update-notifier.test.ts"],"knowledge":{"schema_version":1,"entities":[{"id":"capability:hrns-command-dispatch","type":"capability","label":"hrns command dispatch","definition":"Dispatch CLI commands to their command-specific service handlers.","aliases":[]}],"claims":[{"id":"claim:cli-command-routing","subject":"capability:hrns-command-dispatch","relation":null,"object":null,"statement":"The CLI handles help, version, run, init, report, settings, diagnose, qa, candidate, and erase commands; unknown commands print an error and exit with status 1.","kind":"observation","status":"supported","evidence":[{"kind":"code","source":"src/cli/run.ts","locator":"main: command comparisons and unknown-command branch","snapshot":null}],"derived_from":[],"gap":null},{"id":"claim:cli-update-notification","subject":"capability:hrns-command-dispatch","relation":null,"object":null,"statement":"CLI startup checks the main branch package.json asynchronously and displays a boxed notice on stderr after the command finishes when a newer stable version is available. The request has a 1500ms deadline, a bounded body, and silent failure handling.","kind":"observation","status":"supported","evidence":[{"kind":"code","source":"src/cli/run.ts","locator":"main: checkForUpdates before command dispatch","snapshot":null},{"kind":"code","source":"src/cli/utils/update-notifier.ts","locator":"checkForUpdates and isNewer","snapshot":null}],"derived_from":[],"gap":null}]}}
+{"node_id":"feature:sdk_cli","domain":"cli","implements":["adr:architecture"],"tested_by":["adr:tests"],"depends_on":["feature:sdk_core"],"entrypoints":["src/cli/run.ts"],"registration_files":["package.json"],"reference_files":["src/cli/services/run-service.ts"],"code_files":["src/cli/DebugContext.ts","src/cli/services/candidate-service.ts","src/cli/services/diagnose-service.ts","src/cli/services/erase-service.ts","src/cli/services/init-service.ts","src/cli/services/qa-service.ts","src/cli/services/report-service.ts","src/cli/services/report/ReportDataAggregator.ts","src/cli/services/report/ReportExporter.ts","src/cli/services/report/ReportRenderer.ts","src/cli/services/report/types.ts","src/cli/services/reset-service.ts","src/cli/services/settings-service.ts","src/cli/services/qa/QaOrchestratorFactory.ts","src/cli/utils/agent-selection.ts","src/cli/utils/cli-utils.ts","src/cli/utils/constants.ts","src/cli/utils/report-args-parser.ts","src/cli/utils/run-args-parser.ts","src/cli/utils/runner-args-parser.ts","src/cli/utils/update-notifier.ts","src/cli/services/sandbox-management-service.ts"],"test_files":["src/cli/services/__tests__/candidate-service.test.ts","src/cli/services/__tests__/diagnose-service.test.ts","src/cli/services/__tests__/erase-service.test.ts","src/cli/services/__tests__/qa-service.test.ts","src/cli/services/__tests__/run-service.test.ts","src/cli/services/report/__tests__/ReportDataAggregator.test.ts","src/cli/services/report/__tests__/ReportExporter.test.ts","src/cli/services/report/__tests__/ReportRenderer.test.ts","src/cli/services/report/__tests__/report-service.test.ts","src/cli/utils/__tests__/agent-selection.test.ts","src/cli/utils/__tests__/report-args-parser.test.ts","src/cli/utils/__tests__/run-args-parser.test.ts","src/cli/utils/__tests__/runner-args-parser.test.ts","tests/e2e/integration/cli-sandbox.test.ts","tests/e2e/integration/erase-cli.test.ts","tests/unit/t19-run-args-parser.test.ts","tests/unit/t20-debug-context.test.ts","tests/unit/t27-cli-utils.test.ts","tests/unit/t29-init-service.test.ts","tests/unit/t30-resolve-mode.test.ts","tests/unit/t33-resume-phase-choices.test.ts","src/cli/utils/__tests__/update-notifier.test.ts","src/cli/services/__tests__/sandbox-management-service.test.ts","tests/e2e/integration/cli-sandbox-configuration.test.ts","tests/e2e/integration/cli-sandbox-management.test.ts","tests/e2e/integration/sandbox-execution.test.ts"],"knowledge":{"schema_version":1,"entities":[{"id":"capability:hrns-command-dispatch","type":"capability","label":"hrns command dispatch","definition":"Dispatch CLI commands to their command-specific service handlers.","aliases":[]}],"claims":[{"id":"claim:cli-command-routing","subject":"capability:hrns-command-dispatch","relation":null,"object":null,"statement":"The CLI handles help, version, run, init, report, settings, diagnose, qa, candidate, erase, and sandbox commands; unknown commands print an error and exit with status 1.","kind":"observation","status":"supported","evidence":[{"kind":"code","source":"src/cli/run.ts","locator":"main: command comparisons and unknown-command branch","snapshot":null},{"kind":"code","source":"src/cli/run.ts","locator":"main: sandbox command dispatch branch","snapshot":null}],"derived_from":[],"gap":null},{"id":"claim:cli-update-notification","subject":"capability:hrns-command-dispatch","relation":null,"object":null,"statement":"CLI startup checks the main branch package.json asynchronously and displays a boxed notice on stderr after the command finishes when a newer stable version is available. The request has a 1500ms deadline, a bounded body, and silent failure handling.","kind":"observation","status":"supported","evidence":[{"kind":"code","source":"src/cli/run.ts","locator":"main: checkForUpdates before command dispatch","snapshot":null},{"kind":"code","source":"src/cli/utils/update-notifier.ts","locator":"checkForUpdates and isNewer","snapshot":null}],"derived_from":[],"gap":null}]}}
 ```
 
 # SDK CLI
@@ -50,7 +62,7 @@ src/cli/
 ## COMMANDS
 
 ### Available Commands
-Use `hrns init`, `run`, `diagnose`, `candidate`, `report`, `erase`, `qa`, `version`, or `help`; each command delegates to its service.
+Use `hrns init`, `run`, `diagnose`, `candidate`, `report`, `erase`, `qa`, `sandbox`, `version`, or `help`; each command delegates to its service.
 
 ### Updates
 
@@ -115,6 +127,18 @@ hrns run --reset
 | `--dreaming` | boolean | No | Analyze eligible episodes and evaluate new hypotheses during Memory | true in Deep Thinking, false in other modes |
 | `--skip-deploy` | boolean | No | Skip Deploy phase | false |
 | `--debug` | boolean | No | Enable debug output to stderr and preserve fresh Development and Review reports in `docs/specs/{domain}/.debug/` with timestamp and UUID filenames | false |
+| `--sandbox` | boolean | No | Execute the selected CLI through the Docker sandbox path. | false |
+| `--sandbox-image` | string | No | Select a compatible image containing the runner and policy-proxy runtime. | configured/default image |
+| `--sandbox-ref` | string | No | Stage a local Git reference instead of the current tree. | current tree |
+| `--sandbox-runtime` | string | No | Supply an unresolved runtime requirement. | manifest inference |
+| `--sandbox-package-manager` | string | No | Supply an unresolved package manager. | manifest inference |
+| `--sandbox-auth-env` | string | No | Explicitly allow a supported runner credential variable; repeatable. | no ambient host credentials |
+| `--sandbox-allow` | string | No | Add an explicit phase destination; repeatable. | deny without phase policy |
+| `--sandbox-run` | string | No | Resume a retained pending sandbox run. | no resume |
+
+## SANDBOX BOUNDARY
+
+Sandbox process isolation and host-side application are separate behaviors. The current CLI creates a delivery session and defaults an omitted delivery mode to automatic host application; this guide does not endorse that path. Review the execution guide before using sandbox mode on a concurrent or valuable working tree.
 
 ## BEST PRACTICES
 REQUIRED: Skip the reset wizard by providing at least one of `--scope`, `--path`, `--score`, or `--reworks`.
@@ -137,3 +161,6 @@ graph TD
 - [**SDK_SETTINGS.md**](../orchestration/SDK_SETTINGS.md): Settings and configuration resolver details.
 - [**SDK_STEERING.md**](../orchestration/SDK_STEERING.md): Orchestration phase steering rules details.
 - [**SDK_CORE.md**](../orchestration/SDK_CORE.md): Core orchestrator lifecycle and phases.
+- [**ISOLATED_DOCKER_CLI_EXECUTION.md**](../sandbox/ISOLATED_DOCKER_CLI_EXECUTION.md): Docker process isolation, auth, network policy, and host-side limits.
+- [**SANDBOX_AUTOCONFIGURATION.md**](../sandbox/SANDBOX_AUTOCONFIGURATION.md): Manifest inference and image preparation.
+- [**SANDBOX_MANAGEMENT.md**](../sandbox/SANDBOX_MANAGEMENT.md): Sandbox inventory and lifecycle commands.

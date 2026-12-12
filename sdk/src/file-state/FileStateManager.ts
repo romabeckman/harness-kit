@@ -1,5 +1,5 @@
-import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'fs'
-import { join } from 'path'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, rmSync, lstatSync, realpathSync, readdirSync } from 'fs'
+import { join, relative, resolve, isAbsolute } from 'path'
 import { randomUUID } from 'node:crypto'
 import { BacklogParser } from './parsers/BacklogParser'
 import { DevStateParser } from './parsers/DevStateParser'
@@ -10,6 +10,14 @@ import { OrchestratorConfig, Phase, Complexity } from '../orchestrator/types'
 import { JsonExtractionProtocol } from '../json-extraction/JsonExtractionProtocol'
 
 export interface IFileStateManager {
+  loadSandboxConfiguration(): string | null
+  saveSandboxConfigurationAtomic(content: string): void
+  clearSandboxConfiguration(): void
+  loadSandboxRunManifest?(runId: string): string | null
+  saveSandboxRunManifestAtomic?(runId: string, content: string): void
+  listSandboxRunIds?(): string[]
+  clearSandboxRun?(runId: string): void
+
   // ─── Scope ───────────────────────────────────────────────────────────────
   saveScope(scope: string): void
   loadScope(): string
@@ -83,6 +91,101 @@ export class FileStateManager implements IFileStateManager {
   constructor(options: FileStateManagerOptions) {
     this.productDir = options.productDir
     this.workingDir = options.workingDir ?? process.cwd()
+  }
+
+  loadSandboxConfiguration(): string | null {
+    const file = this.sandboxConfigurationPath(false)
+    return file && existsSync(file) ? readFileSync(file, 'utf-8') : null
+  }
+
+  saveSandboxConfigurationAtomic(content: string): void {
+    if (typeof content !== 'string') throw new TypeError('Sandbox configuration must be serialized text.')
+    const file = this.sandboxConfigurationPath(true)!
+    atomicWrite(file, content)
+  }
+
+  clearSandboxConfiguration(): void {
+    const file = this.sandboxConfigurationPath(false)
+    if (file && existsSync(file)) rmSync(file, { force: true })
+  }
+
+  loadSandboxRunManifest(runId: string): string | null {
+    const file = this.sandboxRunManifestPath(runId, false)
+    return file && existsSync(file) ? readFileSync(file, 'utf-8') : null
+  }
+
+  saveSandboxRunManifestAtomic(runId: string, content: string): void {
+    if (typeof content !== 'string') throw new TypeError('Sandbox run state must be serialized text.')
+    const file = this.sandboxRunManifestPath(runId, true)!
+    atomicWrite(file, content)
+  }
+
+  listSandboxRunIds(): string[] {
+    const directory = this.sandboxRunsPath(false)
+    if (!directory || !existsSync(directory)) return []
+    return readdirSync(directory, { withFileTypes: true })
+      .filter(entry => entry.isDirectory() && !entry.isSymbolicLink() && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(entry.name))
+      .map(entry => entry.name)
+      .sort()
+  }
+
+  clearSandboxRun(runId: string): void {
+    const directory = this.sandboxRunDirectoryPath(runId, false)
+    if (directory && existsSync(directory)) rmSync(directory, { recursive: true, force: true })
+  }
+
+  private sandboxRunManifestPath(runId: string, createDirectory: boolean): string | null {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(runId)) throw new Error('Sandbox run identifier is invalid.')
+    const directory = this.sandboxRunDirectoryPath(runId, createDirectory)
+    return directory ? join(directory, 'manifest.json') : null
+  }
+
+  private sandboxRunDirectoryPath(runId: string, createDirectory: boolean): string | null {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(runId)) throw new Error('Sandbox run identifier is invalid.')
+    const runs = this.sandboxRunsPath(createDirectory)
+    if (!runs) return null
+    const directory = join(runs, runId)
+    if (createDirectory && !existsSync(directory)) mkdirSync(directory)
+    if (!existsSync(directory)) return null
+    const info = lstatSync(directory)
+    if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('Sandbox run state directory must be project-local.')
+    const canonicalRuns = realpathSync(runs)
+    const canonicalDirectory = realpathSync(directory)
+    const relativePath = relative(canonicalRuns, canonicalDirectory)
+    if (relativePath !== runId || isAbsolute(relativePath)) throw new Error('Sandbox run state directory is outside the project.')
+    return canonicalDirectory
+  }
+
+  private sandboxRunsPath(createDirectory: boolean): string | null {
+    const root = resolve(this.workingDir)
+    const harnessDirectory = join(root, '.harness-kit')
+    if (createDirectory && !existsSync(harnessDirectory)) mkdirSync(harnessDirectory, { recursive: true })
+    if (!existsSync(harnessDirectory)) return null
+    const harnessInfo = lstatSync(harnessDirectory)
+    if (!harnessInfo.isDirectory() || harnessInfo.isSymbolicLink()) throw new Error('Sandbox recovery directory must be a project-local directory.')
+    const canonicalRoot = realpathSync(root)
+    const canonicalHarness = realpathSync(harnessDirectory)
+    if (relative(canonicalRoot, canonicalHarness) !== '.harness-kit') throw new Error('Sandbox recovery directory is outside the project.')
+    const runs = join(canonicalHarness, 'sandbox-runs')
+    if (createDirectory && !existsSync(runs)) mkdirSync(runs)
+    if (!existsSync(runs)) return null
+    const runsInfo = lstatSync(runs)
+    if (!runsInfo.isDirectory() || runsInfo.isSymbolicLink()) throw new Error('Sandbox recovery directory must be a project-local directory.')
+    return realpathSync(runs)
+  }
+
+  private sandboxConfigurationPath(createDirectory: boolean): string | null {
+    const root = resolve(this.workingDir)
+    const directory = join(root, '.harness-kit')
+    if (createDirectory && !existsSync(directory)) mkdirSync(directory, { recursive: true })
+    if (!existsSync(directory)) return null
+    const info = lstatSync(directory)
+    if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('Sandbox configuration directory must be a project-local directory.')
+    const canonicalRoot = realpathSync(root)
+    const canonicalDirectory = realpathSync(directory)
+    const relativePath = relative(canonicalRoot, canonicalDirectory)
+    if (relativePath !== '.harness-kit' || isAbsolute(relativePath)) throw new Error('Sandbox configuration directory is outside the selected project.')
+    return join(canonicalDirectory, 'sandbox-config.json')
   }
 
   // ─── Scope ───────────────────────────────────────────────────────────────

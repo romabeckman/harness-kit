@@ -380,7 +380,11 @@ describe('ReviewHandler', () => {
 
   it('clears developerSession and transitions when skipValidation is true', async () => {
     const fsm = makeFsm()
-    const context = makeContext(workingDir, fsm, undefined, { skipValidation: true })
+    const recordReviewResult = vi.fn()
+    const context = makeContext(workingDir, fsm, undefined, {
+      skipValidation: true,
+      featureDelivery: { recordReviewResult } as any,
+    })
     context.developerSession = {
       featureId: 'F001',
       agent: 'harness-kit:developer-backend',
@@ -397,6 +401,7 @@ describe('ReviewHandler', () => {
       featureId: 'F001',
       decision: expect.stringContaining('REVIEW skipped'),
     }))
+    expect(recordReviewResult).toHaveBeenCalledWith(expect.objectContaining({ id: 'F001' }), false)
   })
 
   it('invokes Tech Lead and Adversarial QA without passing developerSession', async () => {
@@ -595,6 +600,7 @@ describe('ReviewHandler', () => {
   it('clears developerSession on PASS verdict before transitioning', async () => {
     const fsm = makeFsm(makeFeature(), makeConfig({ reviewPolicyBlockedFeatures: ['F001', 'F002'] }))
     const specsDir = join(workingDir, 'docs', 'specs', 'sdk_core')
+    const recordReviewResult = vi.fn()
 
     const context = makeContext(workingDir, fsm, async (inv: any) => {
       if (inv.phaseKey === 'review_tl') {
@@ -606,7 +612,7 @@ describe('ReviewHandler', () => {
         writeFileSync(join(specsDir, 'QA.json'), JSON.stringify(data))
         return { success: true, stdout: '', stderr: '', raw: JSON.stringify(data) }
       }
-    })
+    }, { featureDelivery: { recordReviewResult } as any })
     context.developerSession = {
       featureId: 'F001',
       agent: 'harness-kit:developer-backend',
@@ -621,6 +627,7 @@ describe('ReviewHandler', () => {
     expect(fsm.saveBootstrapConfig).toHaveBeenCalledWith(expect.objectContaining({
       reviewPolicyBlockedFeatures: ['F002'],
     }))
+    expect(recordReviewResult).toHaveBeenCalledWith(expect.objectContaining({ id: 'F001' }), true)
   })
 
   it('captures and preserves sessions from invokeAgent output in developerSession array on RETRY', async () => {

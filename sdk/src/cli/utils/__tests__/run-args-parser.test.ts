@@ -79,17 +79,28 @@ describe('parseRunArgs', () => {
   })
 
   describe('--sandbox', () => {
+    it('parses a delivery mode and selected pending run', () => {
+      expect(parseRunArgs(['--sandbox', '--sandbox-delivery=patch', '--sandbox-run', 'run-1'])).toMatchObject({
+        sandbox: true, sandboxDelivery: 'patch', sandboxRunId: 'run-1',
+      })
+      expect(() => parseRunArgs(['--sandbox', '--sandbox-delivery'])).toThrow(/delivery/i)
+    })
+
     it('parses an explicit image, local Git ref, credential key, and phase destination', () => {
       const result = parseRunArgs([
         '--sandbox',
         '--sandbox-image', 'local/claude:latest',
         '--sandbox-ref=main',
+        '--sandbox-runtime', 'node@22',
+        '--sandbox-package-manager=npm',
         '--sandbox-auth-env', 'ANTHROPIC_API_KEY',
         '--sandbox-allow', 'development=https://api.anthropic.com:443',
       ])
       expect(result.sandbox).toBe(true)
       expect(result.sandboxImage).toBe('local/claude:latest')
       expect(result.sandboxRef).toBe('main')
+      expect(result.sandboxRuntime).toBe('node@22')
+      expect(result.sandboxPackageManager).toBe('npm')
       expect(result.sandboxAuthEnv).toEqual(['ANTHROPIC_API_KEY'])
       expect(result.sandboxAllow).toEqual(['development=https://api.anthropic.com:443'])
     })

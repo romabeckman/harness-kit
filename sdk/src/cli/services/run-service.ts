@@ -29,6 +29,19 @@ import { PhaseNetworkPolicy } from "../../sandbox/PhaseNetworkPolicy";
 import { SANDBOX_AUTH_ENVIRONMENT_KEYS, SandboxAuthBroker } from "../../sandbox/SandboxAuthBroker";
 import type { IPhaseNetworkPolicy, ISandboxAuthBroker, SandboxNetworkDestination, SandboxSource, SupportedCli } from "../../sandbox/types";
 import { dockerPreflightError, SandboxExecutionError, SandboxExecutionErrorCode } from "../../sandbox/errors";
+import { ProjectManifestDetector } from "../../sandbox/configuration/ProjectManifestDetector";
+import { SandboxConfigurationResolver } from "../../sandbox/configuration/SandboxConfigurationResolver";
+import { SandboxConfigurationStore } from "../../sandbox/configuration/SandboxConfigurationStore";
+import { SandboxConfigurationAiFallback } from "../../sandbox/configuration/SandboxConfigurationAiFallback";
+import { DockerSandboxImageProvisioner, type ISandboxImageProvisioner } from "../../sandbox/configuration/DockerSandboxImageProvisioner";
+import type { RequiredConfigurationField, SandboxConfigurationResolution } from "../../sandbox/configuration/types";
+import { SandboxFeatureDeliverySession } from "../../sandbox/delivery/SandboxFeatureDeliverySession";
+import { resolveSandboxDeliveryMode } from "../../sandbox/delivery/types";
+import { SandboxDeliveryPrompt } from "../ui/SandboxDeliveryPrompt";
+import type { SandboxRunManifest } from "../../sandbox/delivery/types";
+import { SandboxRunRecoveryStore } from "../../sandbox/delivery/SandboxRunRecoveryStore";
+import { SandboxRunOwnershipLock } from "../../sandbox/delivery/SandboxRunOwnershipLock";
+import { SandboxNetworkEventStore } from "../../sandbox/management/SandboxNetworkEventStore";
 
 export interface RunOptions {
   agentType?: string;
@@ -39,14 +52,17 @@ export interface RunOptions {
 export interface SandboxRunRuntime {
   readonly provider: Pick<DockerSandboxProvider, "diagnose">;
   readonly preflight: Pick<DockerPreflight, "execute">;
-  readonly coordinator: Pick<SandboxRunCoordinator, "create" | "dispose">;
+  readonly coordinator: Pick<SandboxRunCoordinator, "create" | "dispose"> & Partial<Pick<SandboxRunCoordinator, "preserve" | "resume">>;
   readonly authBroker: ISandboxAuthBroker;
   readonly networkPolicy: IPhaseNetworkPolicy;
   readonly image: string;
+  readonly imageProvisioner?: ISandboxImageProvisioner;
+  readonly configurationResolver?: (projectRoot: string, model?: string) => SandboxConfigurationResolver;
 }
 
 export interface RunServiceDependencies {
   readonly sandboxRuntime?: SandboxRunRuntime;
+  readonly signal?: AbortSignal;
 }
 
 const SANDBOX_RUNNER_CHOICES = [
@@ -77,11 +93,12 @@ function parseSandboxAllowlist(values: readonly string[]): Array<{ phase: string
   return [...entries.entries()].map(([phase, destinations]) => ({ phase, destinations }))
 }
 
-function createDefaultSandboxRuntime(parsed: ReturnType<typeof parseRunArgs>): SandboxRunRuntime {
+function createDefaultSandboxRuntime(parsed: ReturnType<typeof parseRunArgs>, projectRoot: string): SandboxRunRuntime {
   const provider = new DockerSandboxProvider()
   const compatibility = new CliCompatibilityProbe(provider)
   const preflight = new DockerPreflight(provider, compatibility)
   const image = parsed.sandboxImage ?? process.env.HARNESS_SANDBOX_IMAGE ?? "harness-kit/sandbox:latest"
+  const imageProvisioner = new DockerSandboxImageProvisioner(undefined, undefined, process.env.HARNESS_SANDBOX_COMPONENT_SOURCE_IMAGE)
   const selectedAuthNames = parsed.sandboxAuthEnv ?? []
   const authBroker = new SandboxAuthBroker({
     environmentAllowlist: Object.fromEntries(Object.entries(SANDBOX_AUTH_ENVIRONMENT_KEYS).map(([runner, keys]) => [
@@ -104,6 +121,7 @@ function createDefaultSandboxRuntime(parsed: ReturnType<typeof parseRunArgs>): S
   const networkPolicy = new PhaseNetworkPolicy({
     allowlist: parseSandboxAllowlist(parsed.sandboxAllow ?? []),
     onBlock: event => {
+      new SandboxNetworkEventStore(projectRoot).record(event)
       const destination = event.destination.port
         ? `${event.destination.host}:${event.destination.port}`
         : event.destination.host
@@ -117,7 +135,61 @@ function createDefaultSandboxRuntime(parsed: ReturnType<typeof parseRunArgs>): S
     authBroker,
     networkPolicy,
   )
-  return { provider, preflight, coordinator, authBroker, networkPolicy, image }
+  const configurationResolver = (projectRoot: string, model?: string) => new SandboxConfigurationResolver({
+    detector: new ProjectManifestDetector(),
+    store: new SandboxConfigurationStore(new FileStateManager({
+      productDir: join(projectRoot, ".harness-kit"),
+      workingDir: projectRoot,
+    })),
+    proposal: new SandboxConfigurationAiFallback({ preflight, coordinator, image, model }),
+    defaultBaseImage: image,
+    baseImageIdentityResolver: imageProvisioner,
+  })
+  return { provider, preflight, coordinator, authBroker, networkPolicy, image, imageProvisioner, configurationResolver }
+}
+
+function resolveSandboxProjectRoot(cwd: string, parsed: ReturnType<typeof parseRunArgs>, manifest?: SandboxRunManifest): string {
+  if (manifest) return resolve(manifest.sourceRoot)
+  const control = new FileStateManager({ productDir: join(cwd, 'docs', 'product'), workingDir: cwd })
+  const configured = parsed.projectPaths.length
+    ? parsed.projectPaths
+    : (control.existBootstrapConfig() ? control.loadBootstrapConfig().projectPaths : [])
+  return resolve(cwd, configured?.[0] ?? '.')
+}
+
+async function completeSandboxRequiredInputs(
+  fields: readonly RequiredConfigurationField[],
+  signal?: AbortSignal,
+): Promise<Partial<Record<RequiredConfigurationField, string>>> {
+  if (signal?.aborted) throw new Error("Sandbox configuration was cancelled.")
+  const { input, select } = await import("@inquirer/prompts")
+  const values: Partial<Record<RequiredConfigurationField, string>> = {}
+  for (const field of fields) {
+    if (signal?.aborted) throw new Error("Sandbox configuration was cancelled.")
+    if (field === "runner") {
+      values.runner = await select({ message: "Select sandbox CLI runner:", choices: SANDBOX_RUNNER_CHOICES, default: "claude-cli" }, { signal })
+    } else if (field === "runtime") {
+      values.runtime = await select({
+        message: "Select a supported project runtime:",
+        choices: ["node", "python", "go", "rust"].map(value => ({ name: value, value })),
+      }, { signal })
+    } else if (field === "runtimeVersion") {
+      values.runtimeVersion = await input({
+        message: "Enter the required runtime version:",
+        validate: (value: string) => /^[A-Za-z0-9.*+~^<>=| -]{1,48}$/.test(value.trim()) || "Enter a valid version value.",
+      }, { signal })
+    } else if (field === "packageManager") {
+      values.packageManager = await select({
+        message: "Select the required package manager:",
+        choices: ["npm", "pnpm", "yarn", "bun", "pip", "poetry", "uv", "go", "cargo"].map(value => ({ name: value, value })),
+      }, { signal })
+    }
+  }
+  return values
+}
+
+function resolveSandboxConfigurationError(result: SandboxConfigurationResolution): Error {
+  return new Error(result.kind === "ready" ? "Sandbox configuration is already resolved." : result.message)
 }
 
 async function ensureDockerReady(
@@ -356,6 +428,9 @@ export async function cmdRun(
   dependencies: RunServiceDependencies = {},
 ): Promise<void> {
   const parsed = parseRunArgs(runArgs)
+  if ((parsed.sandboxDelivery !== undefined || parsed.sandboxRunId !== undefined) && !parsed.sandbox) {
+    throw new Error("--sandbox-delivery and --sandbox-run require --sandbox.")
+  }
   if (parsed.debug) {
     DebugContext.enable()
   }
@@ -366,28 +441,66 @@ export async function cmdRun(
     effort: parsed.effort,
   }
 
+  let recoveryManifest: SandboxRunManifest | undefined
+  let sandboxRunOwnership: SandboxRunOwnershipLock | undefined
+  if (parsed.sandboxRunId && parsed.action === 'reset') {
+    throw new Error("--sandbox-run cannot be combined with --reset.")
+  }
+  if (parsed.sandboxRunId || (parsed.sandbox && parsed.action === 'resume')) {
+    const controlState = new FileStateManager({ productDir: join(cwd, "docs", "product"), workingDir: cwd })
+    const configuredPaths = parsed.projectPaths.length
+      ? parsed.projectPaths
+      : (controlState.existBootstrapConfig() ? controlState.loadBootstrapConfig().projectPaths : [])
+    const selectedRoot = resolve(cwd, configuredPaths?.[0] ?? ".")
+    const recoveryState = new FileStateManager({ productDir: join(selectedRoot, "docs", "product"), workingDir: selectedRoot })
+    const recoveryStore = new SandboxRunRecoveryStore(recoveryState)
+    if (parsed.sandboxRunId) recoveryManifest = (await recoveryStore.load(parsed.sandboxRunId)) ?? undefined
+    else {
+      const pending = await recoveryStore.listPending()
+      if (pending.length > 1) throw new Error("Multiple pending sandbox runs exist. Select one with --sandbox-run <runId>.")
+      recoveryManifest = pending[0]
+      if (recoveryManifest) parsed.sandboxRunId = recoveryManifest.runId
+    }
+    if (parsed.sandboxRunId && (!recoveryManifest || recoveryManifest.status !== "pending")) {
+      throw new Error(`No pending sandbox run ${parsed.sandboxRunId} exists for the selected project.`)
+    }
+    if (recoveryManifest && resolve(recoveryManifest.sourceRoot) !== selectedRoot) {
+      throw new Error("The selected sandbox recovery run belongs to a different project root.")
+    }
+    if (recoveryManifest) {
+      parsed.agentType = recoveryManifest.runner
+      parsed.action = "resume"
+    }
+  }
+
   let sandboxRuntime: SandboxRunRuntime | undefined
   let sandboxReady: ReadySandbox | undefined
   let sandboxAuthGrant: Awaited<ReturnType<ISandboxAuthBroker["prepare"]>> | undefined
   if (parsed.sandbox) {
-    sandboxRuntime = dependencies.sandboxRuntime ?? createDefaultSandboxRuntime(parsed)
-    await ensureDockerReady(sandboxRuntime.provider)
-    options.agentType = await selectAgentRunner(options.agentType, { choices: SANDBOX_RUNNER_CHOICES })
-    sandboxReady = await sandboxRuntime.preflight.execute({
-      runner: options.agentType,
-      image: sandboxRuntime.image,
-    })
-    try {
-      sandboxAuthGrant = await sandboxRuntime.authBroker.prepare(sandboxReady.runner)
-    } catch (error) {
-      if ((error as { code?: string })?.code === SandboxExecutionErrorCode.AUTH_REQUIRED) {
-        const acceptedNames = SANDBOX_AUTH_ENVIRONMENT_KEYS[sandboxReady.runner].join(", ")
-        throw new SandboxExecutionError(
-          SandboxExecutionErrorCode.AUTH_REQUIRED,
-          `No runner-scoped sandbox authentication grant is available. Set one supported environment variable and pass its name with --sandbox-auth-env (${acceptedNames}), or provide isolated CLI login through the SDK auth broker.`,
-        )
+    sandboxRuntime = dependencies.sandboxRuntime ?? createDefaultSandboxRuntime(parsed, resolveSandboxProjectRoot(cwd, parsed, recoveryManifest))
+    if (recoveryManifest) {
+      await ensureDockerReady(sandboxRuntime.provider)
+      sandboxReady = await sandboxRuntime.preflight.execute({ runner: recoveryManifest.runner, image: recoveryManifest.image })
+      sandboxAuthGrant = await sandboxRuntime.authBroker.prepare(recoveryManifest.runner)
+    } else if (!sandboxRuntime.configurationResolver) {
+      await ensureDockerReady(sandboxRuntime.provider)
+      options.agentType = await selectAgentRunner(options.agentType, { choices: SANDBOX_RUNNER_CHOICES })
+      sandboxReady = await sandboxRuntime.preflight.execute({
+        runner: options.agentType,
+        image: sandboxRuntime.image,
+      })
+      try {
+        sandboxAuthGrant = await sandboxRuntime.authBroker.prepare(sandboxReady.runner)
+      } catch (error) {
+        if ((error as { code?: string })?.code === SandboxExecutionErrorCode.AUTH_REQUIRED) {
+          const acceptedNames = SANDBOX_AUTH_ENVIRONMENT_KEYS[sandboxReady.runner].join(", ")
+          throw new SandboxExecutionError(
+            SandboxExecutionErrorCode.AUTH_REQUIRED,
+            `No runner-scoped sandbox authentication grant is available. Set one supported environment variable and pass its name with --sandbox-auth-env (${acceptedNames}), or provide isolated CLI login through the SDK auth broker.`,
+          )
+        }
+        throw error
       }
-      throw error
     }
   }
 
@@ -428,6 +541,9 @@ export async function cmdRun(
   }
 
   let sandboxContext: SandboxRunContext | undefined
+  let sandboxFeatureDelivery: SandboxFeatureDeliverySession | undefined
+  let sandboxSourceRoot: string | undefined
+  let sandboxFinalized = false
   if (parsed.sandbox) {
     const configuredPaths = optionsReset?.projectPaths?.length
       ? optionsReset.projectPaths
@@ -436,20 +552,132 @@ export async function cmdRun(
       throw new Error("F001 sandbox mode runs one project per invocation. Run each project separately.")
     }
     const sourceRoot = resolve(cwd, configuredPaths[0])
+    sandboxSourceRoot = sourceRoot
     const source: SandboxSource = parsed.sandboxRef
       ? { kind: "git-ref", root: sourceRoot, ref: parsed.sandboxRef }
       : { kind: "current-tree", root: sourceRoot }
-    sandboxContext = await sandboxRuntime!.coordinator.create({
-      runner: sandboxReady!.runner,
-      image: sandboxRuntime!.image,
-      source,
-      prepared: sandboxReady,
-      authGrant: sandboxAuthGrant,
-      interactive: process.stdin.isTTY && process.stdout.isTTY,
-    })
+    if (recoveryManifest) {
+      if (!sandboxRuntime!.coordinator.resume) throw new Error("The selected sandbox runtime does not support recovery.")
+      if (resolve(recoveryManifest.sourceRoot) !== resolve(sourceRoot)) {
+        throw new Error("The pending sandbox run belongs to a different project root.")
+      }
+      try {
+        sandboxRunOwnership = await SandboxRunOwnershipLock.acquire(sourceRoot, recoveryManifest.runId)
+        const state = new FileStateManager({ productDir: join(sourceRoot, "docs", "product"), workingDir: sourceRoot })
+        const latest = await new SandboxRunRecoveryStore(state).load(recoveryManifest.runId)
+        if (!latest || latest.status !== "pending") {
+          throw new Error(`No pending sandbox run ${recoveryManifest.runId} exists for the selected project.`)
+        }
+        if (resolve(latest.sourceRoot) !== resolve(sourceRoot)
+          || latest.runner !== sandboxReady!.runner || latest.image !== sandboxReady!.image) {
+          throw new Error("Sandbox recovery state changed while acquiring run ownership.")
+        }
+        recoveryManifest = latest
+        sandboxContext = await sandboxRuntime!.coordinator.resume({
+          runner: recoveryManifest.runner,
+          image: recoveryManifest.image,
+          sourceRoot,
+          workspace: recoveryManifest.workspace,
+          prepared: sandboxReady!,
+          authGrant: sandboxAuthGrant!,
+          sandbox: recoveryManifest.sandbox,
+        })
+      } catch (error) {
+        await sandboxRunOwnership?.release()
+        sandboxRunOwnership = undefined
+        await sandboxRuntime!.authBroker.revoke?.(sandboxAuthGrant!)
+        throw error
+      }
+    } else if (sandboxRuntime!.configurationResolver) {
+      await ensureDockerReady(sandboxRuntime!.provider)
+      const flags = {
+        runner: options.agentType,
+        baseImage: parsed.sandboxImage,
+        runtime: parsed.sandboxRuntime,
+        packageManager: parsed.sandboxPackageManager,
+      }
+      const provided: Partial<Record<RequiredConfigurationField, string>> = {}
+      let resolution: SandboxConfigurationResolution
+      let activeResolver: SandboxConfigurationResolver | undefined
+      let attempts = 0
+      const interactive = process.stdin.isTTY && process.stdout.isTTY
+      do {
+        const selectedRunner = flags.runner ?? provided.runner ?? "claude-cli"
+        const model = options.model ?? settings.resolve(selectedRunner, "planning").model
+        activeResolver = sandboxRuntime!.configurationResolver(sourceRoot, model)
+        resolution = await activeResolver.resolve({ source, flags, provided, signal: dependencies.signal })
+        if (resolution.kind === "ready") break
+        if (resolution.kind === "failed") throw resolveSandboxConfigurationError(resolution)
+        if (!interactive) throw resolveSandboxConfigurationError(resolution)
+        if (++attempts > 5) throw new Error("Sandbox configuration still has required inputs after prompting.")
+        const missing = resolution.fields.filter(field => provided[field] === undefined)
+        if (missing.length === 0) throw resolveSandboxConfigurationError(resolution)
+        Object.assign(provided, await completeSandboxRequiredInputs(missing, dependencies.signal))
+      } while (true)
+
+      if (resolution.kind !== "ready") throw resolveSandboxConfigurationError(resolution)
+      options.agentType = resolution.config.runner
+      let plannedImage: string
+      try {
+        plannedImage = sandboxRuntime!.imageProvisioner
+          ? await sandboxRuntime!.imageProvisioner.provision(resolution.config.imagePlan, dependencies.signal)
+          : resolution.config.imagePlan.preparedImage
+      } catch {
+        if (!activeResolver?.resolvePreparationFailure || dependencies.signal?.aborted) throw new SandboxExecutionError(
+          SandboxExecutionErrorCode.IMAGE_BUILD_FAILED,
+          "Sandbox image preparation failed before project execution.",
+        )
+        const recovery = await activeResolver.resolvePreparationFailure(source, resolution.config, "IMAGE_BUILD_FAILED", dependencies.signal)
+        if (recovery.kind !== "ready") throw resolveSandboxConfigurationError(recovery)
+        resolution = recovery
+        try {
+          plannedImage = sandboxRuntime!.imageProvisioner
+            ? await sandboxRuntime!.imageProvisioner.provision(recovery.config.imagePlan, dependencies.signal)
+            : recovery.config.imagePlan.preparedImage
+        } catch {
+          throw new SandboxExecutionError(
+            SandboxExecutionErrorCode.IMAGE_BUILD_FAILED,
+            "Sandbox image preparation failed after configuration recovery.",
+          )
+        }
+      }
+      sandboxReady = await sandboxRuntime!.preflight.execute({ runner: resolution.config.runner, image: plannedImage })
+      try {
+        sandboxAuthGrant = await sandboxRuntime!.authBroker.prepare(sandboxReady.runner)
+      } catch (error) {
+        if ((error as { code?: string })?.code === SandboxExecutionErrorCode.AUTH_REQUIRED) {
+          const acceptedNames = SANDBOX_AUTH_ENVIRONMENT_KEYS[sandboxReady.runner].join(", ")
+          throw new SandboxExecutionError(
+            SandboxExecutionErrorCode.AUTH_REQUIRED,
+            `No runner-scoped sandbox authentication grant is available. Set one supported environment variable and pass its name with --sandbox-auth-env (${acceptedNames}), or provide isolated CLI login through the SDK auth broker.`,
+          )
+        }
+        throw error
+      }
+      sandboxContext = await sandboxRuntime!.coordinator.create({
+        runner: resolution.config.runner,
+        image: plannedImage,
+        source,
+        prepared: sandboxReady,
+        authGrant: sandboxAuthGrant,
+        interactive,
+      })
+    } else {
+      sandboxContext = await sandboxRuntime!.coordinator.create({
+        runner: sandboxReady!.runner,
+        image: sandboxRuntime!.image,
+        source,
+        prepared: sandboxReady,
+        authGrant: sandboxAuthGrant,
+        interactive: process.stdin.isTTY && process.stdout.isTTY,
+      })
+    }
   }
 
   try {
+  if (sandboxContext && !sandboxRunOwnership) {
+    sandboxRunOwnership = await SandboxRunOwnershipLock.acquire(sandboxSourceRoot!, sandboxContext.workspace.runId)
+  }
   logOrchestrationStart(
     action,
     optionsReset,
@@ -492,6 +720,25 @@ export async function cmdRun(
     skipDeploy,
     enableRefinement,
     enableDreaming: parsed.mode === RunMode.DEEP_THINKING || !!parsed.enableDreaming,
+    ...(sandboxContext && sandboxSourceRoot ? {
+      featureDelivery: sandboxFeatureDelivery = recoveryManifest
+        ? await SandboxFeatureDeliverySession.resume({
+          projectRoot: sandboxSourceRoot,
+          sourceRoot: sandboxSourceRoot,
+          run: sandboxContext,
+          mode: parsed.sandboxDelivery ?? recoveryManifest.deliveryMode,
+          manualApproval: new SandboxDeliveryPrompt(),
+          signal: dependencies.signal,
+        }, recoveryManifest)
+        : await SandboxFeatureDeliverySession.create({
+        projectRoot: sandboxSourceRoot,
+        sourceRoot: sandboxSourceRoot,
+        run: sandboxContext,
+        mode: resolveSandboxDeliveryMode(parsed.sandboxDelivery),
+        manualApproval: new SandboxDeliveryPrompt(),
+        signal: dependencies.signal,
+      }),
+    } : {}),
   });
 
   if (action === "resume") {
@@ -515,7 +762,18 @@ export async function cmdRun(
     ? "\n✓ All features completed."
     : "\n⚠ Pipeline halted before all features completed.");
   orchestrator.tokenReport();
+  if (sandboxFeatureDelivery) {
+    sandboxFinalized = await sandboxFeatureDelivery.finalize(hasCompletedAllFeatures(fsm.loadBacklog()))
+  }
   } finally {
-    if (sandboxContext) await sandboxRuntime!.coordinator.dispose(sandboxContext)
+    try {
+      if (sandboxContext) {
+        if (sandboxFinalized) await sandboxRuntime!.coordinator.dispose(sandboxContext)
+        else if (sandboxRuntime!.coordinator.preserve) await sandboxRuntime!.coordinator.preserve(sandboxContext)
+        else await sandboxRuntime!.authBroker.revoke?.(sandboxContext.authGrant)
+      }
+    } finally {
+      await sandboxRunOwnership?.release()
+    }
   }
 }

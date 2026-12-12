@@ -76,6 +76,23 @@ describe('WorkspaceSnapshotService', () => {
     expect(await readdir(stageParent)).toEqual([])
   })
 
+  it('F003 recovery adopts only a retained managed stage and can dispose it after success', async () => {
+    const fixture = await createTemporaryRoot()
+    const sourceRoot = path.join(fixture, 'project')
+    const stageParent = path.join(fixture, 'stages')
+    await mkdir(sourceRoot)
+    await mkdir(stageParent)
+    await writeFile(path.join(sourceRoot, 'source.txt'), 'source')
+    const originalService = new WorkspaceSnapshotService({ stageParent })
+    const workspace = await originalService.create({ kind: 'current-tree', root: sourceRoot })
+    const recoveryService = new WorkspaceSnapshotService({ stageParent })
+
+    await recoveryService.adopt(workspace)
+    await recoveryService.dispose(workspace)
+
+    await expect(readdir(workspace.hostStage)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
   it('U03 rejects a symlink target that resolves outside the selected project root', async () => {
     const fixture = await createTemporaryRoot()
     const sourceRoot = path.join(fixture, 'project')

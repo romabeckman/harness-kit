@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { chmod, copyFile, lstat, mkdir, mkdtemp, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -46,27 +46,34 @@ export class WorkspaceSnapshotService {
     const stageParent = await this.prepareStageParent(sourceRoot)
     const hostStage = await mkdtemp(path.join(stageParent, 'harness-kit-workspace-'))
     const exclusions: WorkspaceExclusionSummary = { files: 0, directories: 0 }
+    let sourceRevision: string | undefined
 
     try {
       if (source.kind === 'current-tree') {
         await this.copyCurrentTree(sourceRoot, hostStage, exclusions)
       } else {
-        await this.copyGitRef(sourceRoot, source.ref, hostStage, exclusions)
+        sourceRevision = await this.copyGitRef(sourceRoot, source.ref, hostStage, exclusions)
       }
 
       const sourceDigest = await this.digestWorkspace(hostStage)
+      const projectPathIdentity = sourceRoot.replace(/\\/g, '/')
+      const stableProjectId = `project-${createHash('sha256').update(process.platform === 'win32'
+        ? projectPathIdentity.toLocaleLowerCase('en-US') : projectPathIdentity).digest('hex').slice(0, 24)}`
       const descriptor: WorkspaceDescriptor = {
         runId: ids.runId || randomUUID(),
-        projectId: ids.projectId || randomUUID(),
+        projectId: ids.projectId || stableProjectId,
         hostStage,
         containerRoot: this.containerRoot,
         sourceDigest,
+        ...(sourceRevision ? { sourceRevision } : {}),
         exclusions,
       }
+      await writeFile(stageMarkerPath(hostStage), JSON.stringify(createStageMarker(descriptor)), { flag: 'wx', mode: 0o600 })
       this.ownedStages.add(hostStage)
       return descriptor
     } catch (error) {
       await rm(hostStage, { recursive: true, force: true })
+      await rm(stageMarkerPath(hostStage), { force: true })
       throw error
     }
   }
@@ -75,8 +82,49 @@ export class WorkspaceSnapshotService {
     const stage = path.resolve(workspace.hostStage)
     if (!this.ownedStages.has(stage)) return
 
+    if (!await this.isManaged(workspace)) {
+      throw new SandboxExecutionError(SandboxExecutionErrorCode.INVALID_SOURCE, 'The sandbox stage ownership marker no longer matches its manifest.')
+    }
+
     this.ownedStages.delete(stage)
     await rm(stage, { recursive: true, force: true })
+    await rm(stageMarkerPath(stage), { force: true })
+  }
+
+  async adopt(workspace: WorkspaceDescriptor): Promise<void> {
+    const requestedInfo = await lstat(workspace.hostStage)
+    if (requestedInfo.isSymbolicLink() || !requestedInfo.isDirectory()) {
+      throw new SandboxExecutionError(SandboxExecutionErrorCode.INVALID_SOURCE, 'The retained sandbox stage is not a safe directory.')
+    }
+    const stage = await realpath(workspace.hostStage)
+    const canonicalParent = await realpath(this.stageParent)
+    const relative = path.relative(canonicalParent, stage)
+    if (relative.startsWith('..') || path.isAbsolute(relative) || relative.includes(path.sep)
+      || !path.basename(stage).startsWith('harness-kit-workspace-')) {
+      throw new SandboxExecutionError(SandboxExecutionErrorCode.INVALID_SOURCE, 'The retained sandbox stage is outside the managed workspace directory.')
+    }
+    const info = await stat(stage)
+    if (!info.isDirectory()) throw new SandboxExecutionError(SandboxExecutionErrorCode.INVALID_SOURCE, 'The retained sandbox stage is unavailable.')
+    await this.assertSafeStage(stage)
+    const marker = await readStageMarker(stage)
+    if (marker && !matchesStageMarker(marker, workspace)) {
+      throw new SandboxExecutionError(SandboxExecutionErrorCode.INVALID_SOURCE, 'The retained sandbox stage ownership marker does not match its manifest.')
+    }
+    this.ownedStages.add(stage)
+  }
+
+  async isManaged(workspace: WorkspaceDescriptor): Promise<boolean> {
+    try {
+      const requested = await lstat(workspace.hostStage)
+      if (requested.isSymbolicLink() || !requested.isDirectory()) return false
+      const stage = await realpath(workspace.hostStage)
+      const parent = await realpath(this.stageParent)
+      const relative = path.relative(parent, stage)
+      if (relative.startsWith('..') || path.isAbsolute(relative) || relative.includes(path.sep)
+        || !path.basename(stage).startsWith('harness-kit-workspace-')) return false
+      const marker = await readStageMarker(stage)
+      return marker !== null && matchesStageMarker(marker, workspace)
+    } catch { return false }
   }
 
   private async resolveSourceRoot(root: string): Promise<string> {
@@ -100,6 +148,19 @@ export class WorkspaceSnapshotService {
         { cause },
       )
     }
+  }
+
+  private async assertSafeStage(stageRoot: string): Promise<void> {
+    const visit = async (directory: string): Promise<void> => {
+      for (const entry of await readdir(directory, { withFileTypes: true })) {
+        const candidate = path.join(directory, entry.name)
+        const info = await lstat(candidate)
+        if (info.isSymbolicLink()) throw new SandboxExecutionError(SandboxExecutionErrorCode.PATH_OUTSIDE_ROOT, 'The retained sandbox stage contains a symbolic link.')
+        if (info.isDirectory()) await visit(candidate)
+        else if (!info.isFile()) throw new SandboxExecutionError(SandboxExecutionErrorCode.INVALID_SOURCE, 'The retained sandbox stage contains an unsupported filesystem entry.')
+      }
+    }
+    await visit(stageRoot)
   }
 
   private async prepareStageParent(sourceRoot: string): Promise<string> {
@@ -253,7 +314,7 @@ export class WorkspaceSnapshotService {
     ref: string,
     stageRoot: string,
     exclusions: MutableExclusionSummary,
-  ): Promise<void> {
+  ): Promise<string> {
     if (!ref || ref.includes('\0')) {
       throw this.invalidGitRef()
     }
@@ -335,6 +396,7 @@ export class WorkspaceSnapshotService {
         await chmod(destinationPath, 0o755)
       }
     }
+    return revision
   }
 
   private parseGitTree(tree: Buffer): GitTreeEntry[] {
@@ -427,4 +489,60 @@ export class WorkspaceSnapshotService {
 interface MutableExclusionSummary {
   files: number
   directories: number
+}
+
+interface WorkspaceStageMarker {
+  readonly schemaVersion: 1
+  readonly owner: 'harness-kit'
+  readonly kind: 'sandbox-stage'
+  readonly runId: string
+  readonly projectId: string
+  readonly hostStage: string
+  readonly sourceDigest: string
+}
+
+function stageMarkerPath(hostStage: string): string {
+  return `${path.resolve(hostStage)}.harness-kit-owner.json`
+}
+
+function createStageMarker(workspace: WorkspaceDescriptor): WorkspaceStageMarker {
+  return {
+    schemaVersion: 1,
+    owner: 'harness-kit',
+    kind: 'sandbox-stage',
+    runId: workspace.runId,
+    projectId: workspace.projectId,
+    hostStage: path.resolve(workspace.hostStage),
+    sourceDigest: workspace.sourceDigest,
+  }
+}
+
+async function readStageMarker(stage: string): Promise<WorkspaceStageMarker | null> {
+  const markerPath = stageMarkerPath(stage)
+  try {
+    const info = await lstat(markerPath)
+    if (info.isSymbolicLink() || !info.isFile()) throw new Error('Sandbox stage ownership marker is unsafe.')
+    const value: unknown = JSON.parse(await readFile(markerPath, 'utf8'))
+    if (!isWorkspaceStageMarker(value)) throw new Error('Sandbox stage ownership marker is invalid.')
+    return value
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
+}
+
+function matchesStageMarker(marker: WorkspaceStageMarker, workspace: WorkspaceDescriptor): boolean {
+  return marker.schemaVersion === 1 && marker.owner === 'harness-kit' && marker.kind === 'sandbox-stage'
+    && marker.runId === workspace.runId && marker.projectId === workspace.projectId
+    && marker.hostStage === path.resolve(workspace.hostStage) && marker.sourceDigest === workspace.sourceDigest
+}
+
+function isWorkspaceStageMarker(value: unknown): value is WorkspaceStageMarker {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const marker = value as Partial<WorkspaceStageMarker>
+  return marker.schemaVersion === 1 && marker.owner === 'harness-kit' && marker.kind === 'sandbox-stage'
+    && typeof marker.runId === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(marker.runId)
+    && typeof marker.projectId === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(marker.projectId)
+    && typeof marker.hostStage === 'string' && path.isAbsolute(marker.hostStage)
+    && typeof marker.sourceDigest === 'string' && /^[a-f0-9]{64}$/.test(marker.sourceDigest)
 }

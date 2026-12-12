@@ -7,9 +7,13 @@ class FakeDockerCommands implements IDockerCommandRunner {
   readonly calls: Array<{ args: readonly string[]; options?: DockerCommandOptions }> = []
   private nextId = 0
   execFailure?: Error
+  missingContainer = false
 
   async run(args: readonly string[], options?: DockerCommandOptions): Promise<DockerCommandOutput> {
     this.calls.push({ args, options })
+    if (args[0] === 'inspect' && args[2] === '{{.Config.Image}}' && this.missingContainer) {
+      return { exitCode: 1, stdout: '', stderr: 'Error response from daemon: No such container: missing-container' }
+    }
     if (args[0] === 'network' && args[1] === 'create') return { exitCode: 0, stdout: `network-${++this.nextId}`, stderr: '' }
     if (args[0] === 'run' && args.includes('--network-alias')) return { exitCode: 0, stdout: 'proxy-container', stderr: '' }
     if (args[0] === 'run') return { exitCode: 0, stdout: `sandbox-${++this.nextId}`, stderr: '' }
@@ -51,14 +55,94 @@ describe('DockerSandboxProvider', () => {
     expect(first.networkName).not.toBe(second.networkName)
     const startCalls = commands.calls.filter(call => call.args[0] === 'run')
     expect(startCalls).toHaveLength(2)
-    for (const call of startCalls) {
+    for (const [index, call] of startCalls.entries()) {
       expect(call.args).toContain('--network')
       expect(call.args).toContain('--cap-drop')
       expect(call.args).toContain('ALL')
       expect(call.args).not.toContain('--privileged')
       expect(call.args.some(arg => /docker\.sock|host\.docker\.internal|USERPROFILE|\\\.ssh/i.test(arg))).toBe(false)
       expect(call.args.some(arg => String(arg).includes('source=C:\\temp\\stage-'))).toBe(true)
+      expect(call.args).toContain('com.harnesskit.owner=harness-kit')
+      expect(call.args).toContain('com.harnesskit.resource=sandbox')
+      expect(call.args).toContain(`com.harnesskit.project-id=project-${index === 0 ? 'a' : 'b'}`)
+      expect(call.args).toContain('com.harnesskit.run-id=run-1')
     }
+    const networkCreate = commands.calls.find(call => call.args[0] === 'network' && call.args[1] === 'create')
+    expect(networkCreate?.args).toContain('com.harnesskit.resource=sandbox-network')
+    expect(networkCreate?.args).toContain('com.harnesskit.owner=harness-kit')
+  })
+
+  it('F003 recovery: reuses only the recorded isolated container and never starts a duplicate', async () => {
+    class RecoveryDockerCommands extends FakeDockerCommands {
+      override async run(args: readonly string[], options?: DockerCommandOptions): Promise<DockerCommandOutput> {
+        this.calls.push({ args, options })
+        if (args[0] === 'inspect' && args[2] === '{{.Config.Image}}') return { exitCode: 0, stdout: 'test-image', stderr: '' }
+        if (args[0] === 'network' && args[1] === 'inspect') return { exitCode: 0, stdout: 'true', stderr: '' }
+        if (args[0] === 'inspect' && args[2] === '{{json .NetworkSettings.Networks}}') {
+          return { exitCode: 0, stdout: '{"harness-project-a-12345678-net":{}}', stderr: '' }
+        }
+        if (args[0] === 'inspect' && args[2] === '{{.State.Running}}') return { exitCode: 0, stdout: 'true', stderr: '' }
+        return { exitCode: 0, stdout: '', stderr: '' }
+      }
+    }
+    const commands = new RecoveryDockerCommands()
+    const provider = new DockerSandboxProvider(commands)
+    const retained = {
+      id: 'a'.repeat(64),
+      projectId: 'project-a',
+      containerRoot: '/workspace',
+      networkName: 'harness-project-a-12345678-net',
+      image: 'test-image',
+    }
+
+    await expect(provider.reconnect(retained)).resolves.toEqual(retained)
+    expect(commands.calls.some(call => call.args[0] === 'inspect')).toBe(true)
+    expect(commands.calls.some(call => call.args[0] === 'run' || call.args[0] === 'network' && call.args[1] === 'create')).toBe(false)
+  })
+
+  it('F003 retry: classifies a removed retained container for safe recreation from its stage', async () => {
+    const commands = new FakeDockerCommands()
+    commands.missingContainer = true
+    const provider = new DockerSandboxProvider(commands)
+    const retained: SandboxHandle = {
+      id: 'a'.repeat(64), projectId: 'project-a', containerRoot: '/workspace',
+      networkName: 'harness-project-a-12345678-net', image: 'test-image',
+    }
+
+    await expect(provider.reconnect(retained)).rejects.toMatchObject({
+      code: SandboxExecutionErrorCode.SANDBOX_CONTAINER_MISSING,
+    })
+    expect(commands.calls.some(call => call.args[0] === 'run')).toBe(false)
+  })
+
+  it('F003 retry: removes only an empty internal orphan network', async () => {
+    class NetworkCleanupCommands extends FakeDockerCommands {
+      attached = false
+      override async run(args: readonly string[], options?: DockerCommandOptions): Promise<DockerCommandOutput> {
+        if (args[0] === 'network' && args[1] === 'inspect') {
+          this.calls.push({ args, options })
+          return { exitCode: 0, stdout: JSON.stringify({
+            Name: 'harness-project-a-12345678-net', Internal: true,
+            Containers: this.attached ? { container: {} } : {},
+          }), stderr: '' }
+        }
+        return super.run(args, options)
+      }
+    }
+    const commands = new NetworkCleanupCommands()
+    const provider = new DockerSandboxProvider(commands)
+    const retained: SandboxHandle = {
+      id: 'a'.repeat(64), projectId: 'project-a', containerRoot: '/workspace',
+      networkName: 'harness-project-a-12345678-net', image: 'test-image',
+    }
+
+    await provider.removeUnusedInternalNetwork(retained)
+    expect(commands.calls.some(call => call.args[0] === 'network' && call.args[1] === 'rm')).toBe(true)
+    commands.calls.length = 0
+    commands.attached = true
+
+    await provider.removeUnusedInternalNetwork(retained)
+    expect(commands.calls.some(call => call.args[0] === 'network' && call.args[1] === 'rm')).toBe(false)
   })
 
   it('I02/F09/F14: routes exec through the isolated phase proxy and records sanitized blocks', async () => {

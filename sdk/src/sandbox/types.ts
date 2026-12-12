@@ -17,6 +17,8 @@ export interface WorkspaceDescriptor {
   readonly hostStage: string
   readonly containerRoot: string
   readonly sourceDigest: string
+  /** Resolved local commit OID for an explicit Git source, when present. */
+  readonly sourceRevision?: string
   readonly exclusions: WorkspaceExclusionSummary
 }
 
@@ -54,6 +56,7 @@ export interface IPhaseNetworkPolicy {
   resolve(phase: SandboxPhase): readonly SandboxNetworkDestination[]
   authorize(phase: SandboxPhase, destination: SandboxNetworkDestination): SandboxNetworkDecision
   recordBlock?(phase: SandboxPhase, destination: SandboxNetworkDestination): void
+  bindRunId?(runId?: string): void
 }
 
 export interface ISandboxAuthBroker {

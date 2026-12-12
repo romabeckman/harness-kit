@@ -337,7 +337,14 @@ export class HarnessOrchestrator implements Reviewontext {
     }
   }
 
-  public onFeatureTransition(completed: Feature, next: Feature | null, cycle: number): void {
+  public async onFeatureTransition(completed: Feature, next: Feature | null, cycle: number): Promise<void> {
     OrchestratorFormatter.onFeatureTransition(completed, next, cycle)
+    if (this.config.featureDelivery) {
+      await this.config.featureDelivery.transitionFeature(
+        completed,
+        next,
+        !this.config.skipValidation && completed.status === 'COMPLETED',
+      )
+    }
   }
 }

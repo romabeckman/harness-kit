@@ -1,13 +1,13 @@
 ---
 doc_type: adr
 domain: architecture
-stack: [TypeScript 7.0.2, Node.js, Vitest 5.0.1, Docker]
+stack: [TypeScript 7.0.2, Node.js, Vitest 5.1.0, Docker]
 node_id: "adr:architecture"
 tags: [architecture, ports-and-adapters, state-machine, orchestrator]
 edges:
   - relation: references
     target: "adr:tests"
-updated: "2026-09-25"
+updated: "2026-12-12"
 ---
 # Project Architecture
 
@@ -30,7 +30,7 @@ Keep source under `src/`, test suites under `tests/`, and documentation under `d
 - **Domain and orchestration**: Own phases, transitions, validation decisions, and state invariants.
 - **Application**: Coordinate phase services and HTTP use cases through explicit interfaces.
 - **Inbound adapters**: Accept CLI commands or HTTP requests and map input into application calls.
-- **Outbound adapters**: Run agents, mutate files, manage queues, locks, auth, jobs, and telemetry.
+- **Outbound adapters**: Run agents, mutate files, manage queues, locks, auth, jobs, and telemetry. Sandbox execution, configuration, and resource-management adapters live under src/sandbox/.
 - **Registration**: Use factories, registries, exports, and `ChainBuilder` as composition boundaries.
 
 ## MODULES
@@ -45,7 +45,10 @@ Keep source under `src/`, test suites under `tests/`, and documentation under `d
 | Steering | Validate free-text directives and apply rule, rollback, or score actions. | [SDK_STEERING.md](../feature/orchestration/SDK_STEERING.md) |
 | Settings | Resolve runner defaults and per-phase overrides. | [SDK_SETTINGS.md](../feature/orchestration/SDK_SETTINGS.md) |
 | Diagnose | Process pending sessions, trace execution, and trigger meta-harness optimization. | [SDK_DIAGNOSE.md](../feature/agents/SDK_DIAGNOSE.md) |
-| CLI | Parse `hrns` commands and coordinate interactive execution. | [SDK_CLI.md](../feature/cli/../cli/sdk_cli.md) |
+| CLI | Parse `hrns` commands and coordinate interactive execution. | [SDK_CLI.md](../feature/cli/sdk_cli.md) |
+| Sandbox execution | Stage one project and run supported CLI agents through Docker. | [ISOLATED_DOCKER_CLI_EXECUTION.md](../feature/sandbox/ISOLATED_DOCKER_CLI_EXECUTION.md) |
+| Sandbox configuration | Detect project requirements and prepare a validated Docker image plan. | [SANDBOX_AUTOCONFIGURATION.md](../feature/sandbox/SANDBOX_AUTOCONFIGURATION.md) |
+| Sandbox management | Inventory, diagnose, rebuild, and clean retained resources. | [SANDBOX_MANAGEMENT.md](../feature/sandbox/SANDBOX_MANAGEMENT.md) |
 
 ### SUPPORTING MODULES
 
@@ -92,6 +95,7 @@ const runner = new ClaudeCLIRunner()
 | External Service / Component | Purpose | Connection / Authentication Method |
 |---|---|---|
 | Agent CLIs | Execute local agent processes | Spawned commands with filtered environment and abort handling |
+| Docker | Isolate supported agent CLI execution and manage local sandbox resources | Local Docker CLI/engine, selected image, and explicit phase network policy |
 | Anthropic, Copilot, Cursor SDKs | Execute API-backed agents | Provider SDK credentials from environment |
 | Git | Prepare and synchronize isolated workspaces | Local CLI, configured remote credentials, and worktrees |
 | Filesystem | Persist product state and telemetry | Node.js filesystem APIs with atomic rename |

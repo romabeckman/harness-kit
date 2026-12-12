@@ -31,6 +31,7 @@ export class ReviewHandler extends AbstractPhaseHandler {
     if (!activeFeature) {
       throw new Error(`Illegal state: phase ${phase} requires an active feature but none is set`)
     }
+    await context.config.featureDelivery?.recordReviewResult?.(activeFeature, false)
 
     const config = context.fsm.loadBootstrapConfig()
     const reviewFailures = new ReviewFailureService(context, config, activeFeature.id)
@@ -96,6 +97,7 @@ export class ReviewHandler extends AbstractPhaseHandler {
       activeFeature.reworks,
       config
     )
+    await context.config.featureDelivery?.recordReviewResult?.(activeFeature, result.verdict === 'PASS')
 
     const sessions = [techLead.session?.id, adversarial.session?.id].filter((id): id is string => !!id)
     this.recordReview(context, activeFeature, tddOutput, hasReviewerResults ? result.verdict : 'INTERRUPTED', sessions, hasReviewerResults ? evidence : [])

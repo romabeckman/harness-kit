@@ -42,6 +42,13 @@ async function main(): Promise<void> {
     return
   }
 
+  if (cmd === 'sandbox') {
+    const { cmdSandbox } = await import('./services/sandbox-management-service.js')
+    const exitCode = await cmdSandbox(cwd, args.slice(1))
+    if (exitCode) process.exitCode = exitCode
+    return
+  }
+
   if (cmd === 'init') {
     const { cmdInit } = await import('./services/init-service.js')
     const initArgs = args.slice(1)

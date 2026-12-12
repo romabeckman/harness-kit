@@ -21,6 +21,9 @@ Index of project documentation for **harness-kit SDK**. Use links below to navig
 | [**HTTP_SERVER.md**](./feature/server/HTTP_SERVER.md) | HTTP daemon adapter guide (beta). | Optional |
 | [**SDK_AGENT_RUNNER.md**](./feature/agents/SDK_AGENT_RUNNER.md) | Agent runner adapters and session handling. | Optional |
 | [**SDK_CLI.md**](./feature/cli/sdk_cli.md) | CLI commands and run options. | Optional |
+| [**ISOLATED_DOCKER_CLI_EXECUTION.md**](./feature/sandbox/ISOLATED_DOCKER_CLI_EXECUTION.md) | Docker CLI execution, auth, egress, and host-side limits. | Optional |
+| [**SANDBOX_AUTOCONFIGURATION.md**](./feature/sandbox/SANDBOX_AUTOCONFIGURATION.md) | Manifest-based configuration and image preparation. | Optional |
+| [**SANDBOX_MANAGEMENT.md**](./feature/sandbox/SANDBOX_MANAGEMENT.md) | Sandbox inventory, diagnostics, rebuild, and cleanup. | Optional |
 | [**SDK_CORE.md**](./feature/orchestration/SDK_CORE.md) | Orchestrator lifecycle and phase invariants. | Optional |
 | [**SDK_REFINEMENT.md**](./feature/orchestration/SDK_REFINEMENT.md) | Refinement questions, PBB validation, and publication. | Optional |
 | [**SDK_DIAGNOSE.md**](./feature/agents/SDK_DIAGNOSE.md) | Diagnosis sessions and candidate workflows. | Optional |

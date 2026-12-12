@@ -10,6 +10,7 @@ USAGE
 
 COMMANDS
   run       Start or resume an orchestration session
+  sandbox   Inspect, diagnose, rebuild and clean local sandbox resources
   init      Initialize docs/product files and configure steering rules
   settings  Manage settings (edit|renew|delete)
   diagnose  Run post-orchestration harness diagnosis on pending sessions
@@ -24,6 +25,8 @@ RUN OPTIONS
   --agent, -a <type>        Specify agent type; prompt opens when omitted (Claude CLI preselected)
   --model, -m <name>        Specify model name for the agent
   --sandbox                 Execute supported CLI runners in an isolated Docker workspace
+  --sandbox-delivery <mode> Deliver each reviewed feature: auto (default), manual, branch, or patch
+  --sandbox-run <id>        Resume a pending sandbox run and its retained workspace
   --sandbox-image <image>   Select a prebuilt image with the runner CLI and Node.js policy proxy runtime
   --sandbox-ref <ref>       Stage a local Git reference instead of the current working tree
   --sandbox-auth-env <key>  Explicitly forward a runner-specific credential variable (repeatable)
@@ -76,6 +79,10 @@ EXAMPLES
   hrns run --reset --scope "My app" --path ./api --complexity LOW
   hrns run --reset --scope "My app" --path ./api --skip-deploy
   hrns run --sandbox --agent claude-cli --sandbox-auth-env ANTHROPIC_API_KEY --sandbox-allow development=https://api.anthropic.com:443
+  hrns run --sandbox --sandbox-delivery manual --agent codex-cli
+  hrns run --sandbox --sandbox-run <runId> --agent codex-cli
+  hrns sandbox list
+  hrns sandbox diagnose --run <runId>
   hrns diagnose
   hrns qa run --scope "Test the orders endpoint" --target http://localhost:3000
   hrns candidate list
@@ -101,6 +108,8 @@ RUN OPTIONS
   --model, -m <name>        Specify model name for the agent
   --effort, -e <level>      Reasoning effort level (low | medium | high | xhigh)
   --sandbox                 Execute supported CLI runners in an isolated Docker workspace
+  --sandbox-delivery <mode> Deliver each reviewed feature: auto (default), manual, branch, or patch
+  --sandbox-run <id>        Resume a pending sandbox run and its retained workspace
   --sandbox-image <image>   Select a prebuilt image with the runner CLI and Node.js policy proxy runtime
   --sandbox-ref <ref>       Stage a local Git reference instead of the current working tree
   --sandbox-auth-env <key>  Explicitly forward a runner-specific credential variable (repeatable)
@@ -365,6 +374,18 @@ OPTIONS
 `
 
 export const COMMAND_HELP: Record<string, string> = {
+  sandbox: `
+USAGE
+  hrns sandbox [list|status|diagnose|logs|rebuild|clean] [--project <path>] [--run <id>] [--confirm <token>]
+
+COMMANDS
+  list       Show recovery manifests and owned Docker resources in the current project
+  status     Inspect one run without changing resources
+  diagnose   Check Docker, runner authentication and recorded network blocks
+  logs       Show bounded, redacted Docker logs
+  rebuild    Reconnect or recreate a container against its retained stage
+  clean      Preview exact resources and require an exact confirmation token
+`,
   run: HELP_RUN,
   init: HELP_INIT,
   settings: HELP_SETTINGS,

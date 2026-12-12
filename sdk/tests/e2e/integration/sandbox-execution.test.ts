@@ -13,13 +13,13 @@ const workspaces: string[] = []
 let fixture: SandboxFixture | undefined
 
 class RecordingDockerCommandRunner implements IDockerCommandRunner {
-  readonly calls: Array<{ args: readonly string[]; durationMs: number }> = []
+  readonly calls: Array<{ args: readonly string[]; durationMs: number; stdout: string; exitCode: number | null }> = []
   private readonly delegate = new LocalDockerCommandRunner()
 
   async run(args: readonly string[], options?: DockerCommandOptions): Promise<DockerCommandOutput> {
     const startedAt = performance.now()
     const result = await this.delegate.run(args, options)
-    this.calls.push({ args: [...args], durationMs: performance.now() - startedAt })
+    this.calls.push({ args: [...args], durationMs: performance.now() - startedAt, stdout: result.stdout, exitCode: result.exitCode })
     return result
   }
 }
@@ -88,8 +88,18 @@ describe('F001 sandbox execution E2E', () => {
       const proxyRemovals = dockerCommands.calls.filter(call => call.args[0] === 'rm' && call.args[1] === '--force')
       expect(proxyStarts).toHaveLength(2)
       expect(proxyConnections).toHaveLength(2)
-      expect(proxyLogs).toHaveLength(4)
       expect(proxyRemovals).toHaveLength(2)
+
+      const proxyIds = proxyStarts.map(call => call.stdout.trim().split(/\s+/)[0]).filter(Boolean)
+      expect(proxyIds).toHaveLength(proxyStarts.length)
+      for (const proxyId of proxyIds) {
+        expect(proxyConnections.filter(call => call.args[3] === proxyId)).toHaveLength(1)
+        const containerLogs = proxyLogs.filter(call => call.args[1] === proxyId)
+        expect(containerLogs.length).toBeGreaterThanOrEqual(2)
+        expect(containerLogs.length).toBeLessThanOrEqual(31)
+        expect(containerLogs.some(call => call.stdout.includes('HARNESS_PROXY_READY'))).toBe(true)
+        expect(proxyRemovals.filter(call => call.args[2] === proxyId)).toHaveLength(1)
+      }
 
       const proxyLifecycleCalls = [...proxyStarts, ...proxyConnections, ...proxyLogs, ...proxyRemovals]
       const proxyLifecycleMilliseconds = proxyLifecycleCalls.reduce((total, call) => total + call.durationMs, 0)

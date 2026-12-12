@@ -30,7 +30,7 @@ export interface Reviewontext {
   getActiveFeature(features: Feature[]): Feature | null
   checkSpecFilesPresent(domain: string): boolean
   extractTasksFromTacticalDesign(domain: string): ExtractedTask[]
-  onFeatureTransition?(completed: Feature, next: Feature | null, cycle: number): void
+  onFeatureTransition?(completed: Feature, next: Feature | null, cycle: number): void | Promise<void>
 }
 
 export interface IPhaseHandler {

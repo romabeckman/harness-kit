@@ -8,6 +8,7 @@ import { SandboxExecutionError, SandboxExecutionErrorCode } from './errors'
 export interface IWorkspaceSnapshotService {
   create(source: SandboxSource, ids?: { runId?: string; projectId?: string }): Promise<WorkspaceDescriptor>
   dispose(workspace: WorkspaceDescriptor): Promise<void>
+  adopt?(workspace: WorkspaceDescriptor): Promise<void>
 }
 
 export interface CreateSandboxRunOptions {
@@ -76,12 +77,59 @@ export class SandboxRunCoordinator {
       authGrant,
       this.networkPolicy,
     )
+    this.networkPolicy.bindRunId?.(workspace.runId)
     return { runner: ready.runner, workspace, sandbox, authGrant, processExecutor }
   }
 
+  async resume(options: {
+    readonly runner: SupportedCli
+    readonly image: string
+    readonly sourceRoot: string
+    readonly workspace: WorkspaceDescriptor
+    readonly prepared: ReadySandbox
+    readonly authGrant: SandboxAuthGrant
+    readonly sandbox: SandboxHandle
+  }): Promise<SandboxRunContext> {
+    if (!this.snapshots.adopt) throw new Error('Workspace snapshot provider does not support sandbox recovery.')
+    if (options.workspace.projectId !== options.sandbox.projectId || options.workspace.containerRoot !== options.sandbox.containerRoot
+      || options.image !== options.sandbox.image || options.prepared.runner !== options.runner || options.prepared.image !== options.image) {
+      throw new Error('Sandbox recovery state does not match its workspace.')
+    }
+    await this.snapshots.adopt(options.workspace)
+    let sandbox: SandboxHandle
+    try {
+      sandbox = await this.provider.reconnect(options.sandbox)
+    } catch (error) {
+      if (!(error instanceof SandboxExecutionError)
+        || error.code !== SandboxExecutionErrorCode.SANDBOX_CONTAINER_MISSING) throw error
+      sandbox = await this.provider.start(options.workspace, options.image)
+      await this.provider.removeUnusedInternalNetwork(options.sandbox).catch(() => undefined)
+    }
+    const processExecutor = new DockerExecProcessExecutor(
+      this.provider,
+      sandbox,
+      options.workspace.hostStage,
+      options.sourceRoot,
+      options.authGrant,
+      this.networkPolicy,
+    )
+    this.networkPolicy.bindRunId?.(options.workspace.runId)
+    return { runner: options.runner, workspace: options.workspace, sandbox, authGrant: options.authGrant, processExecutor }
+  }
+
   async dispose(context: SandboxRunContext): Promise<void> {
-    await this.provider.stop(context.sandbox)
-    await this.snapshots.dispose(context.workspace)
-    await this.authBroker.revoke?.(context.authGrant)
+    try {
+      await this.provider.stop(context.sandbox)
+      await this.snapshots.dispose(context.workspace)
+      await this.authBroker.revoke?.(context.authGrant)
+    } finally {
+      this.networkPolicy.bindRunId?.(undefined)
+    }
+  }
+
+  /** Revoke the current runner grant while retaining the stage and container for recovery. */
+  async preserve(context: SandboxRunContext): Promise<void> {
+    try { await this.authBroker.revoke?.(context.authGrant) }
+    finally { this.networkPolicy.bindRunId?.(undefined) }
   }
 }

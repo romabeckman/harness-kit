@@ -207,18 +207,36 @@ export class DockerSandboxProvider {
 
   async start(workspace: WorkspaceDescriptor, image = this.image): Promise<SandboxHandle> {
     validateImageReference(image)
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(workspace.projectId)
+      || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(workspace.runId)) {
+      throw new SandboxExecutionError(SandboxExecutionErrorCode.INVALID_SOURCE, 'Sandbox resource ownership identifiers are invalid.')
+    }
     if (!path.isAbsolute(workspace.hostStage) || !path.posix.isAbsolute(workspace.containerRoot)
       || /[,\r\n]/.test(workspace.hostStage) || /[,\r\n]/.test(workspace.containerRoot)) {
       throw new SandboxExecutionError(SandboxExecutionErrorCode.PATH_OUTSIDE_ROOT, 'Sandbox workspace roots must be absolute paths.')
     }
     const name = `harness-${workspace.projectId.replace(/[^a-zA-Z0-9_.-]/g, '-')}-${randomUUID().slice(0, 8)}`
     const networkName = `${name}-net`
-    const network = await this.commands.run(['network', 'create', '--driver', 'bridge', '--internal', networkName], { timeoutMs: 20_000 })
+    const ownershipLabels = [
+      '--label', 'com.harnesskit.owner=harness-kit',
+      '--label', 'com.harnesskit.resource=sandbox',
+      '--label', `com.harnesskit.project-id=${workspace.projectId}`,
+      '--label', `com.harnesskit.run-id=${workspace.runId}`,
+    ]
+    const network = await this.commands.run([
+      'network', 'create', '--driver', 'bridge', '--internal',
+      '--label', 'com.harnesskit.owner=harness-kit',
+      '--label', 'com.harnesskit.resource=sandbox-network',
+      '--label', `com.harnesskit.project-id=${workspace.projectId}`,
+      '--label', `com.harnesskit.run-id=${workspace.runId}`,
+      networkName,
+    ], { timeoutMs: 20_000 })
     if (network.exitCode !== 0) {
       throw new SandboxExecutionError(SandboxExecutionErrorCode.SANDBOX_START_FAILED, 'Docker could not create the isolated project network.')
     }
     const args = [
       'run', '-d', '--name', name,
+      ...ownershipLabels,
       '--network', networkName,
       '--cap-drop', 'ALL',
       '--security-opt', 'no-new-privileges:true',
@@ -248,6 +266,53 @@ export class DockerSandboxProvider {
       networkName,
       image,
     }
+  }
+
+  /** Reattaches to the retained isolated container without creating a second resource. */
+  async reconnect(sandbox: SandboxHandle): Promise<SandboxHandle> {
+    if (!/^[a-f0-9]{12,64}$/i.test(sandbox.id)
+      || !/^harness-[A-Za-z0-9_.-]{1,120}-net$/.test(sandbox.networkName)) {
+      throw new SandboxExecutionError(SandboxExecutionErrorCode.INVALID_SOURCE, 'Sandbox recovery identifiers are invalid.')
+    }
+    validateImageReference(sandbox.image)
+    const image = await this.commands.run(['inspect', '--format', '{{.Config.Image}}', sandbox.id], { timeoutMs: 15_000 })
+    if (image.exitCode !== 0 && isMissingContainerError(image.stderr)) {
+      throw new SandboxExecutionError(SandboxExecutionErrorCode.SANDBOX_CONTAINER_MISSING, 'The retained sandbox container no longer exists.')
+    }
+    if (image.exitCode !== 0 || image.stdout.trim() !== sandbox.image) {
+      throw new SandboxExecutionError(SandboxExecutionErrorCode.INVALID_SOURCE, 'The retained sandbox container is unavailable or no longer matches its recorded image.')
+    }
+    const network = await this.commands.run(['network', 'inspect', '--format', '{{.Internal}}', sandbox.networkName], { timeoutMs: 15_000 })
+    if (network.exitCode !== 0 || network.stdout.trim() !== 'true') {
+      throw new SandboxExecutionError(SandboxExecutionErrorCode.INVALID_SOURCE, 'The retained sandbox network is unavailable or not isolated.')
+    }
+    const attached = await this.commands.run(['inspect', '--format', '{{json .NetworkSettings.Networks}}', sandbox.id], { timeoutMs: 15_000 })
+    let networks: Record<string, unknown>
+    try { networks = JSON.parse(attached.stdout.trim()) as Record<string, unknown> }
+    catch { throw new SandboxExecutionError(SandboxExecutionErrorCode.INVALID_SOURCE, 'The retained sandbox network state is unavailable.') }
+    if (attached.exitCode !== 0 || !Object.hasOwn(networks, sandbox.networkName)) {
+      throw new SandboxExecutionError(SandboxExecutionErrorCode.INVALID_SOURCE, 'The retained sandbox is not attached to its isolated network.')
+    }
+    const running = await this.commands.run(['inspect', '--format', '{{.State.Running}}', sandbox.id], { timeoutMs: 15_000 })
+    if (running.exitCode !== 0) throw new SandboxExecutionError(SandboxExecutionErrorCode.INVALID_SOURCE, 'The retained sandbox container is unavailable.')
+    if (running.stdout.trim() !== 'true') {
+      const started = await this.commands.run(['start', sandbox.id], { timeoutMs: 15_000 })
+      if (started.exitCode !== 0) throw new SandboxExecutionError(SandboxExecutionErrorCode.SANDBOX_START_FAILED, 'Docker could not restart the retained sandbox container.')
+    }
+    return sandbox
+  }
+
+  /** Removes an orphaned internal network only when no containers remain attached. */
+  async removeUnusedInternalNetwork(sandbox: SandboxHandle): Promise<void> {
+    if (!/^harness-[A-Za-z0-9_.-]{1,120}-net$/.test(sandbox.networkName)) return
+    const result = await this.commands.run(['network', 'inspect', '--format', '{{json .}}', sandbox.networkName], { timeoutMs: 15_000 })
+    if (result.exitCode !== 0) return
+    let network: { Name?: unknown; Internal?: unknown; Containers?: unknown }
+    try { network = JSON.parse(result.stdout.trim()) as typeof network }
+    catch { return }
+    if (network.Name !== sandbox.networkName || network.Internal !== true || !network.Containers
+      || typeof network.Containers !== 'object' || Object.keys(network.Containers).length !== 0) return
+    await this.commands.run(['network', 'rm', sandbox.networkName], { timeoutMs: 15_000 }).catch(() => undefined)
   }
 
   async exec(
@@ -410,6 +475,10 @@ export class DockerSandboxProvider {
 function isPathWithin(candidate: string, root: string): boolean {
   const relative = path.posix.relative(root, candidate)
   return relative === '' || (!relative.startsWith('..') && !path.posix.isAbsolute(relative))
+}
+
+function isMissingContainerError(message: string): boolean {
+  return /(?:no such (?:container|object)|container\s+.+\s+not found)/i.test(message)
 }
 
 function validateImageReference(image: string): void {

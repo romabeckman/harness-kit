@@ -7,7 +7,7 @@ tags: [agent-runner, strategies, factory, registry, opencode]
 edges:
   - relation: references
     target: "adr:architecture"
-updated: "2026-09-25"
+updated: "2026-12-12"
 ---
 # Agent Runners
 Decouples agent execution clients and strategies from the orchestrator engine.
@@ -76,6 +76,7 @@ src/agent-runner/
 REQUIRED: Propagate `AbortSignal` to child processes or SDK requests.
 REQUIRED: Import built-in strategies inside `AgentRunnerFactory` to force self-registration.
 REQUIRED: Filter merged process and invocation environments before spawning a CLI.
+ALLOWED: Sandbox execution may supply only a runner-specific allowlisted grant through `IAgentProcessExecutor`, separate from `invocation.env` and never persisted.
 REQUIRED: Return extracted session state in `AgentOutput` when an adapter provides it.
 PROHIBITED: Make direct external API calls without a concrete adapter.
 PROHIBITED: Assume optional vendor flags exist without checking the installed CLI contract.
@@ -84,3 +85,4 @@ PROHIBITED: Assume optional vendor flags exist without checking the installed CL
 - [**ARCHITECTURE.md**](ARCHITECTURE.md): System layers, ports, adapters, and composition boundaries.
 - [**SDK_AGENT_RUNNER.md**](../feature/agents/SDK_AGENT_RUNNER.md): Operational runner behavior, including OpenCode mapping and output normalization.
 - [**TESTS.md**](TESTS.md): Vitest commands and external-process test boundaries.
+- [**ISOLATED_DOCKER_CLI_EXECUTION.md**](../feature/sandbox/ISOLATED_DOCKER_CLI_EXECUTION.md): Runner-scoped auth and the Docker process-executor boundary.

@@ -76,7 +76,7 @@ export class TransitionHandler extends AbstractPhaseHandler {
 
     if (context.onFeatureTransition) {
       const updatedActiveFeature = updatedFeatures.find(f => f.id === activeFeature.id) ?? activeFeature
-      context.onFeatureTransition(updatedActiveFeature, nextFeature ?? null, config.cycleCounter.completedCycles)
+      await context.onFeatureTransition(updatedActiveFeature, nextFeature ?? null, config.cycleCounter.completedCycles)
     }
 
     if (nextFeature) {
