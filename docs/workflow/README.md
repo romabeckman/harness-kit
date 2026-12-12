@@ -25,7 +25,7 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 
 | Skill | Use when | Primary output |
 | --- | --- | --- |
-| `memory-setup` | Initialize project memory or complete a partial setup | Macro proposal and validated project memory after approval, or in one run with `--autonomous` |
+| `memory-setup` | Initialize project memory or complete a partial setup | Macro proposal and validated project memory after approval, or in one run in autonomous mode |
 | `project-memory` | Create, update, or consolidate evidence-backed project documentation | Canonical ADRs/features, navigation, digest, and routing graph; targeted root README edits |
 | `pbb-design` | Optionally refine business intent before technical design | Markdown backlog with `PBB-Contract: 2`, evidence, commercial order, and decisions by PBI |
 | `scope-refinement` | Optionally refine complex scope into DDD design and executable scenarios; required in the autonomous planning phase | `docs/specs/{domain}/001-*` through `004-*` |

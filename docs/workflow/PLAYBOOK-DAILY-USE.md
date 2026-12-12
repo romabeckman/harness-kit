@@ -47,10 +47,10 @@ For interactive use, enter these commands in your AI coding tool with the Harnes
 
 ```text
 /harness-kit:memory-setup
-/harness-kit:memory-setup --autonomous
+/harness-kit:memory-setup Run in autonomous mode.
 ```
 
-By default, `memory-setup` reads the repository and proposes the structure, coverage, and main routes of the project memory. Approve the proposal to start building, or request changes to review a revised proposal. Use `--autonomous` to build and validate in the same run. Both modes use `project-memory` for construction and verification.
+By default, `memory-setup` reads the repository and proposes the structure, coverage, and main routes of the project memory. Approve the proposal to start building, or request changes to review a revised proposal. When invoked by `autonomous-orchestrator` or explicitly asked to run in autonomous mode, it builds and validates in one run. Both modes use `project-memory` for construction and verification.
 
 For a targeted update or consolidation, invoke `/harness-kit:project-memory` directly. State the project path, selected documents or domain, desired outcome, allowed writes, and relevant evidence. For example:
 

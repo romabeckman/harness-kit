@@ -9,13 +9,10 @@ description: Initialize project-wide memory with project-memory when onboarding 
 
 <execution_mode>
 
-## Select the mode before discovery
+## Select the mode
 
-- **Autonomous** when invoked by `autonomous-orchestrator`, given an explicit
-  autonomous runtime context, or asked to run autonomously in plain language
-  or with `--autonomous`. Proceed without questions or review pauses.
-- **Interactive** by default. Present the proposed structure and wait for
-  explicit approval before writing any project file.
+- Use autonomous mode when invoked by `autonomous-orchestrator` or explicitly asked to run in autonomous mode.
+- Otherwise use interactive mode.
 
 Honor explicit user limits in both modes. A read-only or proposal-only request
 ends with the proposal, even when the caller is autonomous.

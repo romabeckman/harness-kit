@@ -106,7 +106,7 @@ HarnessKit supports two primary ways to operate:
 
 ### Mode A: Interactive Pair-Programming (Human in the Driver's Seat)
 Invoke skills individually during daily development:
-* Run `/harness-kit:memory-setup` when onboarding a repo. Review and approve the proposed memory structure before it builds, or pass `--autonomous` to build in one run.
+* Run `/harness-kit:memory-setup` when onboarding a repo. Review and approve the proposed memory structure, or explicitly request autonomous mode to build in one run.
 * Run `/harness-kit:project-memory` for documentation updates and consolidation.
 * Run `/harness-kit:pbb-design` when turning an initial product or feature scope into a traceable Product Backlog.
 * Run `/harness-kit:scope-refinement` when planning a complex feature or breaking down a new business domain.
