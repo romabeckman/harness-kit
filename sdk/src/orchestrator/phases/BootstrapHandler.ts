@@ -140,13 +140,12 @@ export class BootstrapHandler extends AbstractPhaseHandler {
         "always",
         context.config.agentRunner,
       ),
-      projectPaths: projectPaths.map((projectPath) => `- \`${projectPath}\``),
       missingDocsPaths: missingDocsPaths.map((projectPath) => `- \`${projectPath}\``),
     });
 
     await context.invokeAgent({
       agent: "harness-kit:software-architect",
-      skill: "harness-kit:project-memory",
+      skill: "harness-kit:memory-setup",
       mode: "autonomous",
       prompt,
       phaseKey: "bootstrap_project_memory",

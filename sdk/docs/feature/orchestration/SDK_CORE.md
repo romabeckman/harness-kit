@@ -52,7 +52,7 @@ sdk/src/
 - **Sessions**: See [AGENT-SESSIONS.md](../../adr/AGENT-SESSIONS.md) for reuse and lifecycle.
 - **Phase services**: Handlers compose service classes. Development and Review share TDD output and specification prompts. `PromptTemplate` substitutes once, expands arrays, and reports missing values.
 - **Refinement.** See [SDK_REFINEMENT.md](SDK_REFINEMENT.md) for questions, validation, publication, and setup decisions.
-- **Project setup.** Bootstrap runs `harness-kit:project-memory` once when a project lacks `docs/.digest.md`, `docs/.graph.json`, or `docs/business/intent.md`.
+- **Project setup.** Bootstrap runs `harness-kit:memory-setup` in autonomous mode for projects missing `docs/.digest.md`, `docs/.graph.json`, or `docs/business/intent.md`.
 - **Review/transition**: Review or cascade persists `COMPLETED`, `BLOCKED`, or `FAILED` before TRANSITION. TRANSITION rejects non-terminal features, clears their sessions, and routes the next feature to PLANNING.
 - **Resume consistency**: Prefer the configured active feature when rebuilding state, keeping terminal features available to TRANSITION after restart.
 - **Review policy refusal**: Marks the feature `FAILED`, emits a terminal warning, and records the refusal in `DECISIONS.md`. Deployment stays paused while unresolved.

@@ -1,19 +1,17 @@
 # TASK
-Invoke and follow the `harness-kit:project-memory` skill to prepare initial project documentation.
-Inspect every configured project independently; do not combine evidence or documentation between projects.
-For each project, check for `docs/.digest.md`, `docs/.graph.json`, and `docs/business/intent.md`. If all three exist, leave that project's documentation unchanged.
-Prepare or complete documentation only for projects listed under `projects_missing_docs`, keeping each project's files under its own `docs` directory.
-Follow the skill to create: `docs/README.md`, `docs/.digest.md`, and `docs/.graph.json`,
-`docs/adr/ARCHITECTURE.md`, `docs/adr/TESTS.md`, and `docs/business/intent.md` when missing. Apply the skill's business rules and reconcile the affected indexes.
-Follow the skill's frontmatter, feature graph, digest, graph index, and README rules for each project.
-Do not ask questions; use available project evidence.
-Use the implementation scope below to understand the intended project and document planned work separately from current implementation evidence.
-Return only the final output required by the skill.
-{{*scopeSection}}
+Run `harness-kit:memory-setup` in autonomous mode for each project listed under
+`projects_missing_docs`. Assess each project independently using its own
+sources and write the resulting documentation to its own `docs/` directory.
 
-<project_paths_to_inspect>
-{{*projectPaths}}
-</project_paths_to_inspect>
+Recheck `docs/.digest.md`, `docs/.graph.json`, and `docs/business/intent.md`
+before setup. Skip a project if all three now exist. For the remaining
+projects, follow the skill through discovery, construction, and validation.
+Use the implementation scope as planning context and distinguish planned
+work from behavior supported by current evidence.
+
+Proceed without approval prompts and return the skill's final outcome,
+including blockers or remaining coverage gaps per project.
+{{*scopeSection}}
 
 <projects_missing_docs>
 {{*missingDocsPaths}}

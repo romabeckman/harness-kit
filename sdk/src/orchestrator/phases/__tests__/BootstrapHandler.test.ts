@@ -80,7 +80,7 @@ describe('BootstrapHandler', () => {
     expect(context.fsm.loadRefinement).not.toHaveBeenCalled()
   })
 
-  it('invokes project-memory once to inspect each configured project independently', async () => {
+  it('invokes autonomous memory-setup once for projects missing baseline documentation', async () => {
     const root = mkdtempSync(join(tmpdir(), 'bootstrap-docs-test-'))
     const documentedProject = join(root, 'documented')
     const firstUndocumentedProject = join(root, 'undocumented-first')
@@ -115,7 +115,7 @@ describe('BootstrapHandler', () => {
         appendDecision: vi.fn(),
       },
       invokeAgent: vi.fn().mockImplementation(async (invocation: any) => {
-        events.push(invocation.skill === 'harness-kit:project-memory' ? 'project-memory' : 'bootstrap')
+        events.push(invocation.skill === 'harness-kit:memory-setup' ? 'memory-setup' : 'bootstrap')
         return { raw: '' }
       }),
     }
@@ -127,17 +127,17 @@ describe('BootstrapHandler', () => {
       await new BootstrapHandler().handle(Phase.BOOTSTRAP, context)
 
       const memoryCalls = context.invokeAgent.mock.calls.filter(
-        (call: any[]) => call[0].skill === 'harness-kit:project-memory',
+        (call: any[]) => call[0].skill === 'harness-kit:memory-setup',
       )
       expect(memoryCalls).toHaveLength(1)
-      expect(memoryCalls[0][0].prompt).toContain('Inspect every configured project independently')
-      expect(memoryCalls[0][0].prompt).toContain(documentedProject)
+      expect(memoryCalls[0][0]).toMatchObject({ mode: 'autonomous', phaseKey: 'bootstrap_project_memory' })
+      expect(memoryCalls[0][0].prompt).toContain('Run `harness-kit:memory-setup` in autonomous mode')
+      expect(memoryCalls[0][0].prompt).not.toContain(documentedProject)
       expect(memoryCalls[0][0].prompt).toContain(firstUndocumentedProject)
       expect(memoryCalls[0][0].prompt).toContain(secondUndocumentedProject)
       expect(memoryCalls[0][0].prompt).toContain('docs/.digest.md')
       expect(memoryCalls[0][0].prompt).toContain('docs/.graph.json')
       expect(memoryCalls[0][0].prompt).toContain('docs/business/intent.md')
-      expect(memoryCalls[0][0].prompt).toContain('docs/adr/ARCHITECTURE.md')
       const missingProjects = memoryCalls[0][0].prompt.split('<projects_missing_docs>')[1]
       expect(missingProjects).toContain(firstUndocumentedProject)
       expect(missingProjects).toContain(secondUndocumentedProject)
@@ -151,10 +151,10 @@ describe('BootstrapHandler', () => {
       expect(preparationMessage.mock.calls[0][0]).toContain(firstUndocumentedProject)
       expect(preparationMessage.mock.calls[0][0]).toContain(secondUndocumentedProject)
       expect(events).toEqual([
-        'preparation-message', 'project-memory', 'bootstrap',
+        'preparation-message', 'memory-setup', 'bootstrap',
       ])
       expect(context.invokeAgent.mock.calls.some(
-        (call: any[]) => call[0].skill !== 'harness-kit:project-memory',
+        (call: any[]) => call[0].skill !== 'harness-kit:memory-setup',
       )).toBe(true)
       expect(existsSync(join(documentedProject, 'docs'))).toBe(true)
     } finally {
@@ -163,7 +163,7 @@ describe('BootstrapHandler', () => {
     }
   })
 
-  it('does not invoke project-memory when every project already has docs', async () => {
+  it('does not invoke memory-setup when every project already has docs', async () => {
     const project = mkdtempSync(join(tmpdir(), 'bootstrap-existing-docs-'))
     mkdirSync(join(project, 'docs', 'business'), { recursive: true })
     writeFileSync(join(project, 'docs', '.digest.md'), '# Digest')
@@ -195,7 +195,7 @@ describe('BootstrapHandler', () => {
       await new BootstrapHandler().handle(Phase.BOOTSTRAP, context)
 
       expect(context.invokeAgent.mock.calls).toHaveLength(1)
-      expect(context.invokeAgent.mock.calls[0][0].skill).not.toBe('harness-kit:project-memory')
+      expect(context.invokeAgent.mock.calls[0][0].skill).not.toBe('harness-kit:memory-setup')
     } finally {
       rmSync(project, { recursive: true, force: true })
     }
