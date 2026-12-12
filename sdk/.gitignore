@@ -145,6 +145,10 @@ vite.config.ts.timestamp-*
 # CUSTOM
 docs/product
 docs/specs
+docs/harness-history/traces
+docs/harness-history/traces/baseline.md
+docs/harness-history/traces/config.md
+docs/harness-history/traces/pareto-frontier.md
 .claude/
 docs/superpowers
 .harness-kit/settings.json
