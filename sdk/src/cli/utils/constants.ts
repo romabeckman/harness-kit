@@ -23,6 +23,11 @@ COMMANDS
 RUN OPTIONS
   --agent, -a <type>        Specify agent type; prompt opens when omitted (Claude CLI preselected)
   --model, -m <name>        Specify model name for the agent
+  --sandbox                 Execute supported CLI runners in an isolated Docker workspace
+  --sandbox-image <image>   Select a prebuilt image with the runner CLI and Node.js policy proxy runtime
+  --sandbox-ref <ref>       Stage a local Git reference instead of the current working tree
+  --sandbox-auth-env <key>  Explicitly forward a runner-specific credential variable (repeatable)
+  --sandbox-allow <rule>    Approve a phase destination: phase=https://host[:port] (repeatable)
 
 ACTION (skips action prompt)
   --reset                   Discard current session and start a new cycle
@@ -70,6 +75,7 @@ EXAMPLES
   hrns run --reset --scope "My app" --path ./api --mode quick
   hrns run --reset --scope "My app" --path ./api --complexity LOW
   hrns run --reset --scope "My app" --path ./api --skip-deploy
+  hrns run --sandbox --agent claude-cli --sandbox-auth-env ANTHROPIC_API_KEY --sandbox-allow development=https://api.anthropic.com:443
   hrns diagnose
   hrns qa run --scope "Test the orders endpoint" --target http://localhost:3000
   hrns candidate list
@@ -94,6 +100,11 @@ RUN OPTIONS
   --agent, -a <type>        Specify agent runner; prompt opens when omitted (Claude CLI preselected)
   --model, -m <name>        Specify model name for the agent
   --effort, -e <level>      Reasoning effort level (low | medium | high | xhigh)
+  --sandbox                 Execute supported CLI runners in an isolated Docker workspace
+  --sandbox-image <image>   Select a prebuilt image with the runner CLI and Node.js policy proxy runtime
+  --sandbox-ref <ref>       Stage a local Git reference instead of the current working tree
+  --sandbox-auth-env <key>  Explicitly forward a runner-specific credential variable (repeatable)
+  --sandbox-allow <rule>    Approve a phase destination: phase=https://host[:port] (repeatable)
   --complexity, -c <level>  Explicit complexity override: LOW | HIGH | AUTO
 
 ACTION (skips action prompt)

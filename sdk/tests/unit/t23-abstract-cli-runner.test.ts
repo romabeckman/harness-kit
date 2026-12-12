@@ -230,4 +230,54 @@ describe('T23 — AbstractCliRunner', () => {
     await runner.run({ model: 'test-model', skill: 's', agent: 'a', mode: 'autonomous', payload: {}, prompt: 'write me to stdin' })
     expect(stdinContent).toBe('write me to stdin')
   })
+
+  it('I02: injected process executor preserves CLI invocation data without spawning a host agent', async () => {
+    const hostSpawn = vi.fn(() => { throw new Error('host agent spawn must not be used') })
+    vi.doMock('cross-spawn', () => ({ default: hostSpawn }))
+    const { AbstractCliRunner } = await import('../../src/agent-runner/AbstractCliRunner.js')
+    const executor = {
+      runnerAuthenticationEnvironment: vi.fn(() => ({ OPENAI_API_KEY: 'synthetic-runner-grant' })),
+      execute: vi.fn(async (_command: string, _args: readonly string[], context: any) => {
+        context.onStdoutLine?.('{"type":"progress"}')
+        return { exitCode: 0, stdout: 'result', stderr: '' }
+      }),
+    }
+    class InjectedCliRunner extends AbstractCliRunner {
+      protected readonly binaryName = 'codex'
+      protected buildArgs(prompt: string, invocation: any): string[] {
+        return ['--model', invocation.model, '--resume', invocation.session?.id ?? '', '--prompt', prompt]
+      }
+      protected override parseOutput(stdout: string): any {
+        return { raw: stdout, session: { id: 'session-2' } }
+      }
+    }
+    const runner = new InjectedCliRunner({ processExecutor: executor })
+    const controller = new AbortController()
+    const output = await runner.run({
+      agent: 'agent', mode: 'autonomous', skill: 'work', prompt: 'prompt payload', model: 'model-1',
+      session: { id: 'session-1' }, workspacePath: '/stage/project', env: {
+        SAFE_FLAG: 'yes', OPENAI_API_KEY: 'host-auth-must-be-filtered',
+      },
+      timeoutMs: 1234, phaseKey: 'development',
+    }, { signal: controller.signal })
+
+    expect(hostSpawn).not.toHaveBeenCalled()
+    expect(executor.execute).toHaveBeenCalledWith('codex', [
+      '--model', 'model-1', '--resume', 'session-1', '--prompt', 'prompt payload',
+    ], expect.objectContaining({
+      cwd: '/stage/project',
+      env: { SAFE_FLAG: 'yes' },
+      runnerAuthEnv: { OPENAI_API_KEY: 'synthetic-runner-grant' },
+      timeoutMs: 1234,
+      phase: 'development',
+      signal: controller.signal,
+    }))
+    expect(output).toMatchObject({ raw: 'result', session: { id: 'session-2' }, success: true })
+
+    executor.execute.mockRejectedValueOnce(new Error('sandbox execution failed'))
+    await expect(runner.run({
+      agent: 'agent', mode: 'autonomous', skill: 'work', prompt: 'retry prompt', model: 'model-1',
+    })).rejects.toThrow('sandbox execution failed')
+    expect(hostSpawn).not.toHaveBeenCalled()
+  })
 })

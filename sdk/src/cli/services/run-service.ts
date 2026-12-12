@@ -19,11 +19,121 @@ import { DebugContext } from "../DebugContext";
 import { FileStateManager } from "../../file-state/FileStateManager";
 import type { Feature } from "../../file-state/types";
 import { buildDevelopmentScopeFromRun } from "./qa/QaDevelopmentRenewal";
+import { resolve } from "node:path";
+import { DockerSandboxProvider } from "../../sandbox/DockerSandboxProvider";
+import { CliCompatibilityProbe } from "../../sandbox/CliCompatibilityProbe";
+import { DockerPreflight, type ReadySandbox } from "../../sandbox/DockerPreflight";
+import { SandboxRunCoordinator, type SandboxRunContext } from "../../sandbox/SandboxRunCoordinator";
+import { WorkspaceSnapshotService } from "../../sandbox/WorkspaceSnapshotService";
+import { PhaseNetworkPolicy } from "../../sandbox/PhaseNetworkPolicy";
+import { SANDBOX_AUTH_ENVIRONMENT_KEYS, SandboxAuthBroker } from "../../sandbox/SandboxAuthBroker";
+import type { IPhaseNetworkPolicy, ISandboxAuthBroker, SandboxNetworkDestination, SandboxSource, SupportedCli } from "../../sandbox/types";
+import { dockerPreflightError, SandboxExecutionError, SandboxExecutionErrorCode } from "../../sandbox/errors";
 
 export interface RunOptions {
   agentType?: string;
   model?: string;
   effort?: string;
+}
+
+export interface SandboxRunRuntime {
+  readonly provider: Pick<DockerSandboxProvider, "diagnose">;
+  readonly preflight: Pick<DockerPreflight, "execute">;
+  readonly coordinator: Pick<SandboxRunCoordinator, "create" | "dispose">;
+  readonly authBroker: ISandboxAuthBroker;
+  readonly networkPolicy: IPhaseNetworkPolicy;
+  readonly image: string;
+}
+
+export interface RunServiceDependencies {
+  readonly sandboxRuntime?: SandboxRunRuntime;
+}
+
+const SANDBOX_RUNNER_CHOICES = [
+  { name: "claude-cli", value: "claude-cli" },
+  { name: "codex-cli", value: "codex-cli" },
+  { name: "copilot-cli", value: "copilot-cli" },
+  { name: "antigravity-cli", value: "antigravity-cli" },
+]
+
+function parseSandboxAllowlist(values: readonly string[]): Array<{ phase: string; destinations: SandboxNetworkDestination[] }> {
+  const entries = new Map<string, SandboxNetworkDestination[]>()
+  for (const value of values) {
+    const separator = value.indexOf("=")
+    if (separator <= 0 || separator === value.length - 1) {
+      throw new Error("Invalid --sandbox-allow value. Use phase=https://host[:port].")
+    }
+    const phase = value.slice(0, separator)
+    const rawDestination = value.slice(separator + 1)
+    const url = new URL(rawDestination.includes("://") ? rawDestination : `https://${rawDestination}`)
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+      throw new Error("Invalid --sandbox-allow destination. Provide only an HTTP(S) host and optional port.")
+    }
+    const port = url.port ? Number(url.port) : url.protocol === "https:" ? 443 : 80
+    const destinations = entries.get(phase) ?? []
+    destinations.push({ host: url.hostname, port, protocol: "tcp" })
+    entries.set(phase, destinations)
+  }
+  return [...entries.entries()].map(([phase, destinations]) => ({ phase, destinations }))
+}
+
+function createDefaultSandboxRuntime(parsed: ReturnType<typeof parseRunArgs>): SandboxRunRuntime {
+  const provider = new DockerSandboxProvider()
+  const compatibility = new CliCompatibilityProbe(provider)
+  const preflight = new DockerPreflight(provider, compatibility)
+  const image = parsed.sandboxImage ?? process.env.HARNESS_SANDBOX_IMAGE ?? "harness-kit/sandbox:latest"
+  const selectedAuthNames = parsed.sandboxAuthEnv ?? []
+  const authBroker = new SandboxAuthBroker({
+    environmentAllowlist: Object.fromEntries(Object.entries(SANDBOX_AUTH_ENVIRONMENT_KEYS).map(([runner, keys]) => [
+      runner,
+      keys.filter(key => selectedAuthNames.includes(key)),
+    ])),
+    getGrant: async runner => {
+      const allowed = new Set(SANDBOX_AUTH_ENVIRONMENT_KEYS[runner])
+      if (selectedAuthNames.some(key => !allowed.has(key))) {
+        throw new Error("The selected credential environment variable is not supported by this runner.")
+      }
+      const env: Record<string, string> = {}
+      for (const key of selectedAuthNames) {
+        const value = process.env[key]
+        if (value) env[key] = value
+      }
+      return Object.keys(env).length > 0 ? { runner, env } : undefined
+    },
+  })
+  const networkPolicy = new PhaseNetworkPolicy({
+    allowlist: parseSandboxAllowlist(parsed.sandboxAllow ?? []),
+    onBlock: event => {
+      const destination = event.destination.port
+        ? `${event.destination.host}:${event.destination.port}`
+        : event.destination.host
+      console.error(`Sandbox network blocked (${event.phase}): ${destination}`)
+    },
+  })
+  const coordinator = new SandboxRunCoordinator(
+    preflight,
+    new WorkspaceSnapshotService(),
+    provider,
+    authBroker,
+    networkPolicy,
+  )
+  return { provider, preflight, coordinator, authBroker, networkPolicy, image }
+}
+
+async function ensureDockerReady(
+  provider: Pick<DockerSandboxProvider, "diagnose">,
+): Promise<void> {
+  let result = await provider.diagnose()
+  while (result.state !== "ready") {
+    console.error(`${result.message ?? "Docker is unavailable."}\n${result.guidance ?? ""}`)
+    const interactive = process.stdin.isTTY && process.stdout.isTTY && process.env.NODE_ENV !== "test"
+    if (!interactive) throw dockerPreflightError(result.state, result.guidance)
+    const { confirm } = await import("@inquirer/prompts")
+    if (!await confirm({ message: "After correcting Docker, recheck now?", default: true })) {
+      throw dockerPreflightError(result.state, result.guidance)
+    }
+    result = await provider.diagnose()
+  }
 }
 
 export type RunAction = "reset" | "resume"
@@ -239,7 +349,12 @@ async function applySteeringRules(
   }
 }
 
-export async function cmdRun(cwd: string, runArgs: string[], isFromInit?: boolean): Promise<void> {
+export async function cmdRun(
+  cwd: string,
+  runArgs: string[],
+  isFromInit?: boolean,
+  dependencies: RunServiceDependencies = {},
+): Promise<void> {
   const parsed = parseRunArgs(runArgs)
   if (parsed.debug) {
     DebugContext.enable()
@@ -249,6 +364,31 @@ export async function cmdRun(cwd: string, runArgs: string[], isFromInit?: boolea
     agentType: parsed.agentType,
     model: parsed.model,
     effort: parsed.effort,
+  }
+
+  let sandboxRuntime: SandboxRunRuntime | undefined
+  let sandboxReady: ReadySandbox | undefined
+  let sandboxAuthGrant: Awaited<ReturnType<ISandboxAuthBroker["prepare"]>> | undefined
+  if (parsed.sandbox) {
+    sandboxRuntime = dependencies.sandboxRuntime ?? createDefaultSandboxRuntime(parsed)
+    await ensureDockerReady(sandboxRuntime.provider)
+    options.agentType = await selectAgentRunner(options.agentType, { choices: SANDBOX_RUNNER_CHOICES })
+    sandboxReady = await sandboxRuntime.preflight.execute({
+      runner: options.agentType,
+      image: sandboxRuntime.image,
+    })
+    try {
+      sandboxAuthGrant = await sandboxRuntime.authBroker.prepare(sandboxReady.runner)
+    } catch (error) {
+      if ((error as { code?: string })?.code === SandboxExecutionErrorCode.AUTH_REQUIRED) {
+        const acceptedNames = SANDBOX_AUTH_ENVIRONMENT_KEYS[sandboxReady.runner].join(", ")
+        throw new SandboxExecutionError(
+          SandboxExecutionErrorCode.AUTH_REQUIRED,
+          `No runner-scoped sandbox authentication grant is available. Set one supported environment variable and pass its name with --sandbox-auth-env (${acceptedNames}), or provide isolated CLI login through the SDK auth broker.`,
+        )
+      }
+      throw error
+    }
   }
 
   const settings = HarnessSettings.load(cwd)
@@ -273,7 +413,8 @@ export async function cmdRun(cwd: string, runArgs: string[], isFromInit?: boolea
   const skipValidation = resolved.skipValidation || !!parsed.skipValidation
   const skipMemory = resolved.skipMemory || !!parsed.skipMemory
   const enableRefinement = resolved.enableRefinement || !!parsed.refine
-  const skipDeploy = !!parsed.skipDeploy
+  // Delivery and host Git mutations are deferred to F003 for sandbox runs.
+  const skipDeploy = !!parsed.skipDeploy || !!parsed.sandbox
 
   const action = await determineAction(parsed.action, !!hasExistingSession);
 
@@ -286,6 +427,29 @@ export async function cmdRun(cwd: string, runArgs: string[], isFromInit?: boolea
     steeringMessage = resetResult.steeringMessage;
   }
 
+  let sandboxContext: SandboxRunContext | undefined
+  if (parsed.sandbox) {
+    const configuredPaths = optionsReset?.projectPaths?.length
+      ? optionsReset.projectPaths
+      : (bootConfig?.projectPaths?.length ? bootConfig.projectPaths : [cwd])
+    if (configuredPaths.length !== 1) {
+      throw new Error("F001 sandbox mode runs one project per invocation. Run each project separately.")
+    }
+    const sourceRoot = resolve(cwd, configuredPaths[0])
+    const source: SandboxSource = parsed.sandboxRef
+      ? { kind: "git-ref", root: sourceRoot, ref: parsed.sandboxRef }
+      : { kind: "current-tree", root: sourceRoot }
+    sandboxContext = await sandboxRuntime!.coordinator.create({
+      runner: sandboxReady!.runner,
+      image: sandboxRuntime!.image,
+      source,
+      prepared: sandboxReady,
+      authGrant: sandboxAuthGrant,
+      interactive: process.stdin.isTTY && process.stdout.isTTY,
+    })
+  }
+
+  try {
   logOrchestrationStart(
     action,
     optionsReset,
@@ -308,11 +472,12 @@ export async function cmdRun(cwd: string, runArgs: string[], isFromInit?: boolea
     type: options.agentType,
     model: options.model,
     effort: options.effort,
+    ...(sandboxContext ? { processExecutor: sandboxContext.processExecutor } : {}),
   })
 
   const orchestrator = new HarnessOrchestrator({
     scope: optionsReset?.scope ?? "",
-    projectPaths: optionsReset?.projectPaths ?? [],
+    projectPaths: sandboxContext ? [sandboxContext.workspace.hostStage] : optionsReset?.projectPaths ?? [],
     score: optionsReset?.score ?? DEFAULT_SCORE,
     reworks: optionsReset?.reworks ?? DEFAULT_REWORKS,
     productDir,
@@ -350,4 +515,7 @@ export async function cmdRun(cwd: string, runArgs: string[], isFromInit?: boolea
     ? "\n✓ All features completed."
     : "\n⚠ Pipeline halted before all features completed.");
   orchestrator.tokenReport();
+  } finally {
+    if (sandboxContext) await sandboxRuntime!.coordinator.dispose(sandboxContext)
+  }
 }

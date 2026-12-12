@@ -1,0 +1,39 @@
+export enum SandboxExecutionErrorCode {
+  DOCKER_CLI_MISSING = 'DOCKER_CLI_MISSING',
+  DOCKER_DAEMON_UNAVAILABLE = 'DOCKER_DAEMON_UNAVAILABLE',
+  DOCKER_PERMISSION_ERROR = 'DOCKER_PERMISSION_ERROR',
+  DOCKER_IMAGE_MISSING = 'DOCKER_IMAGE_MISSING',
+  UNSUPPORTED_RUNNER = 'UNSUPPORTED_RUNNER',
+  CLI_INCOMPATIBLE = 'CLI_INCOMPATIBLE',
+  AUTH_REQUIRED = 'AUTH_REQUIRED',
+  NETWORK_BLOCKED = 'NETWORK_BLOCKED',
+  INVALID_SOURCE = 'INVALID_SOURCE',
+  INVALID_GIT_REF = 'INVALID_GIT_REF',
+  PATH_OUTSIDE_ROOT = 'PATH_OUTSIDE_ROOT',
+  SANDBOX_START_FAILED = 'SANDBOX_START_FAILED',
+  SANDBOX_EXEC_FAILED = 'SANDBOX_EXEC_FAILED',
+  SANDBOX_ABORTED = 'SANDBOX_ABORTED',
+  SANDBOX_TIMEOUT = 'SANDBOX_TIMEOUT',
+}
+
+export class SandboxExecutionError extends Error {
+  constructor(
+    readonly code: SandboxExecutionErrorCode,
+    message: string,
+    readonly guidance?: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options)
+    this.name = 'SandboxExecutionError'
+  }
+}
+
+export function dockerPreflightError(state: Exclude<import('./types').DockerState, 'ready'>, guidance?: string): SandboxExecutionError {
+  const definitions = {
+    'missing-cli': [SandboxExecutionErrorCode.DOCKER_CLI_MISSING, 'Docker CLI is not installed.', 'Install Docker Desktop or the Docker Engine CLI, then retry.'],
+    'daemon-unavailable': [SandboxExecutionErrorCode.DOCKER_DAEMON_UNAVAILABLE, 'Docker engine is not reachable.', 'Start the Docker daemon and retry.'],
+    'permission-error': [SandboxExecutionErrorCode.DOCKER_PERMISSION_ERROR, 'Docker is installed but the current user cannot access it.', 'Check Docker Desktop access or the user’s Docker group permissions, then retry.'],
+  } as const
+  const [code, message, defaultGuidance] = definitions[state]
+  return new SandboxExecutionError(code, message, guidance ?? defaultGuidance)
+}

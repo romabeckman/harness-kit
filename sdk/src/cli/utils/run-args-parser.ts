@@ -31,6 +31,13 @@ export interface ParsedRunArgs {
   skipMemory?: boolean
   enableDreaming?: boolean
 
+  // Explicit isolated Docker execution mode
+  sandbox?: boolean
+  sandboxImage?: string
+  sandboxRef?: string
+  sandboxAuthEnv?: string[]
+  sandboxAllow?: string[]
+
   // Skip Phase DEPLOY (git stage/commit/push) — pipeline halts after Phase F
   skipDeploy?: boolean
 
@@ -67,6 +74,8 @@ export interface ParsedRunArgs {
 export function parseRunArgs(args: string[]): ParsedRunArgs {
   const result: ParsedRunArgs = {
     projectPaths: [],
+    sandboxAuthEnv: [],
+    sandboxAllow: [],
   }
 
   for (let i = 0; i < args.length; i++) {
@@ -153,6 +162,32 @@ export function parseRunArgs(args: string[]): ParsedRunArgs {
 
       case '--skip-deploy':
         result.skipDeploy = true
+        break
+
+      case '--sandbox':
+        result.sandbox = true
+        break
+
+      case '--sandbox-image':
+        result.sandboxImage = nextArg()
+        break
+
+      case '--sandbox-ref':
+        result.sandboxRef = nextArg()
+        break
+
+      case '--sandbox-auth-env':
+        {
+          const envKey = nextArg()
+          if (envKey) (result.sandboxAuthEnv ??= []).push(envKey)
+        }
+        break
+
+      case '--sandbox-allow':
+        {
+          const allowRule = nextArg()
+          if (allowRule) (result.sandboxAllow ??= []).push(allowRule)
+        }
         break
 
       case '--refine':

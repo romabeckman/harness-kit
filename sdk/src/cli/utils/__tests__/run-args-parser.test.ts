@@ -78,6 +78,23 @@ describe('parseRunArgs', () => {
     })
   })
 
+  describe('--sandbox', () => {
+    it('parses an explicit image, local Git ref, credential key, and phase destination', () => {
+      const result = parseRunArgs([
+        '--sandbox',
+        '--sandbox-image', 'local/claude:latest',
+        '--sandbox-ref=main',
+        '--sandbox-auth-env', 'ANTHROPIC_API_KEY',
+        '--sandbox-allow', 'development=https://api.anthropic.com:443',
+      ])
+      expect(result.sandbox).toBe(true)
+      expect(result.sandboxImage).toBe('local/claude:latest')
+      expect(result.sandboxRef).toBe('main')
+      expect(result.sandboxAuthEnv).toEqual(['ANTHROPIC_API_KEY'])
+      expect(result.sandboxAllow).toEqual(['development=https://api.anthropic.com:443'])
+    })
+  })
+
   describe('--complexity / -c', () => {
     it('returns undefined complexity when flag is absent', () => {
       const result = parseRunArgs([])

@@ -7,6 +7,7 @@ import { resolveTimeout } from './timeout'
 import { requireModel } from './model'
 import { DebugContext } from '../cli/DebugContext'
 import { runWithAgentNameFallback } from './AgentNameFallback'
+import type { IAgentProcessExecutor } from './IAgentProcessExecutor'
 
 
 export abstract class AbstractCliRunner implements IAgentRunner {
@@ -15,6 +16,7 @@ export abstract class AbstractCliRunner implements IAgentRunner {
   #model?: string
   #effort?: string
   #timeoutMs: number = DEFAULT_PHASE_TIMEOUT_MS
+  readonly #processExecutor?: IAgentProcessExecutor
 
   /**
    * Sensitive environment variable patterns that should not be propagated
@@ -80,6 +82,10 @@ export abstract class AbstractCliRunner implements IAgentRunner {
     if (config && 'effort' in config && config.effort !== undefined) this.#effort = String(config.effort)
     if (config && typeof config.timeoutMs === 'number' && Number.isFinite(config.timeoutMs)) {
       this.#timeoutMs = config.timeoutMs
+    }
+    const executor = config?.processExecutor
+    if (executor && typeof executor === 'object' && 'execute' in executor && typeof executor.execute === 'function') {
+      this.#processExecutor = executor as IAgentProcessExecutor
     }
   }
 
@@ -179,10 +185,76 @@ export abstract class AbstractCliRunner implements IAgentRunner {
   ): Promise<AgentOutput> {
     const model = requireModel(invocation, this.#model, invocation.model)
     invocation = { ...invocation, model }
+    if (this.#processExecutor?.prepareInvocation) {
+      invocation = this.#processExecutor.prepareInvocation(invocation)
+    }
     const prompt = invocation.prompt ?? this.buildPrompt(invocation)
     const timeoutMs = resolveTimeout(invocation.timeoutMs, this.#timeoutMs)!
     const args = this.buildArgs(prompt, { ...invocation, timeoutMs })
+    if (this.#processExecutor) {
+      return this.executeWithProcessExecutor(prompt, args, invocation, timeoutMs, options)
+    }
     return this.spawnAndCollect(prompt, args, invocation, timeoutMs, options)
+  }
+
+  private async executeWithProcessExecutor(
+    prompt: string,
+    args: string[],
+    invocation: AgentInvocation,
+    timeoutMs: number,
+    options?: { signal?: AbortSignal },
+  ): Promise<AgentOutput> {
+    const output = await this.#processExecutor!.execute(this.binaryName, args, {
+      cwd: invocation.workspacePath ?? process.cwd(),
+      // Keep generic invocation variables behind the same filters as host mode.
+      env: this.buildEnv(invocation.env ?? {}),
+      // Brokered runner credentials use a separate, explicit process-port channel.
+      runnerAuthEnv: this.#processExecutor!.runnerAuthenticationEnvironment?.(invocation) ?? {},
+      timeoutMs,
+      phase: invocation.phaseKey,
+      signal: options?.signal,
+      ...(this.writePromptToStdin ? { stdin: prompt } : {}),
+      onStdoutLine: (line) => this.onStdoutLine(line, invocation),
+    })
+
+    if (output.exitCode !== 0) {
+      const exitCode = output.exitCode ?? -1
+      const exitError = this.checkFailedExit(output.stdout, output.stderr, invocation)
+      if (exitError) throw exitError
+      const combined = (output.stderr + '\n' + output.stdout).trim()
+      const isQuota = /rate.?limit|quota|overloaded/i.test(combined)
+      const snippet = DebugContext.enabled ? combined : combined.slice(-1500)
+      const detail = snippet ? `\n${snippet}` : ''
+      throw new AgentRunnerError({
+        code: isQuota ? AgentRunnerErrorCode.QUOTA_EXCEEDED : this.nonZeroExitErrorCode,
+        skill: invocation.skill ?? '',
+        phase: 'dispatch',
+        message: `${this.binaryName} CLI exited with code ${exitCode}${detail}`,
+      })
+    }
+
+    const parsed = this.parseOutput(output.stdout, output.stderr, invocation)
+    const parseError = this.checkParsed(parsed, invocation)
+    if (parseError) throw parseError
+
+    return {
+      success: true,
+      stdout: output.stdout,
+      stderr: output.stderr,
+      raw: parsed.raw ?? output.stdout,
+      artefacts: parsed.artefacts,
+      session: parsed.session,
+      usage: {
+        inputTokens: parsed.usage?.inputTokens ?? 0,
+        outputTokens: parsed.usage?.outputTokens ?? 0,
+        ...(parsed.usage?.reasoningTokens === undefined ? {} : { reasoningTokens: parsed.usage.reasoningTokens }),
+        cacheCreationTokens: parsed.usage?.cacheCreationTokens ?? 0,
+        cacheReadTokens: parsed.usage?.cacheReadTokens ?? 0,
+        costUsd: parsed.usage?.costUsd ?? 0,
+        model: parsed.usage?.model ?? this.getModelName(invocation),
+        effort: parsed.usage?.effort ?? this.getEffort(invocation),
+      },
+    }
   }
 
   protected buildEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
