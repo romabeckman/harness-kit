@@ -27,7 +27,15 @@ Normalize CRLF/CR to LF before counting Unicode characters.
 
 Generated or updated Markdown has a **20,000-character maximum for the whole file**, including YAML frontmatter, fenced blocks, and all whitespace. Use the separate limit below for `docs/.digest.md`.
 
-If a feature document would exceed the limit after removing repetition and tightening prose, split it into two or more feature documents by coherent responsibility within the authorized scope. Name the owners and reconcile the routes, claims, and references that move. Each resulting file must meet the same limit. Keep one canonical owner per record. If the split falls outside scope, report the proposal and leave validation unresolved. For ADRs, follow the [document contract](references/DOCUMENT-CONTRACT.md) and the [architecture decomposition rules](references/ARCHITECTURE-RULES.md#size-limit--decomposition-rules).
+Before writing an update that would put a feature document over the limit, decide in this order.
+
+1. **Measure.** Count the projected whole file with the update and any `## RED guidance` included. Use the normalization above for the whole file and for section counts. Record the excess and the sizes of sections that could be compacted or moved.
+2. **Compact once.** Remove repeated descriptions, recaps, and equivalent examples. Tighten prose and replace duplicated details with verified references to their canonical owners. Preserve requirements, conditions, exceptions, IDs, evidence locators, uncertainty, and every complete validated guidance object. Recount and keep a single document if it fits.
+3. **Plan a split if still over.** Find a coherent boundary to split it into two or more feature documents. State in one sentence which responsibility stays and which moves. Move a coherent set of requirements, related decisions, implementation details, and evidence, keeping each requirement with its supporting evidence. Check whether an existing canonical owner can take the set before creating a document.
+4. **Check the split before writing.** Simulate the resulting files with their required sections, routing, and references. Consider only authorized splits that keep every resulting file within the limit and make moved content discoverable through the macro graph. Among them, prefer the split that changes the fewest routes and references. Keep one canonical owner per record and reconcile affected routes and references. For a RED handoff, keep `## RED guidance` in the handoff destination and verify it through the route TDD uses.
+5. **Report the decision.** Record in the working ledger and delivery summary the projected size, size after compaction, decision, and responsibility moved, if any. If no coherent, authorized split fits, report the remaining excess and what prevents reduction, leave validation unresolved, and keep any handoff pending. If the complete validated guidance and required feature structure alone exceed the limit, identify the guidance storage contract as the blocker.
+
+For ADRs, follow the [document contract](references/DOCUMENT-CONTRACT.md) and the [architecture decomposition rules](references/ARCHITECTURE-RULES.md#size-limit--decomposition-rules).
 
 `docs/.digest.md` has a separate limit of **5,000 characters and fewer than 60 lines**, counting the entire file.
 

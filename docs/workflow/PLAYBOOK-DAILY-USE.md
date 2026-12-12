@@ -21,7 +21,8 @@ For interactive use, enter these commands in your AI coding tool with the Harnes
 
 | Need | Skill | Primary agent |
 | --- | --- | --- |
-| Initialize or update durable docs | `project-memory` | `software-architect` |
+| Initialize project memory or complete a partial setup | `memory-setup` | main agent coordinates setup |
+| Update or consolidate durable docs | `project-memory` | `software-architect` |
 | Refine business problems, outcomes, personas, and backlog | `pbb-design` | main agent conducts business refinement |
 | Refine technical scope, domain models, or cross-domain dependencies | `scope-refinement` | `software-architect` |
 | Convert a prototype into UI structure | `read-ui-prototype` | specification targets `developer-frontend` |
@@ -45,10 +46,13 @@ For interactive use, enter these commands in your AI coding tool with the Harnes
 ![Project Memory layers and Dream memory consolidation process](../assets/project-memory-dream-banner.png)
 
 ```text
-/harness-kit:project-memory
+/harness-kit:memory-setup
+/harness-kit:memory-setup Run in autonomous mode.
 ```
 
-Use for a new repository, a targeted documentation update, or requested memory consolidation. State the project path, selected documents or domain, desired outcome, allowed writes, and relevant evidence. For example:
+By default, `memory-setup` reads the repository and proposes the structure, coverage, and main routes of the project memory. Approve the proposal to start building, or request changes to review a revised proposal. When invoked by `autonomous-orchestrator` or explicitly asked to run in autonomous mode, it builds and validates in one run. Both modes use `project-memory` for construction and verification.
+
+For a targeted update or consolidation, invoke `/harness-kit:project-memory` directly. State the project path, selected documents or domain, desired outcome, allowed writes, and relevant evidence. For example:
 
 ```text
 Update project memory for <project-path>, limited to <feature/domain>.
@@ -62,13 +66,14 @@ Choose the review mode explicitly when maintenance extends beyond an ordinary co
 | --- | --- | --- |
 | Targeted (default) | A feature, document, or correction changed | Selected questions and affected references |
 | Consolidation | Memory needs reconciliation after observed changes or conflicts | Selected knowledge and its canonical owners |
-| Full review | A complete audit or regeneration is explicitly requested | Every ADR/feature in the authorized documentation scope |
+| Full review | A complete audit, enrichment, or regeneration is explicitly requested | Every ADR, feature, and business document in the authorized scope |
 
 Providing a directory does not request a full review. A read-only request produces findings without creating baselines or rewriting indexes. When initializing documentation, the expected baseline is:
 
 - `docs/README.md`
 - `docs/adr/ARCHITECTURE.md`
 - `docs/adr/TESTS.md`
+- `docs/business/intent.md`
 - `docs/.digest.md`
 - `docs/.graph.json`
 

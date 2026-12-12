@@ -68,7 +68,7 @@ The Foundation Triad forms a closed, self-sustaining loop that transforms raw re
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ 1. INITIALIZE MEMORY                                                        │
-│    `project-memory` scans repo → creates baseline ADRs & graph indexes       │
+│    `memory-setup` plans repo memory → `project-memory` builds and validates   │
 └──────────────────────────────────────┬──────────────────────────────────────┘
                                        │
                                        ▼
@@ -106,7 +106,8 @@ HarnessKit supports two primary ways to operate:
 
 ### Mode A: Interactive Pair-Programming (Human in the Driver's Seat)
 Invoke skills individually during daily development:
-* Run `/harness-kit:project-memory` when onboarding a repo or documenting architectural changes.
+* Run `/harness-kit:memory-setup` when onboarding a repo. Review and approve the proposed memory structure, or explicitly request autonomous mode to build in one run.
+* Run `/harness-kit:project-memory` for documentation updates and consolidation.
 * Run `/harness-kit:pbb-design` when turning an initial product or feature scope into a traceable Product Backlog.
 * Run `/harness-kit:scope-refinement` when planning a complex feature or breaking down a new business domain.
 * Run `/harness-kit:tdd-orchestrator` when executing test-first implementation for specific tasks.
@@ -236,6 +237,7 @@ hrns run
 | Category | Skill | Core Function |
 | --- | --- | --- |
 | **Foundation** | **[Project Memory](skills/project-memory/SKILL.md)** (`project-memory`) | Creates and maintains persistent technical documentation (`docs/adr/`, `.digest.md`, `.graph.json`). The agent's long-term memory. |
+| **Foundation** | **[Memory Setup](skills/memory-setup/SKILL.md)** (`memory-setup`) | Inspects a repository, proposes its memory structure, and builds it through Project Memory after approval or in autonomous mode. |
 | **Foundation** | **[PBB Design](skills/pbb-design/SKILL.md)** (`pbb-design`) | Turns initial scope into a `PBB-Contract: 2` Markdown backlog with evidence, commercial order, and decisions by PBI. |
 | **Foundation** | **[Scope Refinement](skills/scope-refinement/SKILL.md)** (`scope-refinement`) | DDD orchestrator. Maps Bounded Contexts, Aggregates, and Given-When-Then test scenarios before implementation. |
 | **Foundation** | **[TDD Orchestrator](skills/tdd-orchestrator/SKILL.md)** (`tdd-orchestrator`) | Enforces RED → GREEN → REFACTOR. Coordinates test-first implementation and quality gates. |
