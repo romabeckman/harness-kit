@@ -213,6 +213,18 @@ describe('ScopeReviewHandler', () => {
     expect(fsm.loadBootstrapConfig().scopeReview?.appliedReworks).toBe(1)
   })
 
+  it('publishes a validated batch when review memory starts with a UTF-8 BOM', async () => {
+    result = { status: 'INCOMPLETE', pendingGapIds: ['G01'], features: [supplement] }
+    invokeAgent.mockImplementationOnce(async invocation => {
+      const output = invocation.prompt!.match(/^Write the operational result directly to (.+?) as JSON/m)![1]
+      writeFileSync(output, JSON.stringify(result), 'utf8')
+      writeFileSync(join(productDir, 'SCOPE_REVIEW.md'), '\uFEFFPending-Gaps: ["G01"]\n\n# Scope review', 'utf8')
+      return { success: true, tokensUsed: 0, raw: '', session: { id: 'shared' } }
+    })
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.PLANNING)
+    expect(fsm.loadBacklog()[1]).toMatchObject({ domain: 'export', status: 'NOT_STARTED' })
+  })
+
   it.each([
     { ...supplement, domain: 'reports' },
     { ...supplement, objectives: 'x'.repeat(1001) },

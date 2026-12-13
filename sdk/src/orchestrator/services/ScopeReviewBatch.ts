@@ -38,7 +38,7 @@ function readGapIds(value: unknown): string[] {
 }
 
 export function validateScopeReviewMemory(memory: string | undefined, pendingGapIds: string[]): void {
-  const entries = memory?.split(/\r?\n/).filter(line => line.startsWith('Pending-Gaps:')) ?? []
+  const entries = memory?.replace(/^\uFEFF/, '').split(/\r?\n/).filter(line => line.startsWith('Pending-Gaps:')) ?? []
   if (memory === undefined && !pendingGapIds.length) return
   if (entries.length !== 1) throw new Error('Expected one Pending-Gaps line in scope review memory')
   const recorded = new Set(readGapIds(JSON.parse(entries[0].slice('Pending-Gaps:'.length))))

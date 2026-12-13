@@ -55,4 +55,11 @@ describe('scope review gap tracking', () => {
     expect(() => validateScopeReviewMemory('Pending-Gaps: []\nPending-Gaps: []', [])).toThrow()
     expect(() => validateScopeReviewMemory('Pending-Gaps: ["G02"]', ['G01'])).toThrow()
   })
+
+  it('accepts a UTF-8 BOM preceding the first pending-gaps line', () => {
+    const gaps = ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07']
+    const memory = '\uFEFFPending-Gaps: ["G01", "G02", "G03", "G04", "G05", "G06", "G07"]\n\n# Scope review'
+    expect(() => validateScopeReviewMemory(memory, gaps)).not.toThrow()
+    expect(() => validateScopeReviewMemory(memory, ['G01'])).toThrow(/disagrees/)
+  })
 })
