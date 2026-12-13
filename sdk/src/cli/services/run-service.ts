@@ -111,13 +111,17 @@ function createDefaultSandboxRuntime(parsed: ReturnType<typeof parseRunArgs>, pr
       : event.destination.host
     console.error(`Sandbox network blocked (${event.phase}): ${destination}`)
   }
-  let activeNetworkPolicy = new PhaseNetworkPolicy({ allowlist: explicitAllowlist, onBlock })
+  const onProxyFailure = (event: import("../../sandbox/PhaseNetworkPolicy").SandboxProxyFailureEvent) => {
+    new SandboxNetworkEventStore(projectRoot).recordProxyFailure(event)
+  }
+  let activeNetworkPolicy = new PhaseNetworkPolicy({ allowlist: explicitAllowlist, onBlock, onProxyFailure })
   let decidedRunner: SupportedCli | undefined
   let boundRunId: string | undefined
   const networkPolicy: IPhaseNetworkPolicy = {
     resolve: phase => activeNetworkPolicy.resolve(phase),
     authorize: (phase, destination) => activeNetworkPolicy.authorize(phase, destination),
     recordBlock: (phase, destination) => activeNetworkPolicy.recordBlock(phase, destination),
+    recordProxyFailure: (phase, reason) => activeNetworkPolicy.recordProxyFailure(phase, reason),
     bindRunId: runId => { boundRunId = runId; activeNetworkPolicy.bindRunId(runId) },
   }
   const selectedAuthNames = parsed.sandboxAuthEnv ?? []
@@ -139,7 +143,7 @@ function createDefaultSandboxRuntime(parsed: ReturnType<typeof parseRunArgs>, pr
       if (!Object.keys(env).length) return undefined
       if (!explicitAllowlist.length && decidedRunner !== runner) {
         // A runner change always resets prior permission before asking again.
-        activeNetworkPolicy = new PhaseNetworkPolicy({ allowlist: [], onBlock })
+        activeNetworkPolicy = new PhaseNetworkPolicy({ allowlist: [], onBlock, onProxyFailure })
         activeNetworkPolicy.bindRunId(boundRunId)
         decidedRunner = runner
         if (process.stdin.isTTY && process.stdout.isTTY) {
@@ -152,7 +156,7 @@ function createDefaultSandboxRuntime(parsed: ReturnType<typeof parseRunArgs>, pr
             default: false,
           })
           if (approved) {
-            activeNetworkPolicy = new PhaseNetworkPolicy({ allowlist: preset, onBlock })
+            activeNetworkPolicy = new PhaseNetworkPolicy({ allowlist: preset, onBlock, onProxyFailure })
             activeNetworkPolicy.bindRunId(boundRunId)
           }
         }

@@ -37,6 +37,13 @@ export interface IAuthHealthDiagnostics {
 
 export interface INetworkBlockDiagnostics {
   list(projectRoot: string, runId?: string, signal?: AbortSignal): Promise<readonly SafeNetworkBlock[]>
+  listProxyFailures?(projectRoot: string, runId?: string, signal?: AbortSignal): Promise<readonly SafeProxyFailure[]>
+}
+
+export interface SafeProxyFailure {
+  readonly phase: string
+  readonly reason: import('../types').SandboxProxyFailureReason
+  readonly occurredAt?: string
 }
 
 export interface SafeNetworkBlock {

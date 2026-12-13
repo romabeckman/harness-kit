@@ -1,8 +1,9 @@
 import { constants } from 'node:fs'
 import { closeSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, writeSync } from 'node:fs'
 import path from 'node:path'
-import type { SandboxNetworkBlockEvent } from '../PhaseNetworkPolicy'
-import type { INetworkBlockDiagnostics, SafeNetworkBlock } from './ports'
+import type { SandboxNetworkBlockEvent, SandboxProxyFailureEvent } from '../PhaseNetworkPolicy'
+import { PROXY_PHASES } from '../PhaseNetworkPolicy'
+import type { INetworkBlockDiagnostics, SafeNetworkBlock, SafeProxyFailure } from './ports'
 
 const EVENT_FILE = 'sandbox-network-events.jsonl'
 const MAX_FILE_BYTES = 1_000_000
@@ -14,6 +15,15 @@ export class SandboxNetworkEventStore implements INetworkBlockDiagnostics {
   record(event: SandboxNetworkBlockEvent): void {
     const safe = normalizeEvent(event)
     if (!safe) return
+    this.append(safe)
+  }
+
+  recordProxyFailure(event: SandboxProxyFailureEvent): void {
+    if (!isSafeProxyEvent({ ...event, schemaVersion: 1, kind: 'proxy-failure', occurredAt: new Date().toISOString() })) return
+    this.append({ schemaVersion: 1, kind: 'proxy-failure', phase: event.phase, reason: event.reason, ...(event.runId ? { runId: event.runId } : {}), occurredAt: new Date().toISOString() })
+  }
+
+  private append(safe: StoredNetworkEvent | StoredProxyFailure): void {
     try {
       const file = this.safeFilePath(true)
       try {
@@ -29,6 +39,22 @@ export class SandboxNetworkEventStore implements INetworkBlockDiagnostics {
         writeSync(descriptor, `${JSON.stringify(safe)}\n`, undefined, 'utf8')
       } finally { closeSync(descriptor) }
     } catch { /* Diagnostics must not change the network decision. */ }
+  }
+
+  async listProxyFailures(projectRoot: string, runId?: string): Promise<readonly SafeProxyFailure[]> {
+    if (path.resolve(projectRoot) !== path.resolve(this.projectRoot)) return []
+    try {
+      const lines = readFileSync(this.safeFilePath(false), 'utf8').split(/\r?\n/).filter(Boolean).slice(-MAX_LISTED_EVENTS)
+      const result: SafeProxyFailure[] = []
+      for (const line of lines) {
+        try {
+          const value: unknown = JSON.parse(line)
+          if (!isSafeProxyEvent(value) || runId && value.runId !== runId) continue
+          result.push({ phase: value.phase, reason: value.reason, occurredAt: value.occurredAt })
+        } catch { /* Invalid local event rows are ignored. */ }
+      }
+      return result
+    } catch { return [] }
   }
 
   async list(projectRoot: string, runId?: string): Promise<readonly SafeNetworkBlock[]> {
@@ -77,6 +103,25 @@ interface StoredNetworkEvent {
   readonly destination: { readonly host: string; readonly port?: number; readonly protocol?: 'tcp' | 'udp' }
   readonly reason: string
   readonly occurredAt: string
+}
+
+interface StoredProxyFailure {
+  readonly schemaVersion: 1
+  readonly kind: 'proxy-failure'
+  readonly runId?: string
+  readonly phase: string
+  readonly reason: import('../types').SandboxProxyFailureReason
+  readonly occurredAt: string
+}
+
+function isSafeProxyEvent(value: unknown): value is StoredProxyFailure {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const item = value as Partial<StoredProxyFailure>
+  return item.schemaVersion === 1 && item.kind === 'proxy-failure'
+    && typeof item.phase === 'string' && (PROXY_PHASES.has(item.phase) || item.phase === 'unknown')
+    && typeof item.reason === 'string' && ['start-failed', 'exited', 'audit-failed'].includes(item.reason)
+    && typeof item.occurredAt === 'string' && Number.isFinite(Date.parse(item.occurredAt))
+    && (item.runId === undefined || typeof item.runId === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(item.runId))
 }
 
 function normalizeEvent(event: SandboxNetworkBlockEvent): StoredNetworkEvent | null {

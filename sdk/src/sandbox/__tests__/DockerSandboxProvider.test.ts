@@ -17,6 +17,7 @@ class FakeDockerCommands implements IDockerCommandRunner {
     if (args[0] === 'network' && args[1] === 'create') return { exitCode: 0, stdout: `network-${++this.nextId}`, stderr: '' }
     if (args[0] === 'run' && args.includes('--network-alias')) return { exitCode: 0, stdout: 'proxy-container', stderr: '' }
     if (args[0] === 'run') return { exitCode: 0, stdout: `sandbox-${++this.nextId}`, stderr: '' }
+    if (args[0] === 'inspect' && args[2] === '{{.State.Running}}') return { exitCode: 0, stdout: 'true', stderr: '' }
     if (args[0] === 'logs') {
       return {
         exitCode: 0,
@@ -179,6 +180,150 @@ describe('DockerSandboxProvider', () => {
     expect(execCall.args.join(' ')).not.toContain('never-in-args')
     expect(execCall.options?.env?.OPENAI_API_KEY).toBe('never-in-args')
     expect(authorize).toHaveBeenCalledWith('development', { host: 'blocked.example', port: 443, protocol: 'tcp' })
+  })
+
+  it.each([true, false])('cleans up a failed proxy start only when ownership matches: %s', async owned => {
+    class FailedStart extends FakeDockerCommands {
+      ownership = ''
+      override async run(args: readonly string[], options?: DockerCommandOptions): Promise<DockerCommandOutput> {
+        if (args[0] === 'run' && args.includes('--network-alias')) {
+          this.calls.push({ args, options })
+          this.ownership = args.find(arg => arg.startsWith('com.harnesskit.proxy-attempt='))?.split('=')[1] ?? ''
+          return { exitCode: 1, stdout: '', stderr: 'name collision' }
+        }
+        if (args[0] === 'inspect' && args[2]?.includes('.Config.Labels')) {
+          this.calls.push({ args, options })
+          return { exitCode: 0, stdout: `${'a'.repeat(64)} ${owned ? this.ownership : 'foreign'}`, stderr: '' }
+        }
+        return super.run(args, options)
+      }
+    }
+    const commands = new FailedStart()
+    const recordProxyFailure = vi.fn()
+    const policy: IPhaseNetworkPolicy = { resolve: () => [], authorize: () => ({ allowed: false, phase: 'development', destination: '' }), recordProxyFailure }
+    await expect(new DockerSandboxProvider(commands).exec(
+      { id: 'sandbox', projectId: 'p', containerRoot: '/workspace', networkName: 'net', image: 'test' },
+      'codex', [], { cwd: '/workspace', env: {}, timeoutMs: 1000, phase: 'development' }, policy,
+    )).rejects.toMatchObject({ code: SandboxExecutionErrorCode.SANDBOX_START_FAILED })
+    expect(commands.ownership).not.toBe('')
+    expect(commands.calls.some(call => call.args[0] === 'rm' && call.args.includes('a'.repeat(64)))).toBe(owned)
+    expect(commands.calls.filter(call => call.args[0] === 'rm').every(call => call.args.includes('a'.repeat(64)))).toBe(true)
+    expect(recordProxyFailure).toHaveBeenCalledWith('development', 'start-failed')
+  })
+
+  it('retains the proxy through the final audit and retries transient log failures', async () => {
+    class TransientLogs extends FakeDockerCommands {
+      logCalls = 0
+      override async run(args: readonly string[], options?: DockerCommandOptions): Promise<DockerCommandOutput> {
+        if (args[0] === 'logs' && ++this.logCalls === 2) {
+          this.calls.push({ args, options })
+          return { exitCode: 1, stdout: '', stderr: 'sensitive daemon detail' }
+        }
+        return super.run(args, options)
+      }
+    }
+    const commands = new TransientLogs()
+    const policy: IPhaseNetworkPolicy = { resolve: () => [], authorize: () => ({ allowed: false, phase: 'development', destination: '' }) }
+    await new DockerSandboxProvider(commands).exec(
+      { id: 'sandbox', projectId: 'p', containerRoot: '/workspace', networkName: 'net', image: 'test' },
+      'codex', [], { cwd: '/workspace', env: {}, timeoutMs: 1000, phase: 'development' }, policy,
+    )
+    const start = commands.calls.find(call => call.args[0] === 'run' && call.args.includes('--network-alias'))!
+    expect(start.args).not.toContain('--rm')
+    expect(commands.logCalls).toBe(3)
+    expect(commands.calls.findIndex(call => call.args[0] === 'rm' && call.args.includes('proxy-container')))
+      .toBeGreaterThan(commands.calls.map(call => call.args[0]).lastIndexOf('logs'))
+  })
+
+  it('fails closed when the proxy has stopped even if its ready marker remains in the logs', async () => {
+    class StoppedProxy extends FakeDockerCommands {
+      override async run(args: readonly string[], options?: DockerCommandOptions): Promise<DockerCommandOutput> {
+        if (args[0] === 'inspect' && args[2] === '{{.State.Running}}') {
+          this.calls.push({ args, options })
+          return { exitCode: 0, stdout: 'false', stderr: '' }
+        }
+        return super.run(args, options)
+      }
+    }
+    const commands = new StoppedProxy()
+    const policy: IPhaseNetworkPolicy = { resolve: () => [], authorize: () => ({ allowed: false, phase: 'development', destination: '' }) }
+    await expect(new DockerSandboxProvider(commands).exec(
+      { id: 'sandbox', projectId: 'p', containerRoot: '/workspace', networkName: 'net', image: 'test' },
+      'codex', [], { cwd: '/workspace', env: {}, timeoutMs: 1000, phase: 'development' }, policy,
+    )).rejects.toMatchObject({ code: SandboxExecutionErrorCode.SANDBOX_START_FAILED })
+    expect(commands.calls.some(call => call.args[0] === 'exec')).toBe(false)
+    expect(commands.calls.some(call => call.args[0] === 'rm' && call.args.includes('proxy-container'))).toBe(true)
+  })
+
+  it('fails closed when the proxy exits during agent execution', async () => {
+    class ProxyExits extends FakeDockerCommands {
+      checks = 0
+      override async run(args: readonly string[], options?: DockerCommandOptions): Promise<DockerCommandOutput> {
+        if (args[0] === 'inspect' && args[2] === '{{.State.Running}}') {
+          this.calls.push({ args, options })
+          return { exitCode: 0, stdout: ++this.checks === 1 ? 'true' : 'false', stderr: '' }
+        }
+        return super.run(args, options)
+      }
+    }
+    const commands = new ProxyExits()
+    const recordProxyFailure = vi.fn()
+    const policy: IPhaseNetworkPolicy = { resolve: () => [], authorize: () => ({ allowed: false, phase: 'development', destination: '' }), recordProxyFailure }
+    await expect(new DockerSandboxProvider(commands).exec(
+      { id: 'sandbox', projectId: 'p', containerRoot: '/workspace', networkName: 'net', image: 'test' },
+      'codex', [], { cwd: '/workspace', env: {}, timeoutMs: 1000, phase: 'development' }, policy,
+    )).rejects.toMatchObject({ code: SandboxExecutionErrorCode.SANDBOX_EXEC_FAILED })
+    expect(recordProxyFailure).toHaveBeenCalledWith('development', 'exited')
+    expect(commands.calls.some(call => call.args[0] === 'rm' && call.args.includes('proxy-container'))).toBe(true)
+  })
+
+  it('preserves the original timeout when final audit logs cannot be read', async () => {
+    class FailedAudit extends FakeDockerCommands {
+      logCalls = 0
+      override async run(args: readonly string[], options?: DockerCommandOptions): Promise<DockerCommandOutput> {
+        if (args[0] === 'logs' && ++this.logCalls > 1) {
+          this.calls.push({ args, options })
+          throw new Error('sensitive daemon detail')
+        }
+        return super.run(args, options)
+      }
+    }
+    const commands = new FailedAudit()
+    commands.execFailure = new SandboxExecutionError(SandboxExecutionErrorCode.SANDBOX_TIMEOUT, 'timed out')
+    const policy: IPhaseNetworkPolicy = { resolve: () => [], authorize: () => ({ allowed: false, phase: 'development', destination: '' }) }
+    await expect(new DockerSandboxProvider(commands).exec(
+      { id: 'sandbox', projectId: 'p', containerRoot: '/workspace', networkName: 'net', image: 'test' },
+      'codex', [], { cwd: '/workspace', env: {}, timeoutMs: 1000, phase: 'development' }, policy,
+    )).rejects.toMatchObject({ code: SandboxExecutionErrorCode.SANDBOX_TIMEOUT, message: 'timed out' })
+    expect(commands.calls.some(call => call.args[0] === 'rm' && call.args.includes('proxy-container'))).toBe(true)
+  })
+
+  it('reports audit failure while preserving a nonzero agent result without leaking logs', async () => {
+    class FailedAudit extends FakeDockerCommands {
+      logCalls = 0
+      override async run(args: readonly string[], options?: DockerCommandOptions): Promise<DockerCommandOutput> {
+        if (args[0] === 'logs' && ++this.logCalls > 1) {
+          this.calls.push({ args, options })
+          return { exitCode: 1, stdout: 'secret', stderr: 'secret' }
+        }
+        if (args[0] === 'exec') {
+          this.calls.push({ args, options })
+          return { exitCode: 42, stdout: 'agent output', stderr: 'agent failed' }
+        }
+        return super.run(args, options)
+      }
+    }
+    const commands = new FailedAudit()
+    const recordProxyFailure = vi.fn()
+    const policy: IPhaseNetworkPolicy = { resolve: () => [], authorize: () => ({ allowed: false, phase: 'development', destination: '' }), recordProxyFailure }
+    const result = await new DockerSandboxProvider(commands).exec(
+      { id: 'sandbox', projectId: 'p', containerRoot: '/workspace', networkName: 'net', image: 'test' },
+      'codex', [], { cwd: '/workspace', env: {}, timeoutMs: 1000, phase: 'development' }, policy,
+    )
+    expect(result).toEqual({ exitCode: 42, stdout: 'agent output', stderr: 'agent failed' })
+    expect(recordProxyFailure).toHaveBeenCalledWith('development', 'audit-failed')
+    expect(JSON.stringify(recordProxyFailure.mock.calls)).not.toContain('secret')
+    expect(commands.logCalls).toBe(4)
   })
 
   it('U09: maps original project paths into only that staged container root', () => {

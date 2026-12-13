@@ -124,6 +124,9 @@ The CLI typically prints the message text. The table uses variable names or elli
 | `Sandbox image preparation failed after configuration recovery.` or an image compatibility error | Check the base and component images, required runtime versions, selected runner binary, and Node.js. If the CLI starts and fails on an unknown flag, check the vendor CLI version against the runner adapter. |
 | `No runner-scoped sandbox authentication grant is available.` | Set a valid credential for the selected runner in the current terminal and pass its name with `--sandbox-auth-env`. Refresh expired grants before resuming. |
 | `Sandbox network blocked (phase): destination` | Read the actual phase and destination in the message or run `diagnose`. Add a rule only if that phase needs the destination. |
+| `Sanitized sandbox network events could not be verified.` | Run `hrns sandbox diagnose --run run-id`. A `proxy-audit-failed` entry means the SDK could not verify the proxy's logs or state. Check Docker health before retrying. |
+| `proxy-start-failed` or `proxy-exited` in diagnostics | Check whether Docker can start the phase proxy and keep it running. If the agent also failed, use its original error alongside the recorded proxy status. |
+| Only `.harness-kit` appears in `/workspace` during initial bootstrap | Compare the project source with the staged copy. A fresh project may have no application files yet. The host maintains orchestration state under `docs/product` separately. |
 | `Invalid --sandbox-allow value. Use phase=https://host[:port].` | Check the equals sign, scheme, and host. Use a separate flag for each rule. |
 | `Runner "…" is not supported in F001 sandbox mode.` | Select one of the four runners in the credential table. |
 | `The requested Git reference could not be resolved in the selected local repository.` | Verify that the ref resolves to a commit in the selected project's local repository. |

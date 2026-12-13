@@ -56,8 +56,11 @@ export interface IPhaseNetworkPolicy {
   resolve(phase: SandboxPhase): readonly SandboxNetworkDestination[]
   authorize(phase: SandboxPhase, destination: SandboxNetworkDestination): SandboxNetworkDecision
   recordBlock?(phase: SandboxPhase, destination: SandboxNetworkDestination): void
+  recordProxyFailure?(phase: SandboxPhase, reason: SandboxProxyFailureReason): void
   bindRunId?(runId?: string): void
 }
+
+export type SandboxProxyFailureReason = 'start-failed' | 'exited' | 'audit-failed'
 
 export interface ISandboxAuthBroker {
   prepare(runner: SupportedCli): Promise<SandboxAuthGrant>

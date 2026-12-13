@@ -6,6 +6,19 @@ import { SandboxLogRedactor } from '../SandboxLogRedactor'
 describe('SandboxDiagnosticsService', () => {
   const summary = { projectRoot: '/tmp/project', projectId: 'project-1', runId: 'run-1', provider: 'docker' as const, state: 'pending' as const, manifestHealth: 'valid' as const, pendingWork: true, containerId: 'a'.repeat(64) }
 
+  it('reports proxy failures distinctly from blocked destinations', async () => {
+    const docker = { diagnose: async () => ({ state: 'ready' as const }) }
+    const auth = { inspect: async () => 'available' as const }
+    const network: INetworkBlockDiagnostics = {
+      list: async () => [],
+      listProxyFailures: async (_root, runId) => runId === 'run-1' ? [{ phase: 'development', reason: 'start-failed' }] : [],
+    }
+    const resources: IDockerResourceInventory = { listCandidates: async () => [], inspect: async () => null, logs: async () => '', removeOwned: async () => undefined }
+    const result = await new SandboxDiagnosticsService(docker, auth, network, resources).diagnose('/tmp/project', summary)
+    expect(result).toContainEqual(expect.objectContaining({ category: 'network', status: 'proxy-start-failed', phase: 'development' }))
+    expect(result).not.toContainEqual(expect.objectContaining({ status: 'no-recorded-blocks' }))
+  })
+
   it('U07 distinguishes missing Docker CLI, daemon and permissions without installing software', async () => {
     for (const state of ['missing-cli', 'daemon-unavailable', 'permission-error'] as const) {
       const dockerHealth = { diagnose: vi.fn(async () => ({ state })) }

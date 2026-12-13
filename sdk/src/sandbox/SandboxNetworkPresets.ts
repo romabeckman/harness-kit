@@ -8,7 +8,7 @@ const RUNNER_API_HOSTS: Readonly<Record<SupportedCli, readonly string[]>> = {
   'antigravity-cli': ['generativelanguage.googleapis.com'],
 }
 
-const AGENT_PHASES = [
+export const AGENT_PHASES = [
   'configuration', 'refinement_questions', 'refinement_consolidation', 'bootstrap',
   'bootstrap_project_memory', 'planning', 'implementation', 'review_tl', 'review_adv',
   'memory', 'deploy_message',

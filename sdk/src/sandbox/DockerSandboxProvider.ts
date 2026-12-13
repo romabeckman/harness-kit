@@ -130,8 +130,44 @@ function hostName(h){return String(h||'').replace(/^\[|\]$/g,'').replace(/\.$/,'
 function permitted(h,p){const n=hostName(h);return allowed.some(x=>hostName(x.host)===n&&x.port===p&&x.protocol==='tcp')}
 function blocked(h,p){process.stdout.write(JSON.stringify({type:'SandboxNetworkBlocked',phase,destination:{host:hostName(h),port:p,protocol:'tcp'}})+'\n')}
 function target(u){try{const x=new URL(u);const p=Number(x.port||((x.protocol==='https:')?'443':'80'));if(!['http:','https:'].includes(x.protocol)||!p)return null;return {host:hostName(x.hostname),port:p,path:x.pathname+x.search}}catch{return null}}
-const server=http.createServer((req,res)=>{const t=target(req.url);if(!t){res.writeHead(400).end();return}if(!permitted(t.host,t.port)){blocked(t.host,t.port);res.writeHead(403).end('Destination denied by sandbox policy');return}const headers={...req.headers};delete headers['proxy-authorization'];delete headers['proxy-connection'];const out=http.request({hostname:t.host,port:t.port,method:req.method,path:t.path,headers},r=>{res.writeHead(r.statusCode||502,r.headers);r.pipe(res)});out.on('error',()=>{if(!res.headersSent)res.writeHead(502).end()});req.pipe(out)});
-server.on('connect',(req,client,head)=>{const t=target('https://'+req.url);if(!t||!/^\[?[a-z0-9:.\-]+\]?:[0-9]{1,5}$/i.test(req.url)){client.end('HTTP/1.1 400 Bad Request\r\n\r\n');return}if(!permitted(t.host,t.port)){blocked(t.host,t.port);client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return}const out=net.connect(t.port,t.host,()=>{client.write('HTTP/1.1 200 Connection Established\r\n\r\n');if(head.length)out.write(head);client.pipe(out);out.pipe(client)});out.on('error',()=>client.end('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n'))});
+const server=http.createServer((req,res)=>{
+  req.on('error',()=>{});
+  res.on('error',()=>{});
+  const t=target(req.url);
+  if(!t){res.writeHead(400).end();return}
+  if(!permitted(t.host,t.port)){blocked(t.host,t.port);res.writeHead(403).end('Destination denied by sandbox policy');return}
+  const headers={...req.headers};
+  delete headers['proxy-authorization'];
+  delete headers['proxy-connection'];
+  const out=http.request({hostname:t.host,port:t.port,method:req.method,path:t.path,headers},r=>{
+    r.on('error',()=>res.destroy());
+    res.writeHead(r.statusCode||502,r.headers);
+    r.pipe(res);
+  });
+  out.on('error',()=>{if(!res.headersSent&&!res.destroyed)res.writeHead(502).end();else res.destroy()});
+  req.on('aborted',()=>out.destroy());
+  res.on('close',()=>out.destroy());
+  req.pipe(out);
+});
+server.on('connect',(req,client,head)=>{
+  let out,established=false;
+  client.on('error',()=>{if(out)out.destroy()});
+  client.on('close',()=>{if(out)out.destroy()});
+  const t=target('https://'+req.url);
+  if(!t||!/^\[?[a-z0-9:.\-]+\]?:[0-9]{1,5}$/i.test(req.url)){client.end('HTTP/1.1 400 Bad Request\r\n\r\n');return}
+  if(!permitted(t.host,t.port)){blocked(t.host,t.port);client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return}
+  out=net.connect(t.port,t.host,()=>{
+    established=true;
+    client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+    if(head.length)out.write(head);
+    client.pipe(out);
+    out.pipe(client);
+  });
+  out.on('error',()=>{
+    if(established)client.destroy();
+    else if(!client.destroyed)client.end('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n');
+  });
+});
 server.listen(proxyPort,'0.0.0.0',()=>process.stdout.write('HARNESS_PROXY_READY\n'));
 `
 
@@ -325,27 +361,38 @@ export class DockerSandboxProvider {
     if (!isPathWithin(context.cwd, sandbox.containerRoot)) {
       throw new SandboxExecutionError(SandboxExecutionErrorCode.PATH_OUTSIDE_ROOT, 'Agent working directory is outside its project sandbox.')
     }
-    const proxyName = `harness-egress-${randomUUID().slice(0, 12)}`
+    const proxyAttempt = randomUUID()
+    const proxyName = `harness-egress-${proxyAttempt.slice(0, 12)}`
     const phase = context.phase && /^[a-zA-Z0-9:_-]{1,64}$/.test(context.phase) ? context.phase : 'unknown'
     const allowlist = networkPolicy.resolve(phase)
-    const proxy = await this.commands.run([
-      'run', '-d', '--rm', '--name', proxyName,
-      '--network', sandbox.networkName,
-      '--network-alias', 'harness-egress',
-      '--cap-drop', 'ALL',
-      '--security-opt', 'no-new-privileges:true',
-      '--pids-limit', '64',
-      '--env', `HARNESS_PROXY_PHASE=${phase}`,
-      '--env', `HARNESS_PROXY_ALLOWLIST=${JSON.stringify(allowlist)}`,
-      '--env', 'HARNESS_PROXY_PORT=3128',
-      '--env', 'HTTP_PROXY=', '--env', 'HTTPS_PROXY=', '--env', 'ALL_PROXY=',
-      '--env', 'http_proxy=', '--env', 'https_proxy=', '--env', 'all_proxy=', '--env', 'NO_PROXY=', '--env', 'no_proxy=',
-      '--env', 'NODE_USE_ENV_PROXY=0',
-      '--entrypoint', 'node',
-      sandbox.image,
-      '-e', SANDBOX_PROXY_SOURCE,
-    ], { timeoutMs: 30_000 })
+    let proxy: DockerCommandOutput
+    try {
+      proxy = await this.commands.run([
+        'run', '-d', '--name', proxyName,
+        '--label', `com.harnesskit.proxy-attempt=${proxyAttempt}`,
+        '--network', sandbox.networkName,
+        '--network-alias', 'harness-egress',
+        '--cap-drop', 'ALL',
+        '--security-opt', 'no-new-privileges:true',
+        '--pids-limit', '64',
+        '--env', `HARNESS_PROXY_PHASE=${phase}`,
+        '--env', `HARNESS_PROXY_ALLOWLIST=${JSON.stringify(allowlist)}`,
+        '--env', 'HARNESS_PROXY_PORT=3128',
+        '--env', 'HTTP_PROXY=', '--env', 'HTTPS_PROXY=', '--env', 'ALL_PROXY=',
+        '--env', 'http_proxy=', '--env', 'https_proxy=', '--env', 'all_proxy=', '--env', 'NO_PROXY=', '--env', 'no_proxy=',
+        '--env', 'NODE_USE_ENV_PROXY=0',
+        '--entrypoint', 'node',
+        sandbox.image,
+        '-e', SANDBOX_PROXY_SOURCE,
+      ], { timeoutMs: 30_000 })
+    } catch {
+      networkPolicy.recordProxyFailure?.(phase, 'start-failed')
+      await this.removeOwnedFailedProxy(proxyName, proxyAttempt)
+      throw new SandboxExecutionError(SandboxExecutionErrorCode.SANDBOX_START_FAILED, 'Docker could not start the phase network policy proxy.')
+    }
     if (proxy.exitCode !== 0 || !proxy.stdout.trim()) {
+      networkPolicy.recordProxyFailure?.(phase, 'start-failed')
+      await this.removeOwnedFailedProxy(proxyName, proxyAttempt)
       throw new SandboxExecutionError(
         SandboxExecutionErrorCode.SANDBOX_START_FAILED,
         'Docker could not start the phase network policy proxy.',
@@ -353,6 +400,10 @@ export class DockerSandboxProvider {
       )
     }
     const proxyId = proxy.stdout.trim().split(/\s+/)[0]
+    let result: AgentProcessOutput | undefined
+    let executionError: unknown
+    let failed = false
+    let proxyReady = false
     try {
       const externalNetwork = await this.commands.run(['network', 'connect', 'bridge', proxyId], { timeoutMs: 15_000 })
       if (externalNetwork.exitCode !== 0) {
@@ -363,6 +414,7 @@ export class DockerSandboxProvider {
         )
       }
       await this.waitForProxy(proxyId)
+      proxyReady = true
 
       const envArgs: string[] = []
       const childEnvironment = { ...context.env, ...(context.runnerAuthEnv ?? {}) }
@@ -377,7 +429,7 @@ export class DockerSandboxProvider {
       envArgs.push('--env', `http_proxy=${proxyUrl}`, '--env', `https_proxy=${proxyUrl}`)
       envArgs.push('--env', `ALL_PROXY=${proxyUrl}`, '--env', `all_proxy=${proxyUrl}`)
       envArgs.push('--env', 'NO_PROXY=localhost,127.0.0.1,::1', '--env', 'no_proxy=localhost,127.0.0.1,::1')
-      return await this.commands.run([
+      result = await this.commands.run([
         'exec', ...(context.stdin === undefined ? [] : ['-i']),
         '--workdir', context.cwd,
         ...envArgs,
@@ -392,27 +444,60 @@ export class DockerSandboxProvider {
         env: childEnvironment,
       })
     } catch (error) {
+      failed = true
+      executionError = error
+      if (!proxyReady) networkPolicy.recordProxyFailure?.(phase, 'start-failed')
       if (error instanceof SandboxExecutionError && [
         SandboxExecutionErrorCode.SANDBOX_ABORTED,
         SandboxExecutionErrorCode.SANDBOX_TIMEOUT,
       ].includes(error.code)) {
-        await this.terminateInterruptedExec(sandbox)
-      }
-      throw error
-    } finally {
-      try {
-        await this.collectBlockedDestinations(proxyId, phase, networkPolicy)
-      } finally {
-        await this.commands.run(['rm', '--force', proxyId], { timeoutMs: 15_000 }).catch(() => undefined)
+        try { await this.terminateInterruptedExec(sandbox) }
+        catch (terminationError) {
+          executionError = new SandboxExecutionError(error.code, error.message, error.guidance, {
+            cause: new AggregateError([error, terminationError], 'The interrupted sandbox could not be safely reset.'),
+          })
+        }
       }
     }
+
+    let auditError: unknown
+    try {
+      if (proxyReady) await this.collectBlockedDestinations(proxyId, phase, networkPolicy)
+    } catch (error) {
+      auditError = error
+    } finally {
+      await this.commands.run(['rm', '--force', proxyId], { timeoutMs: 15_000 }).catch(() => undefined)
+    }
+    if (failed) throw executionError
+    if (result && result.exitCode !== 0) return result
+    if (auditError) throw auditError
+    return result!
+  }
+
+  private async removeOwnedFailedProxy(proxyName: string, proxyAttempt: string): Promise<void> {
+    try {
+      const inspected = await this.commands.run([
+        'inspect', '--format', '{{.Id}} {{index .Config.Labels "com.harnesskit.proxy-attempt"}}', proxyName,
+      ], { timeoutMs: 15_000 })
+      const [id, label] = inspected.stdout.trim().split(/\s+/)
+      if (inspected.exitCode === 0 && /^[a-f0-9]{64}$/.test(id) && label === proxyAttempt) {
+        await this.commands.run(['rm', '--force', id], { timeoutMs: 15_000 })
+      }
+    } catch { /* Cleanup is best effort; never remove an unverified container. */ }
   }
 
   private async waitForProxy(proxyId: string): Promise<void> {
     for (let attempt = 0; attempt < 30; attempt++) {
-      const logs = await this.commands.run(['logs', proxyId], { timeoutMs: 3_000 })
-      if (logs.stdout.includes('HARNESS_PROXY_READY')) return
-      if (logs.exitCode !== 0) break
+      let logs: DockerCommandOutput | undefined
+      try { logs = await this.commands.run(['logs', proxyId], { timeoutMs: 3_000 }) }
+      catch { /* Retry transient Docker errors. */ }
+      if (logs?.exitCode === 0 && logs.stdout.includes('HARNESS_PROXY_READY')) {
+        let state: DockerCommandOutput | undefined
+        try { state = await this.commands.run(['inspect', '--format', '{{.State.Running}}', proxyId], { timeoutMs: 5_000 }) }
+        catch { /* Retry transient Docker errors. */ }
+        if (state?.exitCode === 0 && state.stdout.trim() === 'true') return
+        if (state?.exitCode === 0 && state.stdout.trim() === 'false') break
+      }
       await new Promise(resolve => setTimeout(resolve, 100))
     }
     throw new SandboxExecutionError(SandboxExecutionErrorCode.SANDBOX_START_FAILED, 'The phase network policy proxy did not become ready.')
@@ -437,19 +522,26 @@ export class DockerSandboxProvider {
   }
 
   private async collectBlockedDestinations(proxyId: string, phase: string, policy: IPhaseNetworkPolicy): Promise<void> {
-    let logs: DockerCommandOutput
-    try {
-      logs = await this.commands.run(['logs', proxyId], { timeoutMs: 5_000 })
-    } catch (error) {
-      throw new SandboxExecutionError(
-        SandboxExecutionErrorCode.NETWORK_BLOCKED,
-        'Sanitized sandbox network events could not be read.',
-        undefined,
-        { cause: error },
-      )
+    let logs: DockerCommandOutput | undefined
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const candidate = await this.commands.run(['logs', proxyId], { timeoutMs: 5_000 })
+        if (candidate.exitCode === 0 && candidate.stdout.includes('HARNESS_PROXY_READY')) {
+          logs = candidate
+          break
+        }
+      } catch { /* Retry without exposing Docker output. */ }
     }
-    if (logs.exitCode !== 0 || !logs.stdout.includes('HARNESS_PROXY_READY')) {
-      throw new SandboxExecutionError(SandboxExecutionErrorCode.NETWORK_BLOCKED, 'Sanitized sandbox network events could not be verified.')
+    if (!logs) {
+      policy.recordProxyFailure?.(phase, 'audit-failed')
+      throw new SandboxExecutionError(SandboxExecutionErrorCode.SANDBOX_EXEC_FAILED, 'Sanitized sandbox network events could not be verified.')
+    }
+    let running: DockerCommandOutput | undefined
+    try { running = await this.commands.run(['inspect', '--format', '{{.State.Running}}', proxyId], { timeoutMs: 5_000 }) }
+    catch { /* Fail closed without exposing Docker output. */ }
+    if (!running || running.exitCode !== 0 || running.stdout.trim() !== 'true') {
+      policy.recordProxyFailure?.(phase, running?.exitCode === 0 && running.stdout.trim() === 'false' ? 'exited' : 'audit-failed')
+      throw new SandboxExecutionError(SandboxExecutionErrorCode.SANDBOX_EXEC_FAILED, 'The phase network policy proxy could not be verified as running.')
     }
     for (const line of logs.stdout.split(/\r?\n/)) {
       try {

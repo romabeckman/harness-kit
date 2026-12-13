@@ -5,8 +5,10 @@ import type {
   SandboxNetworkDecision,
   SandboxNetworkDestination,
   SandboxPhase,
+  SandboxProxyFailureReason,
 } from './types'
 import { SandboxExecutionError, SandboxExecutionErrorCode } from './errors'
+import { AGENT_PHASES } from './SandboxNetworkPresets'
 
 export type NetworkBlockReason = 'no-phase-policy' | 'destination-not-allowed' | 'invalid-destination' | 'blocked'
 
@@ -27,7 +29,16 @@ export interface PhaseNetworkPolicyOptions {
   readonly allowlist: readonly PhaseNetworkAllowlist[]
   /** Receives only a normalized destination tuple; credentials, paths, and queries are omitted. */
   readonly onBlock?: (event: SandboxNetworkBlockEvent) => void
+  readonly onProxyFailure?: (event: SandboxProxyFailureEvent) => void
 }
+
+export interface SandboxProxyFailureEvent {
+  readonly phase: string
+  readonly reason: SandboxProxyFailureReason
+  readonly runId?: string
+}
+
+export const PROXY_PHASES: ReadonlySet<string> = new Set([...AGENT_PHASES, 'development', 'review'])
 
 interface NormalizedDestination {
   readonly tuple: SandboxNetworkDestination
@@ -102,6 +113,14 @@ export class PhaseNetworkPolicy implements IPhaseNetworkPolicy {
       destination: normalized?.tuple ?? INVALID_DESTINATION,
       reason: normalized ? 'blocked' : 'invalid-destination',
     })
+  }
+
+  recordProxyFailure(phase: SandboxPhase, reason: SandboxProxyFailureReason): void {
+    if (!['start-failed', 'exited', 'audit-failed'].includes(reason)) return
+    const safePhase = typeof phase === 'string' && PROXY_PHASES.has(phase.toLowerCase()) ? phase.toLowerCase() : 'unknown'
+    try {
+      this.options.onProxyFailure?.(Object.freeze({ phase: safePhase, reason, ...(this.runId ? { runId: this.runId } : {}) }))
+    } catch { /* Diagnostics must not replace the execution failure. */ }
   }
 
   private emitBlock(event: SandboxNetworkBlockEvent): void {

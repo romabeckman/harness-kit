@@ -84,7 +84,7 @@ describe('F001 sandbox execution E2E', () => {
       const proxyStarts = dockerCommands.calls.filter(call => call.args[0] === 'run' && call.args.includes('--network-alias'))
       const proxyConnections = dockerCommands.calls.filter(call => call.args[0] === 'network' && call.args[1] === 'connect' && call.args[2] === 'bridge')
       const proxyLogs = dockerCommands.calls.filter(call => call.args[0] === 'logs')
-      // `--rm` proxies may be removed by ID before their generated names can be observed.
+      for (const start of proxyStarts) expect(start.args).not.toContain('--rm')
       const proxyRemovals = dockerCommands.calls.filter(call => call.args[0] === 'rm' && call.args[1] === '--force')
       expect(proxyStarts).toHaveLength(2)
       expect(proxyConnections).toHaveLength(2)
@@ -96,9 +96,12 @@ describe('F001 sandbox execution E2E', () => {
         expect(proxyConnections.filter(call => call.args[3] === proxyId)).toHaveLength(1)
         const containerLogs = proxyLogs.filter(call => call.args[1] === proxyId)
         expect(containerLogs.length).toBeGreaterThanOrEqual(2)
-        expect(containerLogs.length).toBeLessThanOrEqual(31)
+        // Up to 30 readiness checks and three attempts at reading the final audit.
+        expect(containerLogs.length).toBeLessThanOrEqual(33)
         expect(containerLogs.some(call => call.stdout.includes('HARNESS_PROXY_READY'))).toBe(true)
         expect(proxyRemovals.filter(call => call.args[2] === proxyId)).toHaveLength(1)
+        const removal = proxyRemovals.find(call => call.args[2] === proxyId)!
+        expect(dockerCommands.calls.indexOf(removal)).toBeGreaterThan(dockerCommands.calls.indexOf(containerLogs.at(-1)!))
       }
 
       const proxyLifecycleCalls = [...proxyStarts, ...proxyConnections, ...proxyLogs, ...proxyRemovals]

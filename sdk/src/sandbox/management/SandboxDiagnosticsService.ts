@@ -34,11 +34,16 @@ export class SandboxDiagnosticsService {
     }
     if (summary.manifestHealth !== 'valid') diagnostics.push({ category: 'manifest', status: summary.manifestHealth, guidance: 'Inspect recovery state before rebuilding or cleaning this run.' })
     const blocks = await this.networkEvents.list(projectRoot, summary.runId, signal)
+    const proxyFailures = await this.networkEvents.listProxyFailures?.(projectRoot, summary.runId, signal) ?? []
     for (const block of blocks) diagnostics.push({
       category: 'network', status: 'blocked', phase: safeText(block.phase, 64), destination: safeText(block.destination, 256),
       guidance: 'Review the phase-specific network allowlist. Management does not broaden network access.',
     })
-    if (blocks.length === 0) diagnostics.push({ category: 'network', status: 'no-recorded-blocks', guidance: 'No persisted blocked-destination events were found; this does not change network policy.' })
+    for (const failure of proxyFailures) diagnostics.push({
+      category: 'network', status: `proxy-${failure.reason}`, phase: safeText(failure.phase, 64),
+      guidance: 'Inspect sandbox proxy availability and retry the run.',
+    })
+    if (blocks.length === 0 && proxyFailures.length === 0) diagnostics.push({ category: 'network', status: 'no-recorded-blocks', guidance: 'No persisted blocked-destination events were found; this does not change network policy.' })
     return diagnostics
   }
 

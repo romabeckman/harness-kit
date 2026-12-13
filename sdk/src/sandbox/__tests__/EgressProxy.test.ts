@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { createServer, get, type Server } from 'node:http'
+import { createServer, get } from 'node:http'
 import { once } from 'node:events'
+import { connect, createServer as createTcpServer, type Server } from 'node:net'
 import { describe, expect, it } from 'vitest'
 import { SANDBOX_PROXY_SOURCE } from '../DockerSandboxProvider'
 
@@ -11,6 +12,46 @@ interface RunningProxy {
 }
 
 describe('sandbox egress proxy', () => {
+  it.each(['CONNECT', 'HTTP'])('survives a client reset during an allowed %s exchange', async method => {
+    const target = createTcpServer(socket => {
+      socket.on('error', () => {})
+      socket.on('data', () => {
+        if (method === 'HTTP') socket.write('HTTP/1.1 200 OK\r\nContent-Length: 10000000\r\n\r\n')
+        const interval = setInterval(() => socket.write(Buffer.alloc(65536)), 1)
+        socket.on('close', () => clearInterval(interval))
+      })
+    })
+    await listen(target)
+    const blockedTarget = createServer((_request, response) => response.end('unexpected'))
+    await listen(blockedTarget)
+    const port = portOf(target)
+    const proxy = await startProxy(allowPort(port))
+    try {
+      const client = connect(proxy.port, '127.0.0.1')
+      client.on('error', () => {})
+      await once(client, 'connect')
+      client.write(method === 'CONNECT'
+        ? `CONNECT 127.0.0.1:${port} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\n\r\n`
+        : `GET http://127.0.0.1:${port}/private?token=do-not-log HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\n\r\n`)
+      if (method === 'CONNECT') {
+        await once(client, 'data')
+        client.write('trigger')
+      }
+      await once(client, 'data')
+      client.resetAndDestroy()
+      await once(client, 'close')
+      const denied = await requestThroughProxy(proxy.port, `http://user:secret@127.0.0.1:${portOf(blockedTarget)}/private?token=do-not-log`)
+      expect(denied.status).toBe(403)
+      const event = await proxy.nextLine()
+      expect(JSON.parse(event)).toMatchObject({ type: 'SandboxNetworkBlocked' })
+      expect(event).not.toContain('secret')
+      expect(event).not.toContain('do-not-log')
+      expect(proxy.child.exitCode).toBeNull()
+    } finally {
+      proxy.child.kill()
+      await Promise.all([close(target), close(blockedTarget)])
+    }
+  })
   it('F09/F14: permits only exact configured destinations and logs blocked hosts without URL data', async () => {
     const allowedTarget = createServer((_request, response) => response.end('allowed response'))
     const blockedTarget = createServer((_request, response) => response.end('should never be reached'))
