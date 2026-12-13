@@ -32,6 +32,7 @@ import type { IPhaseNetworkPolicy, ISandboxAuthBroker, SandboxNetworkDestination
 import { dockerPreflightError, SandboxExecutionError, SandboxExecutionErrorCode } from "../../sandbox/errors";
 import { ProjectManifestDetector } from "../../sandbox/configuration/ProjectManifestDetector";
 import { SandboxConfigurationResolver } from "../../sandbox/configuration/SandboxConfigurationResolver";
+import { isSupportedRuntimeVersion } from "../../sandbox/configuration/validateSandboxConfiguration";
 import { SandboxConfigurationStore } from "../../sandbox/configuration/SandboxConfigurationStore";
 import { SandboxConfigurationAiFallback } from "../../sandbox/configuration/SandboxConfigurationAiFallback";
 import { SandboxImagePlanFactory } from "../../sandbox/configuration/SandboxImagePlanFactory";
@@ -215,8 +216,9 @@ async function completeSandboxRequiredInputs(
       }, { signal })
     } else if (field === "runtimeVersion") {
       values.runtimeVersion = await input({
-        message: "Enter the required runtime version:",
-        validate: (value: string) => /^[A-Za-z0-9.*+~^<>=| -]{1,48}$/.test(value.trim()) || "Enter a valid version value.",
+        message: "Enter a numeric runtime version (e.g. 22 or 3.12):",
+        validate: (value: string) => isSupportedRuntimeVersion(value)
+          || "Enter a version number such as 22 or 3.12. Tags like latest and version ranges are unsupported.",
       }, { signal })
     } else if (field === "packageManager") {
       values.packageManager = await select({

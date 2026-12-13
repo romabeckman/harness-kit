@@ -331,7 +331,7 @@ function requiredInputs(fields: readonly RequiredConfigurationField[]): SandboxC
   const accepted: Record<RequiredConfigurationField, string> = {
     runner: '--agent <claude-cli|codex-cli|copilot-cli|antigravity-cli>',
     runtime: '--sandbox-runtime <node|python|go|rust>@<version>',
-    runtimeVersion: '--sandbox-runtime <runtime>@<version>',
+    runtimeVersion: '--sandbox-runtime <node|python|go|rust>@<version>',
     packageManager: '--sandbox-package-manager <npm|pnpm|yarn|bun|pip|poetry|uv|go|cargo>',
   }
   const normalized = [...new Set(fields)].sort()

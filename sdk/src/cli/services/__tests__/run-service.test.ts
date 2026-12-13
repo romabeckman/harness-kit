@@ -670,6 +670,7 @@ describe('run service QA correction', () => {
     const resolver = {
       resolve: vi.fn()
         .mockResolvedValueOnce({ kind: 'required-inputs', fields: ['runner', 'runtime'], message: 'missing values' })
+        .mockResolvedValueOnce({ kind: 'required-inputs', fields: ['runtimeVersion'], message: 'missing version' })
         .mockResolvedValueOnce({ kind: 'ready', config: configuration, cacheHit: false }),
     }
     const context = {
@@ -695,6 +696,13 @@ describe('run service QA correction', () => {
     Object.defineProperty(process.stdin, 'isTTY', { configurable: true, value: true })
     Object.defineProperty(process.stdout, 'isTTY', { configurable: true, value: true })
     prompts.select.mockReset().mockResolvedValueOnce('codex-cli').mockResolvedValueOnce('node')
+    prompts.input.mockReset().mockImplementationOnce(async ({ validate }) => {
+      expect(validate('latest')).toEqual(expect.stringContaining('22'))
+      expect(validate('^22')).toEqual(expect.any(String))
+      expect(validate('22')).toBe(true)
+      expect(validate('22.14.0')).toBe(true)
+      return '22'
+    })
     const createRunner = vi.spyOn(AgentRunnerFactory, 'create').mockReturnValue({ run: vi.fn() })
     const loadBacklog = vi.spyOn(FileStateManager.prototype, 'loadBacklog').mockReturnValue([])
     orchestrator.run.mockReset().mockResolvedValue(undefined)
@@ -704,8 +712,8 @@ describe('run service QA correction', () => {
       expect(prompts.select.mock.calls.map(([options]) => options.message)).toEqual([
         'Select sandbox CLI runner:', 'Select a supported project runtime:',
       ])
-      expect(resolver.resolve).toHaveBeenNthCalledWith(2, expect.objectContaining({
-        provided: { runner: 'codex-cli', runtime: 'node' },
+      expect(resolver.resolve).toHaveBeenNthCalledWith(3, expect.objectContaining({
+        provided: { runner: 'codex-cli', runtime: 'node', runtimeVersion: '22' },
       }))
       expect(runtime.preflight.execute).toHaveBeenCalledWith({ runner: 'codex-cli', image: configuration.imagePlan.preparedImage })
       expect(runtime.authBroker.prepare).toHaveBeenCalledWith('codex-cli')
