@@ -27,11 +27,13 @@ Use the project paths, operator steering, and round settings in the final `<inpu
 1. Keep `BACKLOG.md` read-only. The SDK publishes a validated non-empty correction batch and resumes planning.
 2. Write to the scope review memory path in `<inputs>` only when there is a material change worth retaining. Create it for an incomplete review or a material ambiguity that needs human follow-up. Update an existing file for new evidence that changes coverage, a gap or correction that opens, recurs, or closes, or a new reason that prevents progress. A clean initial review without material ambiguity needs no Markdown. Repeated reviews with equivalent findings reuse existing memory without rewriting it.
 3. If writing memory, capture the verdict, affected coverage entries, evidence, pending and recurring gaps, and decisions about corrections. Link each proposed domain to its gap IDs. Preserve stable IDs, reasons, and references for resolved and rejected entries. Keep each document within 20,000 characters. Compact older entries first and create an adjacent archive only if needed to retain essential history. Make no other project writes.
-4. Always write the operational JSON file, including on a clean review or a diagnostic round. Verify that status and candidate features agree with Phase 3 and with any memory changes.
+4. Never delete existing review memory. Every memory file must contain exactly one current line at the left margin, e.g. `Pending-Gaps: ["G01"]`, matching the JSON pending IDs. Use `Pending-Gaps: []` when none remain. Preserve history separately from this line. If legacy memory lacks the line, reconcile its findings and add it once, even if nothing else changed.
+5. Always write the operational JSON file, including on a clean review or a diagnostic round. Verify that status and candidate features agree with Phase 3 and with any memory changes.
 
 <expected_output>
-The operational result is a raw JSON object with `status` and `features`. Use the destination in `<inputs>` and omit Markdown fences. Each proposed feature requires:
+The operational result is a raw JSON object with `status`, `pendingGapIds` and `features`. List all proven pending gaps, including those without eligible corrections. Use unique, stable, case-sensitive IDs with ASCII letters, digits, underscores or hyphens. COMPLETE has no pending IDs. INCOMPLETE requires at least one. Use the destination in `<inputs>` and omit Markdown fences. Each proposed feature requires:
 
+- `gapIds`: non-empty subset of pending IDs addressed by this correction. Assign each ID to at most one feature in the batch.
 - `title`: short, non-empty single line.
 - `objectives`: single line of 1 to 1,000 characters describing the approved behavior to restore and the expected outcome. Use `@domain` only for contextual references to domains in the backlog or this batch.
 - `domain`: unique across the backlog and the batch, case-insensitive. Use letters, digits, underscores, or hyphens.
@@ -49,7 +51,7 @@ These scenarios are illustrative. Use the current project's requirements and evi
 The approved acceptance scenario requires saving a draft and reopening it after an app restart. A test through the default entry point confirms the draft survives the restart. All other approved behaviors are covered and there is no material ambiguity. Skip the review memory write and produce:
 
 ```json
-{"status":"COMPLETE","features":[]}
+{"status":"COMPLETE","pendingGapIds":[],"features":[]}
 ```
 
 ### Verified gap eligible for correction
@@ -59,8 +61,10 @@ Scenario `RPT-07` in `docs/specs/reports/004-reports-test-scenarios.md` requires
 ```json
 {
   "status": "INCOMPLETE",
+  "pendingGapIds": ["G01"],
   "features": [
     {
+      "gapIds": ["G01"],
       "title": "Honor active filters in report exports",
       "objectives": "Export only rows matching the active @reports filters and verify the downloaded file through the delivered export action.",
       "domain": "filtered_report_export",
@@ -77,7 +81,7 @@ Scenario `RPT-07` in `docs/specs/reports/004-reports-test-scenarios.md` requires
 A rerun of `RPT-07` still finds `Closed` rows in the CSV after the published `filtered_report_export` correction. The rework limit is exhausted. Record the unsuccessful correction and the rerun evidence under `G01` in review memory. Produce:
 
 ```json
-{"status":"INCOMPLETE","features":[]}
+{"status":"INCOMPLETE","pendingGapIds":["G01"],"features":[]}
 ```
 
 <inputs>

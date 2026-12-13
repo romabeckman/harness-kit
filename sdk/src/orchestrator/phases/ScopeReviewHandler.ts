@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { AgentSession } from '../../agent-runner/types'
@@ -7,7 +7,7 @@ import type { BootstrapConfig } from '../../file-state/types'
 import { Phase } from '../types'
 import { getProductDir } from '../utils/PhaseFileUtils'
 import { loadPrompt } from '../utils/PromptTemplate'
-import { buildScopeReviewBacklog, lastScopeReviewBatch, readScopeReviewResult } from '../services/ScopeReviewBatch'
+import { buildScopeReviewBacklog, lastScopeReviewBatch, readScopeReviewResult, validateScopeReviewMemory } from '../services/ScopeReviewBatch'
 import { AbstractPhaseHandler, type Reviewontext } from './AbstractPhaseHandler'
 
 export class ScopeReviewHandler extends AbstractPhaseHandler {
@@ -41,6 +41,7 @@ export class ScopeReviewHandler extends AbstractPhaseHandler {
     fsm.saveBootstrapConfig(config)
 
     const incremental = existsSync(memoryPath)
+    const previousMemory = incremental ? readFileSync(memoryPath, 'utf-8') : undefined
     const outputPath = join(productDir, '.BACKLOG-' + randomUUID() + '.json')
     const canPropose = used < limit
     try {
@@ -67,9 +68,10 @@ export class ScopeReviewHandler extends AbstractPhaseHandler {
       if (fsm.readBacklogMarkdown() !== backlog) throw new Error('BACKLOG.md changed during scope review')
       const review = readScopeReviewResult(readFileSync(outputPath, 'utf-8'), canPropose)
       const memory = existsSync(memoryPath) ? readFileSync(memoryPath, 'utf-8') : undefined
-      if (memory === undefined ? review.status === 'INCOMPLETE' : !memory.trim() || Array.from(memory).length > 20_000) {
+      if (memory === undefined ? incremental || review.status === 'INCOMPLETE' : !memory.trim() || Array.from(memory).length > 20_000) {
         throw new Error('Invalid scope review memory')
       }
+      validateScopeReviewMemory(memory, review.pendingGapIds)
       if (result.session) this.sessions.set(context, result.session)
 
       if (review.features.length) {
@@ -95,12 +97,23 @@ export class ScopeReviewHandler extends AbstractPhaseHandler {
       }
       return Phase.HALTED
     } finally {
+      if (previousMemory !== undefined && !existsSync(memoryPath)) {
+        try {
+          writeFileSync(memoryPath, previousMemory, { flag: 'wx' })
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+        }
+      }
       if (!DebugContext.enabled) rmSync(outputPath, { force: true })
     }
   }
 
   private resumePlanning(context: Reviewontext, config: BootstrapConfig, count: number, firstId: string): Phase {
     const review = config.scopeReview!
+    const decision = 'Scope review batch ' + count + ': ' + firstId + ' -> PLANNING'
+    if (!context.fsm.loadRecentDecisions(Number.MAX_SAFE_INTEGER).some(row => row.includes('| ' + decision + ' |'))) {
+      context.fsm.appendDecision({ featureId: firstId, decision })
+    }
     review.appliedReworks = count
     delete review.incompleteAtLimit
     config.activeFeatureId = firstId

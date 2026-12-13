@@ -11,7 +11,7 @@ import { Complexity, Phase } from '../../types'
 
 const supplement = {
   title: 'Export', objectives: 'Preserve filters from @reports', domain: 'export',
-  agent: 'backend', priority: 'HIGH', dependencies: [],
+  agent: 'backend', priority: 'HIGH', dependencies: [], gapIds: ['G01'],
 }
 
 describe('ScopeReviewHandler', () => {
@@ -25,7 +25,8 @@ describe('ScopeReviewHandler', () => {
   const invokeAgent = vi.fn(async (invocation: AgentInvocation) => {
     const output = invocation.prompt?.match(/^Write the operational result directly to (.+?) as JSON/m)?.[1]
     if (output && writeResult) writeFileSync(output, JSON.stringify(result))
-    if (writeMemory) writeFileSync(join(productDir, 'SCOPE_REVIEW.md'), '# Coverage evidence')
+    if (writeMemory) writeFileSync(join(productDir, 'SCOPE_REVIEW.md'), '# Coverage evidence\nPending-Gaps: ' +
+      JSON.stringify((result as { pendingGapIds?: string[] }).pendingGapIds ?? []))
     return { success: true, tokensUsed: 0, raw: '{"status":"COMPLETE","features":[]}', session: { id: 'shared' } }
   })
 
@@ -65,7 +66,7 @@ describe('ScopeReviewHandler', () => {
 
   it('requires review memory to record a proven gap before publishing corrections', async () => {
     writeMemory = false
-    result = { status: 'INCOMPLETE', features: [supplement] }
+    result = { status: 'INCOMPLETE', pendingGapIds: ['G01'], features: [supplement] }
     const starting = fsm.readBacklogMarkdown()
 
     await expect(handler.handle(Phase.SCOPE_REVIEW, context)).rejects.toThrow('Invalid scope review memory')
@@ -74,9 +75,44 @@ describe('ScopeReviewHandler', () => {
     expect(fsm.loadBootstrapConfig().currentPhase).toBe(Phase.SCOPE_REVIEW)
   })
 
+  it('rejects removal of existing memory even when the review is complete', async () => {
+    writeFileSync(join(productDir, 'SCOPE_REVIEW.md'), '# Existing evidence')
+    writeMemory = false
+    result = { status: 'COMPLETE', features: [] }
+    invokeAgent.mockImplementationOnce(async invocation => {
+      const output = invocation.prompt!.match(/^Write the operational result directly to (.+?) as JSON/m)![1]
+      writeFileSync(output, JSON.stringify(result))
+      rmSync(join(productDir, 'SCOPE_REVIEW.md'))
+      return { success: true, tokensUsed: 0, raw: '', session: { id: 'shared' } }
+    })
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).rejects.toThrow('Invalid scope review memory')
+    expect(fsm.loadBootstrapConfig().currentPhase).toBe(Phase.SCOPE_REVIEW)
+    expect(readFileSync(join(productDir, 'SCOPE_REVIEW.md'), 'utf8')).toBe('# Existing evidence')
+  })
+
+  it('rejects stale pending gaps when the review reports complete', async () => {
+    result = { status: 'COMPLETE', features: [] }
+    invokeAgent.mockImplementationOnce(async invocation => {
+      const output = invocation.prompt!.match(/^Write the operational result directly to (.+?) as JSON/m)![1]
+      writeFileSync(output, JSON.stringify(result))
+      writeFileSync(join(productDir, 'SCOPE_REVIEW.md'), '# Coverage evidence\nPending-Gaps: ["G01"]')
+      return { success: true, tokensUsed: 0, raw: '', session: { id: 'shared' } }
+    })
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).rejects.toThrow()
+    expect(fsm.loadBootstrapConfig().currentPhase).toBe(Phase.SCOPE_REVIEW)
+  })
+
+  it('does not record publication if the backlog publication fails', async () => {
+    result = { status: 'INCOMPLETE', pendingGapIds: ['G01'], features: [supplement] }
+    vi.spyOn(fsm, 'publishScopeReviewBacklog').mockImplementation(() => { throw new Error('publish failed') })
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).rejects.toThrow('publish failed')
+    expect(fsm.loadRecentDecisions(Number.MAX_SAFE_INTEGER).join('\n')).not.toContain('Scope review batch 1:')
+    expect(fsm.loadBootstrapConfig().currentPhase).toBe(Phase.SCOPE_REVIEW)
+  })
+
   it('publishes one ordered batch and reuses the session on the next review', async () => {
-    result = { status: 'INCOMPLETE', features: [
-      { ...supplement, domain: 'export_ui', dependencies: ['export'] }, supplement,
+    result = { status: 'INCOMPLETE', pendingGapIds: ['G01', 'G02'], features: [
+      { ...supplement, domain: 'export_ui', dependencies: ['export'], gapIds: ['G02'] }, supplement,
     ] }
     await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.PLANNING)
     expect(fsm.loadBacklog()).toMatchObject([
@@ -85,6 +121,7 @@ describe('ScopeReviewHandler', () => {
       { id: 'F003', domain: 'export_ui', dependencies: ['F002'], status: 'NOT_STARTED' },
     ])
     expect(fsm.loadBootstrapConfig()).toMatchObject({ activeFeatureId: 'F002', scopeReview: { appliedReworks: 1 } })
+    expect(fsm.loadRecentDecisions(100).filter(row => row.includes('Scope review batch 1: F002 -> PLANNING'))).toHaveLength(1)
     fsm.incrementReworks('F002')
     fsm.updateFeatureStatus('F002', 'COMPLETED', { tl: 0.8, adv: 0.85 })
     fsm.updateFeatureStatus('F003', 'COMPLETED')
@@ -105,7 +142,7 @@ describe('ScopeReviewHandler', () => {
   })
 
   it('recovers a published batch after interruption before saving the phase', async () => {
-    result = { status: 'INCOMPLETE', features: [supplement] }
+    result = { status: 'INCOMPLETE', pendingGapIds: ['G01'], features: [supplement] }
     const save = fsm.saveBootstrapConfig.bind(fsm)
     const spy = vi.spyOn(fsm, 'saveBootstrapConfig').mockImplementation(config => {
       if (config.currentPhase === Phase.PLANNING) throw new Error('interrupted')
@@ -118,11 +155,12 @@ describe('ScopeReviewHandler', () => {
     expect(invokeAgent).toHaveBeenCalledTimes(1)
     expect(fsm.readBacklogMarkdown()).toBe(published)
     expect(fsm.loadBootstrapConfig().scopeReview?.appliedReworks).toBe(1)
+    expect(fsm.loadRecentDecisions(100).filter(row => row.includes('Scope review batch 1: F002 -> PLANNING'))).toHaveLength(1)
   })
 
   it('runs the final diagnostic and resumes only with a raised limit', async () => {
     context.config.scopeReviewReworks = 0
-    result = { status: 'INCOMPLETE', features: [] }
+    result = { status: 'INCOMPLETE', pendingGapIds: ['G01'], features: [] }
     const starting = fsm.readBacklogMarkdown()
     await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.HALTED)
     await expect(new ScopeReviewHandler().handle(Phase.SCOPE_REVIEW, { ...context })).resolves.toBe(Phase.HALTED)
@@ -142,7 +180,7 @@ describe('ScopeReviewHandler', () => {
 
   it('preserves each debug result and ignores earlier files when retrying', async () => {
     DebugContext.enable()
-    const invalid = { status: 'INCOMPLETE', features: [{ ...supplement, domain: 'reports' }] }
+    const invalid = { status: 'INCOMPLETE', pendingGapIds: ['G01'], features: [{ ...supplement, domain: 'reports' }] }
     const starting = fsm.readBacklogMarkdown()
     result = invalid
 
@@ -152,7 +190,7 @@ describe('ScopeReviewHandler', () => {
     const [rejectedFile] = readdirSync(productDir).filter(file => file.startsWith('.BACKLOG-'))
     expect(readFileSync(join(productDir, rejectedFile), 'utf-8')).toBe(JSON.stringify(invalid))
 
-    result = { status: 'INCOMPLETE', features: [supplement] }
+    result = { status: 'INCOMPLETE', pendingGapIds: ['G01'], features: [supplement] }
     await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.PLANNING)
 
     const files = readdirSync(productDir).filter(file => file.startsWith('.BACKLOG-'))
@@ -165,8 +203,8 @@ describe('ScopeReviewHandler', () => {
   it('accepts an operational result written with a UTF-8 BOM', async () => {
     invokeAgent.mockImplementationOnce(async invocation => {
       const output = invocation.prompt!.match(/^Write the operational result directly to (.+?) as JSON/m)![1]
-      writeFileSync(output, '\uFEFF' + JSON.stringify({ status: 'INCOMPLETE', features: [supplement] }), 'utf8')
-      writeFileSync(join(productDir, 'SCOPE_REVIEW.md'), '# Coverage evidence')
+      writeFileSync(output, '\uFEFF' + JSON.stringify({ status: 'INCOMPLETE', pendingGapIds: ['G01'], features: [supplement] }), 'utf8')
+      writeFileSync(join(productDir, 'SCOPE_REVIEW.md'), '# Coverage evidence\nPending-Gaps: ["G01"]')
       return { success: true, tokensUsed: 0, raw: '', session: { id: 'shared' } }
     })
 
@@ -182,18 +220,18 @@ describe('ScopeReviewHandler', () => {
     { ...supplement, dependencies: ['export'] },
   ])('rejects an invalid batch before touching the backlog', async feature => {
     const starting = fsm.readBacklogMarkdown()
-    result = { status: 'INCOMPLETE', features: [feature] }
+    result = { status: 'INCOMPLETE', pendingGapIds: ['G01'], features: [feature] }
     await expect(handler.handle(Phase.SCOPE_REVIEW, context)).rejects.toThrow()
     expect(fsm.readBacklogMarkdown()).toBe(starting)
     expect(fsm.loadBootstrapConfig().scopeReview?.appliedReworks).toBe(0)
   })
 
   it('accepts a 1,000-character objective and handles an incomplete round without candidates', async () => {
-    result = { status: 'INCOMPLETE', features: [{ ...supplement, objectives: 'x'.repeat(1000) }] }
+    result = { status: 'INCOMPLETE', pendingGapIds: ['G01'], features: [{ ...supplement, objectives: 'x'.repeat(1000) }] }
     await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.PLANNING)
     expect(fsm.loadBacklog()[1].objectives).toHaveLength(1000)
     fsm.updateFeatureStatus('F002', 'COMPLETED')
-    result = { status: 'INCOMPLETE', features: [] }
+    result = { status: 'INCOMPLETE', pendingGapIds: ['G01'], features: [] }
     await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.HALTED)
     expect(fsm.loadBootstrapConfig().scopeReview?.appliedReworks).toBe(1)
   })

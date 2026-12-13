@@ -6,6 +6,7 @@ const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
 const MARKER = /^<!-- scope-review batch (\d+) (F\d+) -->\r?$/m
 
 interface Proposal {
+  gapIds: string[]
   title: string
   objectives: string
   domain: string
@@ -28,7 +29,25 @@ function cell(value: unknown): string {
   return value.trim()
 }
 
-function proposal(value: unknown): Proposal {
+function readGapIds(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.every(id => typeof id === 'string' && DOMAIN.test(id)) ||
+      new Set(value).size !== value.length) {
+    throw new Error('Invalid scope review gap IDs')
+  }
+  return value
+}
+
+export function validateScopeReviewMemory(memory: string | undefined, pendingGapIds: string[]): void {
+  const entries = memory?.split(/\r?\n/).filter(line => line.startsWith('Pending-Gaps:')) ?? []
+  if (memory === undefined && !pendingGapIds.length) return
+  if (entries.length !== 1) throw new Error('Expected one Pending-Gaps line in scope review memory')
+  const recorded = new Set(readGapIds(JSON.parse(entries[0].slice('Pending-Gaps:'.length))))
+  if (recorded.size !== pendingGapIds.length || pendingGapIds.some(id => !recorded.has(id))) {
+    throw new Error('Scope review memory disagrees with pending gap IDs')
+  }
+}
+
+function proposal(value: unknown, unassigned: Set<string>): Proposal {
   const raw = record(value)
   const title = cell(raw.title)
   const objectives = cell(raw.objectives)
@@ -41,16 +60,25 @@ function proposal(value: unknown): Proposal {
       new Set(raw.dependencies).size !== raw.dependencies.length) {
     throw new Error('Invalid scope review feature for ' + domain)
   }
-  return { title, objectives, domain, agent, priority, dependencies: raw.dependencies }
+  const gapIds = readGapIds(raw.gapIds)
+  if (!gapIds.length || gapIds.some(id => !unassigned.delete(id))) {
+    throw new Error('Missing, unknown or already assigned scope review gap for ' + domain)
+  }
+  return { title, objectives, domain, agent, priority, dependencies: raw.dependencies, gapIds }
 }
 
 export function readScopeReviewResult(json: string, canPropose: boolean) {
-  const { status, features } = record(JSON.parse(json.replace(/^\uFEFF/, '')))
+  const { status, features, pendingGapIds: ids } = record(JSON.parse(json.replace(/^\uFEFF/, '')))
   if ((status !== 'COMPLETE' && status !== 'INCOMPLETE') || !Array.isArray(features) ||
       (features.length > 0 && (status === 'COMPLETE' || !canPropose))) {
     throw new Error('Invalid scope review result')
   }
-  return { status, features: features.map(proposal) }
+  const pendingGapIds = readGapIds(ids === undefined && status === 'COMPLETE' ? [] : ids)
+  if ((status === 'COMPLETE') !== (pendingGapIds.length === 0)) {
+    throw new Error('Scope review status disagrees with pending gap IDs')
+  }
+  const unassigned = new Set(pendingGapIds)
+  return { status, pendingGapIds, features: features.map(feature => proposal(feature, unassigned)) }
 }
 
 export function lastScopeReviewBatch(markdown: string) {

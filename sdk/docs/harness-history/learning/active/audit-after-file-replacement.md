@@ -18,6 +18,8 @@ review_trigger: "The next distinct change that records success after a persisted
 - Project `sdk`, direct TDD session `01a21a31-e9da-7323-8cf6-bd80be969a9b`. `src/orchestrator/phases/__tests__/PhaseBHandler.test.ts`, "does not record a completed rework count correction when replacing TDD output fails". The test simulates a rename failure and checks the original count, absence of a correction decision, and incomplete task status.
 - Same session, command `npm run test -- src/orchestrator/phases/__tests__/PhaseBHandler.test.ts`, execution chunk `5ef57a` at 21:02:27 local on 2026-11-26. RED failed because a correction decision was recorded after the simulated replacement failure. The final full-suite run passed 1,574 tests.
 
+- Project `sdk`, direct TDD session `SR-13`, attempt 1. `src/orchestrator/phases/__tests__/ScopeReviewHandler.test.ts`, "does not record publication if the backlog publication fails". The test simulates failed backlog publication and checks that no batch decision is recorded and the review phase remains active. The session reports 28 focused ScopeReview tests passing in execution chunk `d8ffef` at 16:01:30; the RED result is unverified. Baseline revision: `ac1b436`; the test belongs to the session working tree.
+
 ## Evaluations
 
 No independent evaluation yet.

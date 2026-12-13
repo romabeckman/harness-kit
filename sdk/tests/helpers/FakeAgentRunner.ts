@@ -48,7 +48,7 @@ export class FakeAgentRunner implements IAgentRunner {
       const path = invocation.prompt?.match(/^Write the operational result directly to (.+?) as JSON/m)?.[1]
       if (!path) throw new Error('Scope review fixture requires a result path')
       writeFileSync(path, JSON.stringify({ status: 'COMPLETE', features: [] }))
-      writeFileSync(join(dirname(path), 'SCOPE_REVIEW.md'), '# Fixture scope review')
+      writeFileSync(join(dirname(path), 'SCOPE_REVIEW.md'), '# Fixture scope review\nPending-Gaps: []')
       return { raw: '' }
     }
 
