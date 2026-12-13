@@ -3,7 +3,7 @@ import type { ProductReport } from './types'
 import { AnsiHelpers } from '../../../ui/AnsiHelpers'
 
 export class ReportRenderer {
-  render(report: ProductReport): void {
+  render(report: ProductReport, includePhaseTable = false): void {
     if (report.backlogSummary.total === 0 && report.taskSummary.total === 0 && report.configSnapshot.projectPaths.length === 0) {
       console.log(AnsiHelpers.yellow('\nNo orchestration session data found.'))
       console.log('Run `hrns init` or `hrns run` to start a session.')
@@ -15,7 +15,7 @@ export class ReportRenderer {
     }
     
     console.log(AnsiHelpers.cyan('\n--- TOKEN REPORT ---'))
-    printTokenReport(report.tokenReport)
+    printTokenReport(report.tokenReport, includePhaseTable)
   }
 
   private renderConfig(config: ProductReport['configSnapshot']): void {

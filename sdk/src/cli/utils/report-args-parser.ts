@@ -3,6 +3,7 @@ export type ReportExportFormat = 'json' | 'csv'
 export interface ReportArgsOptions {
   export?: ReportExportFormat
   output?: string
+  phase?: boolean
   help: boolean
   restArgs: string[]
 }
@@ -19,7 +20,7 @@ export function generateReportFilename(format: ReportExportFormat, date: Date = 
 
 /**
  * Parses arguments for `hrns report`.
- * Supports `--export json|csv`, `--export=<format>`, `--output <file>`, `-o <file>`, `--help`, `-h`.
+ * Supports `--export json|csv`, `--export=<format>`, `--output <file>`, `-o <file>`, `--phase`, `--help`, `-h`.
  */
 export function parseReportArgs(args: string[]): ReportArgsOptions {
   const result: ReportArgsOptions = {
@@ -42,6 +43,8 @@ export function parseReportArgs(args: string[]): ReportArgsOptions {
 
     if (arg === '--help' || arg === '-h') {
       result.help = true
+    } else if (arg === '--phase') {
+      result.phase = true
     } else if (arg === '--export') {
       const format = value !== undefined ? value : args[++i]
       if (!format) {

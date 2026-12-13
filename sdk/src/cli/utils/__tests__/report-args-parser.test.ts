@@ -12,6 +12,16 @@ describe('parseReportArgs', () => {
     })
   })
 
+  it('parses --phase', () => {
+    expect(parseReportArgs(['--phase'])).toEqual({
+      export: undefined,
+      output: undefined,
+      phase: true,
+      help: false,
+      restArgs: [],
+    })
+  })
+
   it('parses --export json and --export csv', () => {
     expect(parseReportArgs(['--export', 'json'])).toEqual({
       export: 'json',

@@ -94,4 +94,12 @@ describe('cmdReport', () => {
     const parsed = JSON.parse(content)
     expect(parsed.records).toHaveLength(1)
   })
+
+  it('shows the telemetry phase table when called with --phase', () => {
+    cmdReport(tempDir, ['--phase'])
+
+    const logCalls = consoleLogSpy.mock.calls.flat().join('\n')
+    expect(logCalls).toContain('TOKEN USAGE BY PHASE')
+    expect(logCalls).toContain('DEVELOPMENT')
+  })
 })

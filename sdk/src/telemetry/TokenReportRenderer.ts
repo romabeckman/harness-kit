@@ -41,7 +41,7 @@ function cacheInputShare(entries: TokenEntry[]): number | undefined {
   return totalInput > 0 ? totalCached / totalInput * 100 : undefined
 }
 
-export function printTokenReport(report: TokenReport): void {
+export function printTokenReport(report: TokenReport, includePhaseTable = false): void {
   const { entries, totals, bySkill } = report
   const fmt = (n: number) => formatTokens(n).padStart(10)
   const usd = (n: number) => `$${n.toFixed(4)}`
@@ -99,6 +99,29 @@ export function printTokenReport(report: TokenReport): void {
   console.log(
     `${'TOTAL'.padEnd(28)} ${fmt(totals.inputTokens)} ${fmt(totals.outputTokens)} ${fmt(totals.cacheReadTokens)}`
   )
+
+  if (includePhaseTable) {
+    const byPhase: Record<string, { inputTokens: number; outputTokens: number; cacheReadTokens: number }> = {}
+    for (const entry of entries) {
+      const phase = entry.phase ?? 'UNASSIGNED'
+      byPhase[phase] ??= { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 }
+      byPhase[phase].inputTokens += entry.inputTokens
+      byPhase[phase].outputTokens += entry.outputTokens
+      byPhase[phase].cacheReadTokens += entry.cacheReadTokens
+    }
+
+    console.log('\n  TOKEN USAGE BY PHASE')
+    console.log('─'.repeat(Math.min(process.stdout.columns || 80, 80)))
+    console.log(`${'phase'.padEnd(28)} ${'input'.padStart(10)} ${'output'.padStart(10)} ${'cache read'.padStart(10)}`)
+    console.log('─'.repeat(Math.min(process.stdout.columns || 80, 80)))
+
+    for (const [phase, usage] of Object.entries(byPhase).sort(([a], [b]) => a.localeCompare(b))) {
+      console.log(`${phase.padEnd(28)} ${fmt(usage.inputTokens)} ${fmt(usage.outputTokens)} ${fmt(usage.cacheReadTokens)}`)
+    }
+
+    if (entries.length === 0) console.log('No telemetry entries to group by phase.')
+  }
+
   const cacheShare = cacheInputShare(entries)
   if (cacheShare !== undefined) {
     const percentage = cacheShare.toLocaleString('en-US', { maximumFractionDigits: 1 })
