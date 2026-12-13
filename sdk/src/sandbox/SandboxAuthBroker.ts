@@ -20,7 +20,7 @@ const SUPPORTED_RUNNERS = new Set<SupportedCli>([
 
 export const SANDBOX_AUTH_ENVIRONMENT_KEYS: Readonly<Record<SupportedCli, readonly string[]>> = Object.freeze({
   'claude-cli': ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'],
-  'codex-cli': ['OPENAI_API_KEY'],
+  'codex-cli': ['OPENAI_API_KEY', 'CODEX_API_KEY'],
   'copilot-cli': ['GH_TOKEN', 'GITHUB_TOKEN'],
   'antigravity-cli': ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
 })

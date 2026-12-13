@@ -64,7 +64,7 @@ Supply a valid value in the host environment and use `--sandbox-auth-env <name>`
 | Runner | Supported credential variable names |
 | --- | --- |
 | `claude-cli` | `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` |
-| `codex-cli` | `OPENAI_API_KEY` |
+| `codex-cli` | `OPENAI_API_KEY` or `CODEX_API_KEY`. For `codex exec`, the SDK also supplies the granted `OPENAI_API_KEY` as `CODEX_API_KEY` when no explicit `CODEX_API_KEY` was granted. |
 | `copilot-cli` | `GH_TOKEN`, `GITHUB_TOKEN` |
 | `antigravity-cli` | `GEMINI_API_KEY`, `GOOGLE_API_KEY` |
 

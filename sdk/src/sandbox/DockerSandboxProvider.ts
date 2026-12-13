@@ -609,16 +609,20 @@ export class DockerExecProcessExecutor implements IAgentProcessExecutor {
   }
 
   execute(command: string, args: readonly string[], context: AgentProcessContext): Promise<AgentProcessOutput> {
-    const authEnvironment = this.runnerAuthenticationEnvironment()
+    const granted = this.runnerAuthenticationEnvironment()
+    const isCodexExec = this.authGrant.runner === 'codex-cli' && command === 'codex' && args[0] === 'exec'
+    const authEnvironment = isCodexExec && !granted.CODEX_API_KEY && granted.OPENAI_API_KEY
+      ? { ...granted, CODEX_API_KEY: granted.OPENAI_API_KEY }
+      : granted
     const redact = (value: string): string => Object.values(authEnvironment)
       .filter(secret => secret.length > 0)
       .reduce((result, secret) => result.split(secret).join('[REDACTED]'), value)
-    const sandboxArgs = this.authGrant.runner === 'codex-cli' && command === 'codex'
-      && args[0] === 'exec' && !args.includes('--skip-git-repo-check')
+    const sandboxArgs = isCodexExec && !args.includes('--skip-git-repo-check')
       ? [args[0], '--skip-git-repo-check', ...args.slice(1)]
       : args
     return this.provider.exec(this.sandbox, command, sandboxArgs, {
       ...context,
+      runnerAuthEnv: authEnvironment,
       onStdoutLine: line => context.onStdoutLine?.(redact(line)),
     }, this.networkPolicy).then(output => ({
       ...output,

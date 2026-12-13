@@ -78,11 +78,7 @@ export class DockerSandboxImageProvisioner implements ISandboxImageProvisioner, 
       ], { stdin: createDockerfile(plan, runtimeLayers, baseSnapshot, componentSourceSnapshot, componentSourceSnapshot ? missingComponents : [], componentSourceIdentity, automaticPackages as string[]), signal, timeoutMs: this.timeoutMs })
       if (signal?.aborted) throw aborted()
       if (built.exitCode !== 0) {
-        throw new SandboxExecutionError(
-          SandboxExecutionErrorCode.IMAGE_BUILD_FAILED,
-          'Docker could not build the requested sandbox runtime image layer.',
-          'Check that Docker can build the selected official runtime layer, then retry.',
-        )
+        throw sandboxBuildFailure(built.stderr + '\n' + built.stdout, runtimeLayers)
       }
       if (!await this.inspect(plan.preparedImage, plan.fingerprint, plan.baseImageIdentity, componentSourceIdentity, signal)) {
         throw new SandboxExecutionError(SandboxExecutionErrorCode.IMAGE_BUILD_FAILED, 'Docker built an image that did not match the requested sandbox plan.')
@@ -247,6 +243,24 @@ function npmPackageForComponent(component: PlannedComponent): string | undefined
   if (component.kind === 'package-managers') return ({ pnpm: 'pnpm', yarn: 'yarn' } as Record<string, string>)[component.name]
   if (component.kind === 'tools' && KNOWN_SANDBOX_TOOLS.has(component.name)) return component.name
   return undefined
+}
+
+// Build output may contain credentials. Only report fixed advice and validated runtime references.
+function sandboxBuildFailure(output: string, layers: SandboxImagePlan['runtimes']): SandboxExecutionError {
+  const references = layers.map(layer => runtimeImage(layer.name, layer.version))
+  const images = references.length ? ` Runtime images: ${references.join(', ')}.` : ''
+  let advice = 'Inspect the failed step in the Docker build history.'
+  if (/x509:|certificate signed by unknown authority|unable to verify the first certificate|self.signed certificate/i.test(output)) {
+    advice = 'Check certificate trust for Docker and the package registry.'
+  } else if (/no such host|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|i\/o timeout|connection refused|ECONNRESET/i.test(output)) {
+    advice = 'Check Docker network, DNS and proxy access to the registry.'
+  } else if (/npm (?:ERR!|error)|npm install[^\n]*exit code/i.test(output)) {
+    advice = 'The npm installation failed. Check package availability and registry access.'
+  } else if (/manifest unknown|no matching manifest|failed to resolve source metadata|pull access denied|failed to fetch anonymous token/i.test(output)) {
+    advice = 'Check the image tag, platform and registry permissions with docker pull.'
+  }
+  return new SandboxExecutionError(SandboxExecutionErrorCode.IMAGE_BUILD_FAILED,
+    `Docker could not build the requested sandbox runtime image layer.${images} ${advice}`)
 }
 
 function runtimeImage(runtime: SupportedRuntime, version: string): string {

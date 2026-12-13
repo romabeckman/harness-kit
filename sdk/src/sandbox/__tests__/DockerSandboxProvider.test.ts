@@ -361,25 +361,29 @@ describe('DockerSandboxProvider', () => {
     })).toThrow(/outside its staged project workspace/i)
   })
 
-  it('runs Codex in a staged workspace without Git metadata using the explicit grant', async () => {
+  it.each<{ granted: SandboxAuthGrant['env']; codexKey: string }>([
+    { granted: { OPENAI_API_KEY: 'synthetic' }, codexKey: 'synthetic' },
+    { granted: { OPENAI_API_KEY: 'synthetic', CODEX_API_KEY: 'explicit' }, codexKey: 'explicit' },
+  ])('runs Codex in a staged workspace without Git metadata using the explicit grant', async ({ granted, codexKey }) => {
     const provider = new DockerSandboxProvider(new FakeDockerCommands())
     const run = vi.spyOn(provider, 'exec').mockResolvedValue({ exitCode: 0, stdout: '', stderr: '' })
     const executor = new DockerExecProcessExecutor(
       provider,
       { id: 'box', projectId: 'p', containerRoot: '/workspace', networkName: 'net', image: 'test' },
       '/stage', '/project',
-      { runner: 'codex-cli', env: { OPENAI_API_KEY: 'synthetic' } },
+      { runner: 'codex-cli', env: granted },
       { resolve: () => [], authorize: () => ({ allowed: false, phase: 'unknown', destination: '' }) },
     )
     const context = { cwd: '/workspace', env: {}, runnerAuthEnv: executor.runnerAuthenticationEnvironment(), timeoutMs: 1000 }
 
     await executor.execute('codex', ['exec', '--json'], context)
     expect(run.mock.calls[0][2]).toEqual(['exec', '--skip-git-repo-check', '--json'])
-    expect(run.mock.calls[0][3].runnerAuthEnv).toEqual({ OPENAI_API_KEY: 'synthetic' })
+    expect(run.mock.calls[0][3].runnerAuthEnv).toEqual({ OPENAI_API_KEY: 'synthetic', CODEX_API_KEY: codexKey })
     await executor.execute('codex', ['exec', '--skip-git-repo-check', 'resume', 'session'], context)
     expect(run.mock.calls[1][2]).toEqual(['exec', '--skip-git-repo-check', 'resume', 'session'])
     await executor.execute('other', ['exec', '--json'], context)
     expect(run.mock.calls[2][2]).toEqual(['exec', '--json'])
+    expect(run.mock.calls[2][3].runnerAuthEnv).toEqual(granted)
   })
 
   it('rechecks grant expiry between invocations without forwarding an expired grant', () => {

@@ -18,6 +18,25 @@ function plan(overrides: { tools?: string[]; skills?: string[]; runtimes?: any[]
 }
 
 describe('DockerSandboxImageProvisioner', () => {
+  it.each([
+    ['failed to resolve source metadata for docker.io/library/node:26.8-bookworm-slim: not found', 'node:26.8-bookworm-slim'],
+    ['npm error code E404', 'npm installation'],
+    ['x509: certificate signed by unknown authority', 'certificate'],
+    ['dial tcp: lookup registry: no such host', 'network'],
+  ])('reports a safe build diagnostic for %s', async (detail, expected) => {
+    const selected = plan({ runtimes: [{ name: 'node', version: '26.8' }], tools: [], skills: [] })
+    const run: IDockerCommandRunner['run'] = async args => {
+      if (args[0] === 'image' && args[1] === 'inspect' && args.at(-1) === baseImage) {
+        return { exitCode: 0, stdout: baseImageIdentity, stderr: '' }
+      }
+      if (args[0] === 'build') return { exitCode: 1, stdout: '', stderr: detail + ' synthetic-secret' }
+      return { exitCode: 0, stdout: 'v22.0.0', stderr: '' }
+    }
+    const failure = new DockerSandboxImageProvisioner({ run }).provision(selected)
+    await expect(failure).rejects.toThrow(expected)
+    await expect(failure).rejects.not.toThrow('synthetic-secret')
+  })
+
   it('SC19/SC20/SC21/SC22: pins an immutable base, validates selected image contents and reuses the cached layer', async () => {
     const selected = plan()
     let built = false
