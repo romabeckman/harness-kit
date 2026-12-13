@@ -45,7 +45,7 @@ function proposal(value: unknown): Proposal {
 }
 
 export function readScopeReviewResult(json: string, canPropose: boolean) {
-  const { status, features } = record(JSON.parse(json))
+  const { status, features } = record(JSON.parse(json.replace(/^\uFEFF/, '')))
   if ((status !== 'COMPLETE' && status !== 'INCOMPLETE') || !Array.isArray(features) ||
       (features.length > 0 && (status === 'COMPLETE' || !canPropose))) {
     throw new Error('Invalid scope review result')

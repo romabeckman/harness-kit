@@ -104,6 +104,19 @@ describe('ScopeReviewHandler', () => {
     expect(fsm.loadBootstrapConfig()).toMatchObject({ currentPhase: Phase.SCOPE_REVIEW, scopeReview: { appliedReworks: 0 } })
   })
 
+  it('accepts an operational result written with a UTF-8 BOM', async () => {
+    invokeAgent.mockImplementationOnce(async invocation => {
+      const output = invocation.prompt!.match(/^Write the operational result directly to (.+?) as JSON/m)![1]
+      writeFileSync(output, '\uFEFF' + JSON.stringify({ status: 'INCOMPLETE', features: [supplement] }), 'utf8')
+      writeFileSync(join(productDir, 'SCOPE_REVIEW.md'), '# Coverage evidence')
+      return { success: true, tokensUsed: 0, raw: '', session: { id: 'shared' } }
+    })
+
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.PLANNING)
+    expect(fsm.loadBacklog()[1]).toMatchObject({ domain: supplement.domain })
+    expect(fsm.loadBootstrapConfig().scopeReview?.appliedReworks).toBe(1)
+  })
+
   it.each([
     { ...supplement, domain: 'reports' },
     { ...supplement, objectives: 'x'.repeat(1001) },
