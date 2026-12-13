@@ -4,6 +4,40 @@
 
 Sandbox mode runs a supported agent CLI in Docker against a staged copy of one project. The host still coordinates the workflow, records run state, and handles delivery. **The default delivery mode is `auto`, which can write feature changes back to the original project.** Choose `patch` to inspect text changes before applying them. The host still writes Harness Kit state and patch artifacts.
 
+## How Docker isolates the run
+
+```mermaid
+flowchart TD
+    subgraph host["User machine"]
+        cli["Harness Kit CLI"]
+        project["Original project"]
+        stage["Temporary project copy"]
+        delivery["Host delivery"]
+        project -->|Copy eligible files| stage
+        stage -->|Read feature changes| delivery
+        delivery -->|Apply in auto or approved manual mode| project
+    end
+    subgraph docker["Docker environment"]
+        engine["Docker Engine"]
+        subgraph network["Internal Docker network"]
+            agent["Agent container with /workspace"]
+            proxy["Phase network proxy"]
+            agent -->|Request network access| proxy
+        end
+        engine -->|Start container| agent
+        engine -->|Start proxy| proxy
+    end
+    destination["Allowed external destination"]
+    cli -->|Docker commands| engine
+    stage <-->|Read-write bind mount| agent
+    proxy -->|Forward allowed host and port| destination
+```
+
+- **Machine and containers.** The CLI runs on your machine and asks Docker to start the agent and proxy. On Windows with Docker Desktop in Linux container mode, these containers run in Docker Desktop's Linux environment.
+- **Files.** The agent reads and writes the temporary copy through `/workspace`. The original project stays on the host. Harness Kit excludes Git metadata, `docs/product`, and recognized sensitive paths when staging. The host handles delivery and can export a patch or create a local branch.
+- **Network.** The agent uses an internal Docker network. The proxy connects it to approved external destinations and checks the host and port against the current phase's rules. An unlisted destination is blocked.
+- **Process privileges.** Docker drops Linux capabilities and disables privilege escalation for both containers. The CLI passes explicitly granted runner credentials to the agent process.
+
 ## Start your first run
 
 1. Open a terminal in the project root with a build of `hrns` that supports `--sandbox`. See the [SDK installation instructions](../README.md#installation) if you need to build the CLI.
@@ -19,9 +53,23 @@ hrns run --sandbox --agent codex-cli --model gpt-6-luna --effort medium --sandbo
 
 On a new project, follow the orchestration setup prompts to provide a task scope. Sandbox autoconfiguration separately asks for any required values it cannot resolve. Use `hrns run --help` for orchestration options and `hrns sandbox --help` for management commands.
 
+For a new HTML, CSS, and JavaScript project without a runtime manifest, choose `node` and enter `22` at the prompts. This example supplies the same choices directly and starts an interactive run from the current directory.
+
+```powershell
+hrns run --sandbox --agent codex-cli --model gpt-6-luna --effort medium --mode fast --scope "Build a responsive landing page in HTML, CSS, and JavaScript" --path . --sandbox-runtime node@22 --sandbox-package-manager npm --sandbox-delivery patch --sandbox-auth-env OPENAI_API_KEY
+```
+
+Sandbox runs skip the deploy phase automatically. You can include `--skip-deploy` in scripts that share flags with regular runs.
+
 ## Configure the project and image
 
 Autoconfiguration reads supported files at the selected project root. It uses runtime pins and package-manager declarations or lockfiles to build a runtime and image plan. With `--sandbox-ref`, detection reads the chosen Git revision.
+
+The runtime prompt accepts a numeric version such as `22` or `3.12`. If the selected base lacks that version, Docker must be able to obtain the runtime image. To use Python and pip with the default base, supply both flags.
+
+```sh
+hrns run --sandbox --agent codex-cli --sandbox-auth-env OPENAI_API_KEY --sandbox-runtime python@3.12 --sandbox-package-manager pip --sandbox-delivery patch
+```
 
 | Project runtime | Example inputs |
 | --- | --- |
@@ -33,6 +81,7 @@ Autoconfiguration reads supported files at the selected project root. It uses ru
 If required configuration remains unresolved, use an interactive terminal or provide the values explicitly. For example, this starts a new cycle for the current project with an explicit Node.js runtime, package manager, and local image. Use it in a fresh project directory or when you intend to reset the existing orchestration session. The Codex provider still needs rules for the destinations and phases it uses.
 
 ```sh
+docker image inspect team/sandbox-codex:dev
 hrns run --sandbox --reset --scope "Add input validation to the settings loader" --path . --mode fast --agent codex-cli --sandbox-image team/sandbox-codex:dev --sandbox-runtime node@22 --sandbox-package-manager npm --sandbox-auth-env OPENAI_API_KEY --sandbox-delivery patch
 ```
 
@@ -61,6 +110,22 @@ hrns run --sandbox --sandbox-ref HEAD --agent codex-cli --sandbox-auth-env OPENA
 
 Supply a valid value in the host environment and use `--sandbox-auth-env <name>` to grant it to the selected runner. Repeat the flag if your runner needs more than one supported variable. The SDK also supports supplying a runner-scoped grant through the auth broker.
 
+### Load a saved Windows credential
+
+The SDK reads the environment of the process that launched it. A key saved in your Windows user profile can be missing from an already-open terminal. Run this in the same PowerShell session that will launch `hrns`. It loads the saved key if necessary and checks its presence without displaying its value.
+
+```powershell
+if ([string]::IsNullOrWhiteSpace($env:OPENAI_API_KEY)) {
+    $env:OPENAI_API_KEY = [Environment]::GetEnvironmentVariable('OPENAI_API_KEY', 'User')
+}
+if ([string]::IsNullOrWhiteSpace($env:OPENAI_API_KEY)) {
+    throw 'OPENAI_API_KEY is missing from this PowerShell session.'
+}
+hrns run --sandbox --agent codex-cli --sandbox-auth-env OPENAI_API_KEY --sandbox-delivery patch
+```
+
+### Select a runner and credential
+
 | Runner | Supported credential variable names |
 | --- | --- |
 | `claude-cli` | `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` |
@@ -68,9 +133,29 @@ Supply a valid value in the host environment and use `--sandbox-auth-env <name>`
 | `copilot-cli` | `GH_TOKEN`, `GITHUB_TOKEN` |
 | `antigravity-cli` | `GEMINI_API_KEY`, `GOOGLE_API_KEY` |
 
+If your terminal already has `CODEX_API_KEY`, you can grant it directly. Use the second example if you are running Claude Code with an Anthropic API key.
+
+```sh
+hrns run --sandbox --agent codex-cli --sandbox-auth-env CODEX_API_KEY --sandbox-delivery patch
+hrns run --sandbox --agent claude-cli --sandbox-auth-env ANTHROPIC_API_KEY --sandbox-delivery patch
+```
+
+### Set phase-specific network rules
+
 When you omit `--sandbox-allow`, an interactive session can ask for approval to contact the selected provider on port 443 during known agent phases. For Codex, the destination is `api.openai.com`. Without approval, network access defaults to denied. In non-interactive runs, supply explicit rules for every required phase.
 
 Explicit rules replace the preset. Repeat `--sandbox-allow "phase=https://host:port"` for each destination and phase. For example, `--sandbox-allow "implementation=https://api.openai.com:443"` covers implementation alone. Use an HTTP or HTTPS origin without paths, queries, fragments or credentials. A block reports the phase and destination.
+
+This PowerShell example sets explicit Codex API rules for configuration and the phases used in a fast run. Run the whole block so `@networkArgs` can pass all the rules to `hrns`. Adjust the list to match your workflow.
+
+```powershell
+$phases = @('configuration', 'bootstrap', 'bootstrap_project_memory', 'planning', 'implementation', 'review_tl', 'review_adv', 'memory')
+$networkArgs = foreach ($phase in $phases) {
+    '--sandbox-allow'
+    "$phase=https://api.openai.com:443"
+}
+hrns run --sandbox --agent codex-cli --model gpt-6-luna --effort medium --mode fast --scope "Add a keyboard shortcut to the settings page" --path . --sandbox-runtime node@22 --sandbox-package-manager npm --sandbox-delivery patch --sandbox-auth-env OPENAI_API_KEY @networkArgs
+```
 
 ## Choose how changes are delivered
 
@@ -83,8 +168,17 @@ Explicit rules replace the preset. Repeat `--sandbox-allow "phase=https://host:p
 
 Normal deployment is skipped in sandbox runs. For a patch delivery, review the generated file and use `git apply --check` to verify that it matches your current tree before applying it. For example, replace `run-id` and `feature-id` with the IDs from your run.
 
+```powershell
+Get-ChildItem .harness-kit/deliveries -Recurse -Filter *.patch
+$patchPath = '.harness-kit/deliveries/run-id/feature-id.patch'
+Get-Content -LiteralPath $patchPath
+git apply --check $patchPath
+```
+
+If you want the CLI to ask for approval before it applies a feature, select manual delivery.
+
 ```sh
-git apply --check ".harness-kit/deliveries/run-id/feature-id.patch"
+hrns run --sandbox --agent codex-cli --sandbox-auth-env OPENAI_API_KEY --sandbox-delivery manual
 ```
 
 ## Inspect, resume, and clean up a run
@@ -100,6 +194,11 @@ hrns sandbox logs --run run-id
 
 Use `--project ./path-to-project` with management commands to select a project from elsewhere. Diagnostics show Docker and authentication health and recorded network blocks. Logs are a bounded tail with known credential patterns redacted. Check the output before sharing it.
 
+```powershell
+hrns sandbox list --project "C:\Projects\My App"
+hrns sandbox diagnose --project "C:\Projects\My App" --run run-id
+```
+
 To resume a pending run, supply its ID, the same runner's current credentials, and any phase rules it still needs. The run uses the retained stage and recorded image. This example resumes the Codex run from the quick start.
 
 ```sh
@@ -107,6 +206,11 @@ hrns run --sandbox --resume --sandbox-run run-id --sandbox-auth-env OPENAI_API_K
 ```
 
 If the pending run needs its container reconnected or recreated, use `hrns sandbox rebuild --run run-id`. Rebuild requires a valid retained stage and may present a confirmation plan when the container is missing. Keep the stage and recovery record while you still need the work. Use `hrns sandbox clean --run run-id` to view eligible resources for cleanup. In an interactive terminal, review the plan before accepting the prompt. For a scripted cleanup, pass `--confirm` with the exact token from the current preview.
+
+```sh
+hrns sandbox rebuild --run run-id
+hrns sandbox clean --run run-id
+```
 
 ## Troubleshoot common failures
 
@@ -122,7 +226,9 @@ The CLI typically prints the message text. The table uses variable names or elli
 | `Project manifest inputs could not be read.` | Check the selected root, Git reference and read permissions on project manifests. |
 | `Sandbox configuration could not be saved.` | Check available disk space and write access to the project's `.harness-kit` directory. |
 | `Sandbox image preparation failed after configuration recovery.` or an image compatibility error | Check the base and component images, required runtime versions, selected runner binary, and Node.js. If the CLI starts and fails on an unknown flag, check the vendor CLI version against the runner adapter. |
-| `No runner-scoped sandbox authentication grant is available.` | Set a valid credential for the selected runner in the current terminal and pass its name with `--sandbox-auth-env`. Refresh expired grants before resuming. |
+| `Docker could not build the requested sandbox runtime image layer.` | Use the image reference from the diagnostic to check registry access with `docker pull`. If the diagnostic mentions certificates, DNS, proxies, or npm, check that part of the build environment. |
+| `No runner-scoped sandbox authentication grant is available.` | Check that the named variable is present in the current terminal. On Windows, load the saved user variable into your PowerShell session as shown above. Refresh expired grants before resuming. |
+| `Not logged in. Run codex login or set CODEX_API_KEY.` | Check that you are using a current SDK build with Codex credential forwarding. Pass the name of a valid `OPENAI_API_KEY` or `CODEX_API_KEY` with `--sandbox-auth-env`. |
 | `Sandbox network blocked (phase): destination` | Read the actual phase and destination in the message or run `diagnose`. Add a rule only if that phase needs the destination. |
 | `Sanitized sandbox network events could not be verified.` | Run `hrns sandbox diagnose --run run-id`. A `proxy-audit-failed` entry means the SDK could not verify the proxy's logs or state. Check Docker health before retrying. |
 | `proxy-start-failed` or `proxy-exited` in diagnostics | Check whether Docker can start the phase proxy and keep it running. If the agent also failed, use its original error alongside the recorded proxy status. |
