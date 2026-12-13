@@ -216,6 +216,27 @@ describe('DockerSandboxProvider', () => {
     })).toThrow(/outside its staged project workspace/i)
   })
 
+  it('runs Codex in a staged workspace without Git metadata using the explicit grant', async () => {
+    const provider = new DockerSandboxProvider(new FakeDockerCommands())
+    const run = vi.spyOn(provider, 'exec').mockResolvedValue({ exitCode: 0, stdout: '', stderr: '' })
+    const executor = new DockerExecProcessExecutor(
+      provider,
+      { id: 'box', projectId: 'p', containerRoot: '/workspace', networkName: 'net', image: 'test' },
+      '/stage', '/project',
+      { runner: 'codex-cli', env: { OPENAI_API_KEY: 'synthetic' } },
+      { resolve: () => [], authorize: () => ({ allowed: false, phase: 'unknown', destination: '' }) },
+    )
+    const context = { cwd: '/workspace', env: {}, runnerAuthEnv: executor.runnerAuthenticationEnvironment(), timeoutMs: 1000 }
+
+    await executor.execute('codex', ['exec', '--json'], context)
+    expect(run.mock.calls[0][2]).toEqual(['exec', '--skip-git-repo-check', '--json'])
+    expect(run.mock.calls[0][3].runnerAuthEnv).toEqual({ OPENAI_API_KEY: 'synthetic' })
+    await executor.execute('codex', ['exec', '--skip-git-repo-check', 'resume', 'session'], context)
+    expect(run.mock.calls[1][2]).toEqual(['exec', '--skip-git-repo-check', 'resume', 'session'])
+    await executor.execute('other', ['exec', '--json'], context)
+    expect(run.mock.calls[2][2]).toEqual(['exec', '--json'])
+  })
+
   it('rechecks grant expiry between invocations without forwarding an expired grant', () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(1000)
     try {

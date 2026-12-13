@@ -71,3 +71,16 @@ describe('SandboxConfigurationAiFallback', () => {
     expect(preflight.execute).not.toHaveBeenCalled()
   })
 })
+
+it('prepares the selected runner image before using AI to resolve missing inputs', async () => {
+  const sandbox = context()
+  const preflight = { execute: vi.fn(async () => ({ runner: 'codex-cli' as const, image: 'prepared:test' })) }
+  const coordinator = { create: vi.fn(async () => sandbox), dispose: vi.fn(async () => undefined) }
+  const prepareImage = vi.fn(async () => 'prepared:test')
+  const run = vi.fn(async () => ({ raw: '{}', stdout: '{}' }))
+  const adapter = new SandboxConfigurationAiFallback({ preflight, coordinator, image: 'base:test', model: 'test', prepareImage, createRunner: () => ({ run } as unknown as IAgentRunner) })
+  await adapter.propose({ manifestSummary: {}, missingFields: ['runtime'], source: { kind: 'current-tree', root: '/project' } }, 'codex-cli')
+  expect(prepareImage).toHaveBeenCalledWith('codex-cli', undefined)
+  expect(preflight.execute).toHaveBeenCalledWith({ runner: 'codex-cli', image: 'prepared:test', interactive: false })
+  expect(coordinator.create).toHaveBeenCalledWith(expect.objectContaining({ image: 'prepared:test' }))
+})

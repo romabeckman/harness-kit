@@ -6,6 +6,7 @@ import { SandboxExecutionError, SandboxExecutionErrorCode } from '../errors'
 import type { SandboxImagePlan, SupportedRuntime } from './types'
 import type { IBaseImageIdentityResolver } from './SandboxConfigurationResolver'
 import { isSupportedRuntimeVersion, preparedImageReference } from './validateSandboxConfiguration'
+import { KNOWN_SANDBOX_TOOLS } from './KnownSandboxTools'
 
 interface PlannedComponent {
   readonly kind: 'runners' | 'package-managers' | 'tools' | 'skills'
@@ -22,6 +23,7 @@ export class DockerSandboxImageProvisioner implements ISandboxImageProvisioner, 
     private readonly commands: IDockerCommandRunner = new LocalDockerCommandRunner(),
     private readonly timeoutMs = 15 * 60_000,
     private readonly componentSourceImage?: string,
+    private readonly bootstrapBaseImage?: string,
   ) { }
 
   async resolveBaseImageIdentity(baseImage: string, signal?: AbortSignal): Promise<string> {
@@ -63,7 +65,8 @@ export class DockerSandboxImageProvisioner implements ISandboxImageProvisioner, 
       }
       const runtimeLayers = await this.resolveMissingRuntimes(plan, baseSnapshot, signal)
       const missingComponents = await this.findMissingComponents(plan, baseSnapshot, runtimeLayers, signal)
-      if (missingComponents.length > 0 && !componentSourceSnapshot) {
+      const automaticPackages = componentSourceSnapshot ? [] : missingComponents.map(npmPackageForComponent)
+      if (automaticPackages.some(name => !name)) {
         throw new SandboxExecutionError(
           SandboxExecutionErrorCode.IMAGE_BUILD_FAILED,
           'The selected base image is missing planned sandbox components and no trusted component source image is configured.',
@@ -72,7 +75,7 @@ export class DockerSandboxImageProvisioner implements ISandboxImageProvisioner, 
       }
       const built = await this.commands.run([
         'build', '--tag', plan.preparedImage, '--file', '-', context,
-      ], { stdin: createDockerfile(plan, runtimeLayers, baseSnapshot, componentSourceSnapshot, missingComponents, componentSourceIdentity), signal, timeoutMs: this.timeoutMs })
+      ], { stdin: createDockerfile(plan, runtimeLayers, baseSnapshot, componentSourceSnapshot, componentSourceSnapshot ? missingComponents : [], componentSourceIdentity, automaticPackages as string[]), signal, timeoutMs: this.timeoutMs })
       if (signal?.aborted) throw aborted()
       if (built.exitCode !== 0) {
         throw new SandboxExecutionError(
@@ -96,7 +99,13 @@ export class DockerSandboxImageProvisioner implements ISandboxImageProvisioner, 
   private async resolveImageIdentity(image: string, role: 'base' | 'component source', signal?: AbortSignal): Promise<string> {
     if (signal?.aborted) throw aborted()
     if (!isValidImageReference(image)) throw new SandboxExecutionError(SandboxExecutionErrorCode.IMAGE_BUILD_FAILED, `The configured Docker ${role} image reference is invalid.`)
-    const result = await this.commands.run(['image', 'inspect', '--format', '{{.Id}}', image], { signal, timeoutMs: 15_000 })
+    let result = await this.commands.run(['image', 'inspect', '--format', '{{.Id}}', image], { signal, timeoutMs: 15_000 })
+    if (role === 'base' && image === this.bootstrapBaseImage && result.exitCode !== 0) {
+      const pulled = await this.commands.run(['pull', image], { signal, timeoutMs: this.timeoutMs })
+      if (signal?.aborted) throw aborted()
+      if (pulled.exitCode !== 0) throw new SandboxExecutionError(SandboxExecutionErrorCode.IMAGE_BUILD_FAILED, 'Docker could not pull the default sandbox base image.', 'Check Docker registry access and retry.')
+      result = await this.commands.run(['image', 'inspect', '--format', '{{.Id}}', image], { signal, timeoutMs: 15_000 })
+    }
     const identity = result.stdout.trim()
     if (result.exitCode !== 0 || !isImmutableImageIdentity(identity)) {
       throw new SandboxExecutionError(
@@ -192,6 +201,7 @@ export function createDockerfile(
   componentSourceImage?: string,
   components: readonly PlannedComponent[] = [],
   componentSourceIdentity = 'none',
+  automaticPackages: readonly string[] = [],
 ): string {
   const lines: string[] = []
   if (componentSourceImage) lines.push(`FROM ${componentSourceImage} AS harness_components`)
@@ -228,7 +238,15 @@ export function createDockerfile(
     const destination = component.kind === 'skills' ? '/opt/harness-kit/skills/' : '/'
     lines.push(`COPY --from=harness_components ${sourcePath} ${destination}`)
   }
+  if (automaticPackages.length) lines.push(`RUN npm install -g -- ${automaticPackages.map(dockerString).join(' ')}`)
   return `${lines.join('\n')}\n`
+}
+
+function npmPackageForComponent(component: PlannedComponent): string | undefined {
+  if (component.kind === 'runners') return ({ 'codex-cli': '@openai/codex', 'claude-cli': '@anthropic-ai/claude-code', 'copilot-cli': '@github/copilot' } as Record<string, string>)[component.name]
+  if (component.kind === 'package-managers') return ({ pnpm: 'pnpm', yarn: 'yarn' } as Record<string, string>)[component.name]
+  if (component.kind === 'tools' && KNOWN_SANDBOX_TOOLS.has(component.name)) return component.name
+  return undefined
 }
 
 function runtimeImage(runtime: SupportedRuntime, version: string): string {

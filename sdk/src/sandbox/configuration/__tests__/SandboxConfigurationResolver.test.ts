@@ -6,6 +6,7 @@ import type { ISandboxConfigurationStore } from '../SandboxConfigurationStore'
 import type { IConfigurationProposalPort } from '../ConfigurationProposalPort'
 import type { SandboxManifestSnapshot, SandboxProjectConfiguration } from '../types'
 import { createSandboxConfigurationFingerprint } from '../SandboxConfigurationFingerprint'
+import { SandboxExecutionError, SandboxExecutionErrorCode } from '../../errors'
 
 const projectId = 'a'.repeat(32)
 const manifestFingerprint = 'b'.repeat(64)
@@ -207,4 +208,24 @@ describe('SandboxConfigurationResolver', () => {
     expect(fakes.store.saveAtomic).not.toHaveBeenCalled()
     expect(proposal.propose).not.toHaveBeenCalled()
   })
+})
+
+it('reports a safe actionable image-resolution failure without exposing Docker output', async () => {
+  const fakes = resolver()
+  const imageResolver = { resolveBaseImageIdentity: vi.fn(async () => { throw new SandboxExecutionError(SandboxExecutionErrorCode.IMAGE_BUILD_FAILED, 'The selected Docker base image is unavailable locally.', 'Pull the selected base image with Docker, then retry.') }) }
+  const instance = new SandboxConfigurationResolver({ detector: fakes.detector, store: fakes.store, defaultBaseImage: 'custom:test', baseImageIdentityResolver: imageResolver })
+  const result = await instance.resolve({ source: { kind: 'current-tree', root: '/project' } })
+  expect(result).toMatchObject({ kind: 'failed', message: expect.stringMatching(/base image is unavailable.*Pull the selected base image/i) })
+})
+
+it('identifies manifest read and cache write failures without leaking their raw errors', async () => {
+  const first = resolver()
+  vi.mocked(first.detector.fingerprint).mockRejectedValueOnce(new Error('synthetic-secret'))
+  const read = await first.resolver.resolve({ source: { kind: 'current-tree', root: '/project' } })
+  expect(read).toMatchObject({ kind: 'failed', message: expect.stringMatching(/manifest.*read/i) })
+  const second = resolver()
+  vi.mocked(second.store.saveAtomic).mockRejectedValueOnce(new Error('synthetic-secret'))
+  const write = await second.resolver.resolve({ source: { kind: 'current-tree', root: '/project' }, flags: { runner: 'codex-cli' } })
+  expect(write).toMatchObject({ kind: 'failed', message: expect.stringMatching(/configuration.*save/i) })
+  expect(JSON.stringify([read, write])).not.toContain('synthetic-secret')
 })

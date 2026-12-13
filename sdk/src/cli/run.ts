@@ -5,6 +5,7 @@ import { cmdReport } from './services/report-service'
 import { HELP, COMMAND_HELP } from './utils/constants'
 import { DebugContext } from './DebugContext'
 import { checkForUpdates } from './utils/update-notifier'
+import { formatSandboxError, SandboxExecutionError } from '../sandbox/errors'
 
 const { version } = require('../../package.json') as { version: string }
 const update = checkForUpdates(version)
@@ -109,7 +110,7 @@ main().catch((err) => {
     console.error('\n[DEBUG] Unhandled error:')
     console.error(err)
   } else {
-    console.error(err instanceof Error ? err.message : err)
+    console.error(err instanceof SandboxExecutionError ? formatSandboxError(err) : err instanceof Error ? err.message : err)
   }
   process.exitCode = 1
 }).finally(async () => {

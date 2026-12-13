@@ -7,6 +7,7 @@ import type { SandboxSource } from '../types'
 import { createManifestFingerprint, createSandboxProjectId } from './SandboxConfigurationFingerprint'
 import { isSupportedRuntime } from './validateSandboxConfiguration'
 import type { PackageManager, RequiredConfigurationField, RuntimeRequirement, SandboxManifestInput, SandboxManifestSnapshot, SupportedRuntime } from './types'
+import { KNOWN_SANDBOX_TOOLS } from './KnownSandboxTools'
 
 const execFileAsync = promisify(execFile)
 const RECOGNIZED_INPUTS = Object.freeze([
@@ -194,7 +195,7 @@ function inspectPackageJson(
   if (typeof engines.node === 'string') addVersion(requirements, 'node', parsePinnedVersion(engines.node), conflicts)
   for (const section of ['dependencies', 'devDependencies', 'optionalDependencies']) {
     const values = manifest[section]
-    if (isRecord(values)) for (const name of Object.keys(values)) if (isSafeName(name)) tools.add(name)
+    if (isRecord(values)) for (const name of Object.keys(values)) if (KNOWN_SANDBOX_TOOLS.has(name)) tools.add(name)
   }
 }
 

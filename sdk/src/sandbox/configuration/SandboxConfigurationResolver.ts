@@ -1,4 +1,5 @@
 import type { SandboxSource, SupportedCli } from '../types'
+import { SandboxExecutionError, SandboxExecutionErrorCode } from '../errors'
 import type { IConfigurationProposalPort } from './ConfigurationProposalPort'
 import type { IProjectManifestDetector } from './ProjectManifestDetector'
 import type { ISandboxConfigurationStore } from './SandboxConfigurationStore'
@@ -29,13 +30,17 @@ export class SandboxConfigurationResolver {
 
   async resolve(options: ResolveSandboxConfigurationOptions): Promise<SandboxConfigurationResolution> {
     if (options.signal?.aborted) return cancelled()
+    let stage: 'manifest' | 'cache-read' | 'cache-write' | 'other' = 'manifest'
     try {
       const projectId = await this.dependencies.detector.projectId(options.source)
+      stage = 'cache-read'
       const stored = await this.dependencies.store.load(projectId)
       const cachedValidation = stored ? validateSandboxConfiguration(stored) : undefined
       const cached = cachedValidation?.ok ? cachedValidation.value : null
       if (stored && !cached) await this.dependencies.store.invalidate(projectId)
+      stage = 'manifest'
       const currentManifestFingerprint = await this.dependencies.detector.fingerprint(options.source)
+      stage = 'other'
       const flags = options.flags ?? {}
       const explicitRunner = flags.runner
       const provided = options.provided ?? {}
@@ -43,7 +48,16 @@ export class SandboxConfigurationResolver {
       if (runnerValue !== undefined && !isSupportedRunner(runnerValue)) return invalidConfiguration()
       const runner = runnerValue as SupportedCli | undefined
       const baseImage = flags.baseImage ?? this.dependencies.defaultBaseImage
-      const baseImageIdentity = await this.dependencies.baseImageIdentityResolver.resolveBaseImageIdentity(baseImage, options.signal)
+      let baseImageIdentity: string
+      try {
+        baseImageIdentity = await this.dependencies.baseImageIdentityResolver.resolveBaseImageIdentity(baseImage, options.signal)
+      } catch (error) {
+        if (options.signal?.aborted) return cancelled()
+        if (error instanceof SandboxExecutionError && error.code === SandboxExecutionErrorCode.IMAGE_BUILD_FAILED) {
+          return { kind: 'failed', reason: 'configuration-unavailable', message: 'The selected Docker base image is unavailable or could not be prepared. Pull the selected base image with Docker and check registry access, then retry.' }
+        }
+        throw error
+      }
       if (!/^sha256:[a-f0-9]{64}$/.test(baseImageIdentity)) return invalidConfiguration()
       const cacheCurrent = !!cached
         && cached.manifestFingerprint === currentManifestFingerprint
@@ -68,7 +82,9 @@ export class SandboxConfigurationResolver {
         return { kind: 'ready', config: cached!, cacheHit: true }
       }
 
+      stage = 'manifest'
       const snapshot = cacheCurrent ? snapshotFromCache(cached!) : await this.dependencies.detector.inspect(options.source)
+      stage = 'other'
       if (invalidateCache) await this.dependencies.store.invalidate(projectId)
       let selectedRunner = runner
       let runtimePlan = runtimePlanFrom(snapshot)
@@ -138,10 +154,16 @@ export class SandboxConfigurationResolver {
       if (!validated.ok) return invalidConfiguration()
       const invocationOverrides = flags.baseImage !== undefined || flags.runtime !== undefined || flags.packageManager !== undefined
         || (flags.runner !== undefined && cached !== null && flags.runner !== cached.runner)
-      if (!invocationOverrides) await this.dependencies.store.saveAtomic(validated.value)
+      if (!invocationOverrides) {
+        stage = 'cache-write'
+        await this.dependencies.store.saveAtomic(validated.value)
+      }
       return { kind: 'ready', config: validated.value, cacheHit: false }
     } catch {
       if (options.signal?.aborted) return cancelled()
+      if (stage === 'manifest') return { kind: 'failed', reason: 'configuration-unavailable', message: 'Project manifest inputs could not be read. Check that the project path and files are accessible, then retry.' }
+      if (stage === 'cache-read') return { kind: 'failed', reason: 'configuration-unavailable', message: 'Sandbox configuration cache could not be read. Check project permissions, then retry.' }
+      if (stage === 'cache-write') return { kind: 'failed', reason: 'configuration-unavailable', message: 'Sandbox configuration could not be saved. Check project permissions and free space, then retry.' }
       return { kind: 'failed', reason: 'configuration-unavailable', message: 'Sandbox configuration could not be resolved safely.' }
     }
   }

@@ -181,3 +181,32 @@ describe('DockerSandboxImageProvisioner', () => {
     expect(run.mock.calls.some(([args]) => args[0] === 'image' && args[1] === 'tag' && args.includes(sourceIdentity))).toBe(true)
   })
 })
+
+  it('bootstraps the default base on first use, then resolves its immutable identity', async () => {
+    let pulled = false
+    const run = vi.fn<IDockerCommandRunner['run']>(async args => {
+      if (args[0] === 'pull') { pulled = true; return { exitCode: 0, stdout: '', stderr: '' } }
+      return pulled ? { exitCode: 0, stdout: baseImageIdentity, stderr: '' } : { exitCode: 1, stdout: '', stderr: '' }
+    })
+    const provisioner = new DockerSandboxImageProvisioner({ run }, undefined, undefined, 'node:22-bookworm-slim')
+    expect(await provisioner.resolveBaseImageIdentity('node:22-bookworm-slim')).toBe(baseImageIdentity)
+    expect(run.mock.calls.map(([args]) => args[0])).toEqual(['image', 'pull', 'image'])
+  })
+
+  it('installs missing selected npm components without requiring a component source', async () => {
+    const selected = plan({ tools: ['vite'], skills: [] })
+    let built = false
+    const run = vi.fn<IDockerCommandRunner['run']>(async args => {
+      if (args[0] === 'image' && args[1] === 'inspect' && args.at(-1) === baseImage) return { exitCode: 0, stdout: baseImageIdentity, stderr: '' }
+      if (args[0] === 'image' && args[1] === 'inspect') return built ? { exitCode: 0, stdout: JSON.stringify({ 'org.harness-kit.plan': selected.fingerprint, 'org.harness-kit.base-id': baseImageIdentity, 'org.harness-kit.component-source-id': 'none' }), stderr: '' } : { exitCode: 1, stdout: '', stderr: '' }
+      if (args[0] === 'run' && args.includes('node')) return { exitCode: 0, stdout: 'v22.0.0', stderr: '' }
+      if (args[0] === 'run' && !built) return { exitCode: 42, stdout: 'MISSING:runner:codex\nMISSING:tool:vite\n', stderr: '' }
+      if (args[0] === 'build') built = true
+      return { exitCode: 0, stdout: 'HARNESS_CONTENTS_OK', stderr: '' }
+    })
+    await new DockerSandboxImageProvisioner({ run }).provision(selected)
+    const dockerfile = run.mock.calls.find(([args]) => args[0] === 'build')?.[1]?.stdin
+    expect(dockerfile).toContain('@openai/codex')
+    expect(dockerfile).toContain('vite')
+    expect(dockerfile).toContain('npm install')
+  })

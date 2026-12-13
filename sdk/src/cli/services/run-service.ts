@@ -26,6 +26,7 @@ import { DockerPreflight, type ReadySandbox } from "../../sandbox/DockerPrefligh
 import { SandboxRunCoordinator, type SandboxRunContext } from "../../sandbox/SandboxRunCoordinator";
 import { WorkspaceSnapshotService } from "../../sandbox/WorkspaceSnapshotService";
 import { PhaseNetworkPolicy } from "../../sandbox/PhaseNetworkPolicy";
+import { resolveSandboxNetworkAllowlist } from "../../sandbox/SandboxNetworkPresets";
 import { SANDBOX_AUTH_ENVIRONMENT_KEYS, SandboxAuthBroker } from "../../sandbox/SandboxAuthBroker";
 import type { IPhaseNetworkPolicy, ISandboxAuthBroker, SandboxNetworkDestination, SandboxSource, SupportedCli } from "../../sandbox/types";
 import { dockerPreflightError, SandboxExecutionError, SandboxExecutionErrorCode } from "../../sandbox/errors";
@@ -33,6 +34,7 @@ import { ProjectManifestDetector } from "../../sandbox/configuration/ProjectMani
 import { SandboxConfigurationResolver } from "../../sandbox/configuration/SandboxConfigurationResolver";
 import { SandboxConfigurationStore } from "../../sandbox/configuration/SandboxConfigurationStore";
 import { SandboxConfigurationAiFallback } from "../../sandbox/configuration/SandboxConfigurationAiFallback";
+import { SandboxImagePlanFactory } from "../../sandbox/configuration/SandboxImagePlanFactory";
 import { DockerSandboxImageProvisioner, type ISandboxImageProvisioner } from "../../sandbox/configuration/DockerSandboxImageProvisioner";
 import type { RequiredConfigurationField, SandboxConfigurationResolution } from "../../sandbox/configuration/types";
 import { SandboxFeatureDeliverySession } from "../../sandbox/delivery/SandboxFeatureDeliverySession";
@@ -97,8 +99,27 @@ function createDefaultSandboxRuntime(parsed: ReturnType<typeof parseRunArgs>, pr
   const provider = new DockerSandboxProvider()
   const compatibility = new CliCompatibilityProbe(provider)
   const preflight = new DockerPreflight(provider, compatibility)
-  const image = parsed.sandboxImage ?? process.env.HARNESS_SANDBOX_IMAGE ?? "harness-kit/sandbox:latest"
-  const imageProvisioner = new DockerSandboxImageProvisioner(undefined, undefined, process.env.HARNESS_SANDBOX_COMPONENT_SOURCE_IMAGE)
+  const implicitImage = "node:22-bookworm-slim"
+  const configuredImage = parsed.sandboxImage ?? process.env.HARNESS_SANDBOX_IMAGE
+  const image = configuredImage ?? implicitImage
+  const imageProvisioner = new DockerSandboxImageProvisioner(undefined, undefined, process.env.HARNESS_SANDBOX_COMPONENT_SOURCE_IMAGE, configuredImage ? undefined : implicitImage)
+  const explicitAllowlist = parseSandboxAllowlist(parsed.sandboxAllow ?? [])
+  const onBlock = (event: import("../../sandbox/PhaseNetworkPolicy").SandboxNetworkBlockEvent) => {
+    new SandboxNetworkEventStore(projectRoot).record(event)
+    const destination = event.destination.port
+      ? `${event.destination.host}:${event.destination.port}`
+      : event.destination.host
+    console.error(`Sandbox network blocked (${event.phase}): ${destination}`)
+  }
+  let activeNetworkPolicy = new PhaseNetworkPolicy({ allowlist: explicitAllowlist, onBlock })
+  let decidedRunner: SupportedCli | undefined
+  let boundRunId: string | undefined
+  const networkPolicy: IPhaseNetworkPolicy = {
+    resolve: phase => activeNetworkPolicy.resolve(phase),
+    authorize: (phase, destination) => activeNetworkPolicy.authorize(phase, destination),
+    recordBlock: (phase, destination) => activeNetworkPolicy.recordBlock(phase, destination),
+    bindRunId: runId => { boundRunId = runId; activeNetworkPolicy.bindRunId(runId) },
+  }
   const selectedAuthNames = parsed.sandboxAuthEnv ?? []
   const authBroker = new SandboxAuthBroker({
     environmentAllowlist: Object.fromEntries(Object.entries(SANDBOX_AUTH_ENVIRONMENT_KEYS).map(([runner, keys]) => [
@@ -115,17 +136,28 @@ function createDefaultSandboxRuntime(parsed: ReturnType<typeof parseRunArgs>, pr
         const value = process.env[key]
         if (value) env[key] = value
       }
-      return Object.keys(env).length > 0 ? { runner, env } : undefined
-    },
-  })
-  const networkPolicy = new PhaseNetworkPolicy({
-    allowlist: parseSandboxAllowlist(parsed.sandboxAllow ?? []),
-    onBlock: event => {
-      new SandboxNetworkEventStore(projectRoot).record(event)
-      const destination = event.destination.port
-        ? `${event.destination.host}:${event.destination.port}`
-        : event.destination.host
-      console.error(`Sandbox network blocked (${event.phase}): ${destination}`)
+      if (!Object.keys(env).length) return undefined
+      if (!explicitAllowlist.length && decidedRunner !== runner) {
+        // A runner change always resets prior permission before asking again.
+        activeNetworkPolicy = new PhaseNetworkPolicy({ allowlist: [], onBlock })
+        activeNetworkPolicy.bindRunId(boundRunId)
+        decidedRunner = runner
+        if (process.stdin.isTTY && process.stdout.isTTY) {
+          const preset = resolveSandboxNetworkAllowlist(runner, true, [])
+          const destinations = preset[0]?.destinations.map(item => `${item.host}:${item.port}/tcp`).join(", ") ?? "none"
+          const phases = preset.map(item => item.phase).join(", ")
+          const { confirm } = await import("@inquirer/prompts")
+          const approved = await confirm({
+            message: `Allow ${runner} sandbox API access to ${destinations} for phases ${phases}?`,
+            default: false,
+          })
+          if (approved) {
+            activeNetworkPolicy = new PhaseNetworkPolicy({ allowlist: preset, onBlock })
+            activeNetworkPolicy.bindRunId(boundRunId)
+          }
+        }
+      }
+      return { runner, env }
     },
   })
   const coordinator = new SandboxRunCoordinator(
@@ -141,7 +173,11 @@ function createDefaultSandboxRuntime(parsed: ReturnType<typeof parseRunArgs>, pr
       productDir: join(projectRoot, ".harness-kit"),
       workingDir: projectRoot,
     })),
-    proposal: new SandboxConfigurationAiFallback({ preflight, coordinator, image, model }),
+    proposal: new SandboxConfigurationAiFallback({ preflight, coordinator, image, model, prepareImage: async (runner, signal) => {
+      const baseImageIdentity = await imageProvisioner.resolveBaseImageIdentity(image, signal)
+      const plan = new SandboxImagePlanFactory().create({ baseImage: image, baseImageIdentity, runner, runtimes: [{ name: 'node', version: '22', packageManager: 'npm' }], tools: [], skills: [] })
+      return imageProvisioner.provision(plan, signal)
+    } }),
     defaultBaseImage: image,
     baseImageIdentityResolver: imageProvisioner,
   })
@@ -622,20 +658,21 @@ export async function cmdRun(
         plannedImage = sandboxRuntime!.imageProvisioner
           ? await sandboxRuntime!.imageProvisioner.provision(resolution.config.imagePlan, dependencies.signal)
           : resolution.config.imagePlan.preparedImage
-      } catch {
-        if (!activeResolver?.resolvePreparationFailure || dependencies.signal?.aborted) throw new SandboxExecutionError(
+      } catch (initialError) {
+        const safeInitialError = initialError instanceof SandboxExecutionError ? initialError : new SandboxExecutionError(
           SandboxExecutionErrorCode.IMAGE_BUILD_FAILED,
           "Sandbox image preparation failed before project execution.",
         )
+        if (!activeResolver?.resolvePreparationFailure || dependencies.signal?.aborted) throw safeInitialError
         const recovery = await activeResolver.resolvePreparationFailure(source, resolution.config, "IMAGE_BUILD_FAILED", dependencies.signal)
-        if (recovery.kind !== "ready") throw resolveSandboxConfigurationError(recovery)
+        if (recovery.kind !== "ready") throw safeInitialError
         resolution = recovery
         try {
           plannedImage = sandboxRuntime!.imageProvisioner
             ? await sandboxRuntime!.imageProvisioner.provision(recovery.config.imagePlan, dependencies.signal)
             : recovery.config.imagePlan.preparedImage
-        } catch {
-          throw new SandboxExecutionError(
+        } catch (error) {
+          throw error instanceof SandboxExecutionError ? error : new SandboxExecutionError(
             SandboxExecutionErrorCode.IMAGE_BUILD_FAILED,
             "Sandbox image preparation failed after configuration recovery.",
           )

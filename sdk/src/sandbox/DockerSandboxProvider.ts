@@ -521,7 +521,11 @@ export class DockerExecProcessExecutor implements IAgentProcessExecutor {
     const redact = (value: string): string => Object.values(authEnvironment)
       .filter(secret => secret.length > 0)
       .reduce((result, secret) => result.split(secret).join('[REDACTED]'), value)
-    return this.provider.exec(this.sandbox, command, args, {
+    const sandboxArgs = this.authGrant.runner === 'codex-cli' && command === 'codex'
+      && args[0] === 'exec' && !args.includes('--skip-git-repo-check')
+      ? [args[0], '--skip-git-repo-check', ...args.slice(1)]
+      : args
+    return this.provider.exec(this.sandbox, command, sandboxArgs, {
       ...context,
       onStdoutLine: line => context.onStdoutLine?.(redact(line)),
     }, this.networkPolicy).then(output => ({

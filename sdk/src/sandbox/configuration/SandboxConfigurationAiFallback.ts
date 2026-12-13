@@ -22,6 +22,7 @@ export interface ConfigurationProposalRuntime {
     dispose(context: SandboxRunContext): Promise<void>
   }
   readonly image: string
+  readonly prepareImage?: (runner: SupportedCli, signal?: AbortSignal) => Promise<string>
   readonly model?: string
   readonly timeoutMs?: number
   readonly createRunner?: (runner: SupportedCli, processExecutor: SandboxRunContext['processExecutor'], model?: string) => IAgentRunner
@@ -34,12 +35,13 @@ export class SandboxConfigurationAiFallback implements IConfigurationProposalPor
   async propose(request: ConfigurationProposalRequest, runner: SupportedCli, signal?: AbortSignal): Promise<unknown> {
     if (signal?.aborted) throw new Error('Configuration proposal cancelled.')
     if (!this.runtime.model) throw new Error('Configuration proposal has no configured model.')
-    const prepared = await this.runtime.preflight.execute({ runner, image: this.runtime.image, interactive: false })
+    const image = this.runtime.prepareImage ? await this.runtime.prepareImage(runner, signal) : this.runtime.image
+    const prepared = await this.runtime.preflight.execute({ runner, image, interactive: false })
     let context: SandboxRunContext | undefined
     try {
       context = await this.runtime.coordinator.create({
         runner,
-        image: this.runtime.image,
+        image,
         source: request.source,
         prepared,
         runId: randomUUID(),

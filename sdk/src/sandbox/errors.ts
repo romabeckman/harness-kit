@@ -30,6 +30,21 @@ export class SandboxExecutionError extends Error {
   }
 }
 
+const SAFE_IMAGE_GUIDANCE = new Set([
+  'Configure HARNESS_SANDBOX_COMPONENT_SOURCE_IMAGE with a local trusted image containing the selected components, then retry.',
+  'Check that Docker can build the selected official runtime layer, then retry.',
+  'Check Docker registry access and retry.',
+  'Build or pull the selected base image with Docker, then retry sandbox configuration.',
+  'Build or pull the selected component source image with Docker, then retry sandbox configuration.',
+  'Use a compatible base image that contains the required project contents, then retry.',
+])
+
+/** Only fixed guidance created by the image provisioner is safe to show. */
+export function formatSandboxError(error: SandboxExecutionError): string {
+  return error.code === SandboxExecutionErrorCode.IMAGE_BUILD_FAILED && error.guidance && SAFE_IMAGE_GUIDANCE.has(error.guidance)
+    ? `${error.message}\n${error.guidance}` : error.message
+}
+
 export function dockerPreflightError(state: Exclude<import('./types').DockerState, 'ready'>, guidance?: string): SandboxExecutionError {
   const definitions = {
     'missing-cli': [SandboxExecutionErrorCode.DOCKER_CLI_MISSING, 'Docker CLI is not installed.', 'Install Docker Desktop or the Docker Engine CLI, then retry.'],

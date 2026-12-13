@@ -8,13 +8,13 @@ Sandbox mode runs a supported agent CLI in Docker against a staged copy of one p
 
 1. Open a terminal in the project root with a build of `hrns` that supports `--sandbox`. See the [SDK installation instructions](../README.md#installation) if you need to build the CLI.
 2. Install and start Docker. Confirm that the current user can reach the engine with `docker info`.
-3. Make a compatible image available locally. The default image reference is `harness-kit/sandbox:latest`. Set `HARNESS_SANDBOX_IMAGE` to use your team's image as the default, or pass `--sandbox-image` for a single run. Verify the selected image with `docker image inspect harness-kit/sandbox:latest`, substituting your image reference if applicable.
-4. Load the chosen runner's credential into the terminal environment. Pass the **variable name** to `--sandbox-auth-env`. Add a separate `--sandbox-allow` rule for each phase and destination the workflow needs.
+3. For a first run, let the SDK prepare its default image. Docker needs access to the image registry and the build needs access to the package registry. If your team supplies a local base image, select it with `HARNESS_SANDBOX_IMAGE` or `--sandbox-image`.
+4. Set `OPENAI_API_KEY` in your terminal for the example below. Pass the variable name to `--sandbox-auth-env`. For another runner, use one of its supported variables from the table below.
 
-For example, this command starts the interactive flow for Claude CLI and exports feature changes as patches. It allows the Anthropic API during development only. Add equivalent rules for any other phases that need the API before running the full workflow.
+Run this command from the project root. Review the proposed API access when prompted. The example exports text changes as patches.
 
 ```sh
-hrns run --sandbox --agent claude-cli --sandbox-auth-env ANTHROPIC_API_KEY --sandbox-allow "development=https://api.anthropic.com:443" --sandbox-delivery patch
+hrns run --sandbox --agent codex-cli --model gpt-6-luna --effort medium --sandbox-delivery patch --sandbox-auth-env OPENAI_API_KEY
 ```
 
 On a new project, follow the orchestration setup prompts to provide a task scope. Sandbox autoconfiguration separately asks for any required values it cannot resolve. Use `hrns run --help` for orchestration options and `hrns sandbox --help` for management commands.
@@ -44,15 +44,17 @@ hrns run --sandbox --reset --scope "Add input validation to the settings loader"
 | `--sandbox-image <image>` | Selects a local base image for this invocation. It takes precedence over `HARNESS_SANDBOX_IMAGE`. |
 | `--sandbox-ref <ref>` | Stages an existing local Git reference. Omitting the flag stages the current working tree, including eligible local edits. Git metadata, host orchestration state under `docs/product`, and recognized sensitive paths are excluded. |
 
-The base image must resolve to a local image ID. The prepared image needs the selected runner, a POSIX shell, Node.js for the policy proxy, and the components in the runtime plan. If the base lacks planned components, set `HARNESS_SANDBOX_COMPONENT_SOURCE_IMAGE` to a trusted local component image. Provisioning can use Docker runtime images during the build. If a build fails, check whether Docker can obtain those images separately from the agent's phase network policy.
+The default base is `node:22-bookworm-slim`. The SDK inspects it locally, pulls it if needed, and uses its immutable image ID to prepare a project image. Explicit base images must already be available locally. The prepared image needs a POSIX shell, Node.js for the policy proxy, the selected runner and the planned runtimes. A trusted local `HARNESS_SANDBOX_COMPONENT_SOURCE_IMAGE` can provide components outside the automatic installation list. Docker build access is separate from the agent’s phase-specific permissions.
+
+The SDK can install Codex CLI, Claude Code, or GitHub Copilot CLI in the default image. For Antigravity, supply a compatible image containing `agy` or a trusted component source. Automatic npm installation also covers pnpm, Yarn, Vite, Vitest, TypeScript, ESLint, Prettier, Jest, and tsx. Manage other project dependencies through the project's package manager.
 
 The project cache lives at `.harness-kit/sandbox-config.json`. Recognized manifest changes or changes to the base image identity can invalidate reuse. Explicit image, runtime, and package-manager flags normally act as invocation overrides. Keep repeatable project defaults in recognized manifests and use `HARNESS_SANDBOX_IMAGE` for a persistent image selection in your environment.
 
-To stage the last local commit, verify the ref and add `--sandbox-ref HEAD` to your run. This example uses the same Claude credential and development rule as the first run.
+To stage the last local commit, verify the ref and add `--sandbox-ref HEAD` to your run. This example uses the same Codex credential as the first run.
 
 ```sh
 git rev-parse --verify "HEAD^{commit}"
-hrns run --sandbox --sandbox-ref HEAD --agent claude-cli --sandbox-auth-env ANTHROPIC_API_KEY --sandbox-allow "development=https://api.anthropic.com:443" --sandbox-delivery patch
+hrns run --sandbox --sandbox-ref HEAD --agent codex-cli --sandbox-auth-env OPENAI_API_KEY --sandbox-delivery patch
 ```
 
 ## Configure credentials and network access
@@ -66,7 +68,9 @@ Supply a valid value in the host environment and use `--sandbox-auth-env <name>`
 | `copilot-cli` | `GH_TOKEN`, `GITHUB_TOKEN` |
 | `antigravity-cli` | `GEMINI_API_KEY`, `GOOGLE_API_KEY` |
 
-Network access is denied for a phase without an allowlist and for destinations outside its rules. Use one `--sandbox-allow "phase=https://host:port"` per phase and destination. Vary the phase name to authorize the same host in several phases. Use an HTTP or HTTPS origin with an optional port. Leave out paths, queries, fragments, and credentials. A network block reports the phase and destination so you can check it against the intended workflow.
+When you omit `--sandbox-allow`, an interactive session can ask for approval to contact the selected provider on port 443 during known agent phases. For Codex, the destination is `api.openai.com`. Without approval, network access defaults to denied. In non-interactive runs, supply explicit rules for every required phase.
+
+Explicit rules replace the preset. Repeat `--sandbox-allow "phase=https://host:port"` for each destination and phase. For example, `--sandbox-allow "implementation=https://api.openai.com:443"` covers implementation alone. Use an HTTP or HTTPS origin without paths, queries, fragments or credentials. A block reports the phase and destination.
 
 ## Choose how changes are delivered
 
@@ -96,10 +100,10 @@ hrns sandbox logs --run run-id
 
 Use `--project ./path-to-project` with management commands to select a project from elsewhere. Diagnostics show Docker and authentication health and recorded network blocks. Logs are a bounded tail with known credential patterns redacted. Check the output before sharing it.
 
-To resume a pending run, supply its ID, the same runner's current credentials, and any phase rules it still needs. The run uses the retained stage and recorded image. This example resumes the Claude run from the quick start.
+To resume a pending run, supply its ID, the same runner's current credentials, and any phase rules it still needs. The run uses the retained stage and recorded image. This example resumes the Codex run from the quick start.
 
 ```sh
-hrns run --sandbox --resume --sandbox-run run-id --sandbox-auth-env ANTHROPIC_API_KEY --sandbox-allow "development=https://api.anthropic.com:443"
+hrns run --sandbox --resume --sandbox-run run-id --sandbox-auth-env OPENAI_API_KEY
 ```
 
 If the pending run needs its container reconnected or recreated, use `hrns sandbox rebuild --run run-id`. Rebuild requires a valid retained stage and may present a confirmation plan when the container is missing. Keep the stage and recovery record while you still need the work. Use `hrns sandbox clean --run run-id` to view eligible resources for cleanup. In an interactive terminal, review the plan before accepting the prompt. For a scripted cleanup, pass `--confirm` with the exact token from the current preview.
@@ -114,7 +118,9 @@ The CLI typically prints the message text. The table uses variable names or elli
 | `Docker engine is not reachable.` | Start Docker Desktop or the Docker daemon and run `docker info`. |
 | `Docker is installed but the current user cannot access it.` | Check the active Docker context and that your user has access to its engine. |
 | `Sandbox configuration requires … Supply … or rerun in an interactive terminal.` | Check runtime pins and lockfile conflicts. Supply the flags named in the message or answer the required prompts. |
-| `Sandbox configuration could not be resolved safely.` | Verify that the selected project or Git ref is readable and that `docker image inspect` resolves the selected local base image. |
+| `The selected Docker base image is unavailable or could not be prepared.` | Check Docker registry access. If you previously set `HARNESS_SANDBOX_IMAGE` to `harness-kit/sandbox:latest`, clear that override to enable automatic setup. In PowerShell, use `Remove-Item Env:HARNESS_SANDBOX_IMAGE` for the current session. |
+| `Project manifest inputs could not be read.` | Check the selected root, Git reference and read permissions on project manifests. |
+| `Sandbox configuration could not be saved.` | Check available disk space and write access to the project's `.harness-kit` directory. |
 | `Sandbox image preparation failed after configuration recovery.` or an image compatibility error | Check the base and component images, required runtime versions, selected runner binary, and Node.js. If the CLI starts and fails on an unknown flag, check the vendor CLI version against the runner adapter. |
 | `No runner-scoped sandbox authentication grant is available.` | Set a valid credential for the selected runner in the current terminal and pass its name with `--sandbox-auth-env`. Refresh expired grants before resuming. |
 | `Sandbox network blocked (phase): destination` | Read the actual phase and destination in the message or run `diagnose`. Add a rule only if that phase needs the destination. |

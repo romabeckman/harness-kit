@@ -84,3 +84,11 @@ describe('ProjectManifestDetector', () => {
     expect(snapshot.requiredFields).toEqual([])
   })
 })
+
+it('does not promote project libraries into global sandbox tools', async () => {
+  const root = project()
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ engines: { node: '22' }, dependencies: { react: '^19', vite: '^6' } }))
+  const snapshot = await new ProjectManifestDetector().inspect({ kind: 'current-tree', root })
+  expect(snapshot.tools).toContain('vite')
+  expect(snapshot.tools).not.toContain('react')
+})
