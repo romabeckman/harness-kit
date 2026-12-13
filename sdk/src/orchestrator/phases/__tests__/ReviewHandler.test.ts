@@ -455,6 +455,27 @@ describe('ReviewHandler', () => {
     expect(qaCall.prompt).not.toContain('Read `developerNotes`')
   })
 
+  it.each(['review_tl', 'review_adv'])('requests rework when %s proves an unmet mandatory criterion despite passing scores', async reviewer => {
+    const fsm = makeFsm()
+    const context = makeContext(workingDir, fsm, async inv => {
+      const isTechLead = inv.phaseKey === 'review_tl'
+      const report = {
+        featureId: 'F001',
+        score: isTechLead ? 0.85 : 0.95,
+        ...(inv.phaseKey === reviewer ? {
+          hasUnmetAcceptanceCriteria: true,
+          [isTechLead ? 'openPoints' : 'edgeCasesMissed']: ['S6: clearing a line leaves the visible score at zero.'],
+        } : {}),
+      }
+      writeFileSync(join(workingDir, 'docs', 'specs', 'sdk_core', isTechLead ? 'TL.json' : 'QA.json'), JSON.stringify(report))
+      return { success: true, raw: '' }
+    })
+
+    await expect(handler.handle(Phase.REVIEW, context)).resolves.toBe(Phase.DEVELOPMENT)
+    expect(fsm.incrementReworks).toHaveBeenCalledWith('F001')
+    expect(fsm.writeReworkLog).toHaveBeenCalledWith('sdk_core', expect.stringContaining('S6'))
+  })
+
   it.each(['review_tl', 'review_adv'])('blocks the feature when %s is refused and lets the other review settle', async blockedPhase => {
     const fsm = makeFsm()
     const context = makeContext(workingDir, fsm, async inv => {

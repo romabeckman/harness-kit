@@ -30,6 +30,7 @@ export class ReviewReportService {
       scoreTL: typeof tlData['score'] === 'number' ? tlData['score'] : (typeof tlData['scoreTL'] === 'number' ? tlData['scoreTL'] : 0),
       scoreAdv: typeof advData['score'] === 'number' ? advData['score'] : (typeof advData['scoreAdv'] === 'number' ? advData['scoreAdv'] : 0),
       hasHighCriticalVuln: advData['hasHighCriticalVuln'] === true,
+      hasUnmetAcceptanceCriteria: tlData['hasUnmetAcceptanceCriteria'] === true || advData['hasUnmetAcceptanceCriteria'] === true,
       isCrashing: advData['isCrashing'] === true || tlData['isCrashing'] === true,
       // TheGrumpyTechLead
       openPoints: Array.isArray(tlData['openPoints']) ? tlData['openPoints'] : [],

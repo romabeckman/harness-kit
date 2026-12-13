@@ -2,6 +2,7 @@ export interface ValidationScores {
   scoreTL: number
   scoreAdv: number
   hasHighCriticalVuln: boolean
+  hasUnmetAcceptanceCriteria?: boolean
   isCrashing: boolean
   // TheGrumpyTechLead
   openPoints?: string[]
