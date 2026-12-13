@@ -4,6 +4,10 @@ import { BacklogParser } from '../BacklogParser'
 const HEADER = '| ID | Title | Domain | Layer | Priority | Dependencies | Reworks | Score (TL) | Score (Adv) | Status |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n'
 
 describe('BacklogParser', () => {
+  it.each(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'])('preserves %s priority for planning', priority => {
+    const md = HEADER + `| F001 | Feature | domain | backend | ${priority} | - | 0 | - | - | NOT_STARTED |\n`
+    expect(BacklogParser.parse(md)[0].priorityLabel).toBe(priority)
+  })
   it('parses backend layer', () => {
     const md = HEADER + '| **F001** | **Auth** | auth | backend | HIGH | None | 0 | - | - | NOT_STARTED |\n'
     const [f] = BacklogParser.parse(md)

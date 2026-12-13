@@ -77,6 +77,8 @@ export class BacklogParser {
           domain: parseCell(cells[2 + offset]),
           layer: parseLayer(cells[3 + offset]),
           priority: parseNumber(cells[4 + offset]),
+          ...(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(parseCell(cells[4 + offset]).toUpperCase())
+            ? { priorityLabel: parseCell(cells[4 + offset]).toUpperCase() } : {}),
           dependencies: parseDependencies(cells[5 + offset]),
           reworks: parseNumber(cells[6 + offset]) || 0,
           scoreTL: parseScore(cells[7 + offset]),

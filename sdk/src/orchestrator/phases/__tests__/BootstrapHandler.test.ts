@@ -35,6 +35,7 @@ describe('BootstrapHandler', () => {
     await new BootstrapHandler().handle(Phase.BOOTSTRAP, context)
 
     const prompt = context.invokeAgent.mock.calls[0][0].prompt as string
+    expect(prompt).toContain('| ID | Title | Objectives | Domain | Agent | Priority | Dependencies | Reworks | Score (TL) | Score (Adv) | Status |')
     expect(prompt).toContain('<scope_ref>')
     expect(prompt).toContain(`Read file: \`${join(productDir, 'REFINEMENT.md')}\``)
     expect(prompt).toContain(join(productDir, 'SCOPE.md'))

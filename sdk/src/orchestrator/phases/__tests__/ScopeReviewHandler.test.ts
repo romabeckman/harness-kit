@@ -38,7 +38,7 @@ describe('ScopeReviewHandler', () => {
     config.currentPhase = Phase.SCOPE_REVIEW
     fsm.saveBootstrapConfig(config)
     writeFileSync(join(productDir, 'BACKLOG.md'), fsm.readBacklogMarkdown() +
-      '| F001 | Reports | reports | backend | 1 | - | 0 | 0.9 | 0.9 | COMPLETED |\n')
+      '| F001 | Reports | Show report totals | reports | backend | 1 | - | 0 | 0.9 | 0.9 | COMPLETED |\n')
     handler = new ScopeReviewHandler()
     context = { config: { scope: '', complexity: Complexity.LOW, projectPaths: ['.'], productDir }, workingDir: productDir, fsm, invokeAgent,
       getActiveFeature: () => null, checkSpecFilesPresent: () => false, extractTasksFromTacticalDesign: () => [],

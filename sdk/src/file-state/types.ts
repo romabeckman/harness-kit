@@ -23,6 +23,7 @@ export interface Feature {
   domain: string
   layer?: FeatureLayer | null
   priority: number
+  priorityLabel?: string
   dependencies: string[]
   reworks: number
   scoreTL: number | null

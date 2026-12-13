@@ -94,9 +94,9 @@ export class OrchestratorFormatter {
       console.log(AnsiHelpers.blue(hr))
       console.log(padLine(`${AnsiHelpers.blue('⟶')}  ${AnsiHelpers.dim('NEXT FEATURE')}`))
       const priorityVal = next.priority
-      const priorityStr = (priorityVal !== undefined && priorityVal !== null && !isNaN(priorityVal))
+      const priorityStr = next.priorityLabel ?? ((priorityVal !== undefined && priorityVal !== null && !isNaN(priorityVal))
         ? priorityVal.toString()
-        : '-'
+        : '-')
       console.log(
         padLine(
           `${AnsiHelpers.cyan(next.id)}  ${next.title.slice(0, 65)}  ` +

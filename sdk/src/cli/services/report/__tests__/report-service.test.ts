@@ -95,11 +95,22 @@ describe('cmdReport', () => {
     expect(parsed.records).toHaveLength(1)
   })
 
-  it('shows the telemetry phase table when called with --phase', () => {
+  it('renders only phase grouping when called with --phase', () => {
     cmdReport(tempDir, ['--phase'])
 
     const logCalls = consoleLogSpy.mock.calls.flat().join('\n')
     expect(logCalls).toContain('TOKEN USAGE BY PHASE')
     expect(logCalls).toContain('DEVELOPMENT')
+    expect(logCalls).not.toMatch(/^[ \t]*skill[ \t]+input[ \t]+output[ \t]+cache read[ \t]*$/m)
+    expect(logCalls).not.toContain('tdd-orchestrator')
+  })
+
+  it('renders skill grouping by default', () => {
+    cmdReport(tempDir)
+
+    const logCalls = consoleLogSpy.mock.calls.flat().join('\n')
+    expect(logCalls).toMatch(/^[ \t]*skill[ \t]+input[ \t]+output[ \t]+cache read[ \t]*$/m)
+    expect(logCalls).toContain('tdd-orchestrator')
+    expect(logCalls).not.toContain('TOKEN USAGE BY PHASE')
   })
 })

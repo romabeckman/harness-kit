@@ -69,7 +69,7 @@ export class PlanningPromptService {
       featureTitle: payload.featureTitle,
       objectives: feature.objectives ? ['Objectives: ' + feature.objectives, 'Use these objectives in the tactical design and test scenarios.'] : [],
       domain: payload.domain,
-      priority: feature.priority || 'No priority set',
+      priority: feature.priorityLabel ?? (feature.priority || 'No priority set'),
       dependenciesText: dependenciesText,
     });
   }

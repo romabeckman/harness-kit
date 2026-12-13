@@ -7,11 +7,12 @@ For each project, read `docs/business/intent.md` if present. Use `docs/.graph.js
 
 # OUTPUT FORMAT
 Table columns (exact):
-| ID | Title | Domain | Agent | Priority | Dependencies | Reworks | Score (TL) | Score (Adv) | Status |
+| ID | Title | Objectives | Domain | Agent | Priority | Dependencies | Reworks | Score (TL) | Score (Adv) | Status |
 
 # COLUMN RULES
 - ID: F001, F002, ... (sequential, no gaps)
-- Title: short description with objective (max 500 chars)
+- Title: short feature description (max 500 chars)
+- Objectives: one line describing the approved observable behavior and expected outcome so Planning can derive acceptance scenarios (max 1,000 chars). Encode any literal `|` as `&#124;`.
 - Domain: is unique, never repeat, snake_case, max 50 characters
 - Agent: `backend` | `frontend` | `qa` | `devops` — infer from feature scope and project paths
 - Priority: CRITICAL (only if mission-critical, core functionality, or security), HIGH, MEDIUM, or LOW
