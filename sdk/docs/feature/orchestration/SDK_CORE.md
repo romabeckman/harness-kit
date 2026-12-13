@@ -60,9 +60,11 @@ sdk/src/
 
 ### Scope coverage review
 
-Bootstrap requests a coverage mapping between approved behavior and planned features, reconciling the refinement with the original scope and explicit human decisions. After MEMORY, including when memory is skipped, SCOPE_REVIEW assesses the entire product using evidence from the backlog, scope, refinement, decisions, code, and tests. The review writes its coverage history to docs/product/SCOPE_REVIEW.md and returns operational status and candidate features in a unique temporary JSON file.
+Bootstrap requests a coverage mapping between approved behavior and planned features, reconciling the refinement with the original scope and explicit human decisions. After MEMORY, including when memory is skipped, SCOPE_REVIEW independently checks the entire product using the backlog, scope, refinement, decisions, code, and tests. Its [prompt](../../../src/orchestrator/prompts/scope-review/coverage.md) defines the review stages and the output contract. Every round returns operational status and candidate features in a unique temporary JSON file. Review memory in `docs/product/SCOPE_REVIEW.md` records proven gaps, material ambiguities for human follow-up, and material coverage changes. A clean initial review can complete without creating that file.
 
 The SDK validates each candidate and its dependencies before atomically publishing a batch to the backlog. Objectives are optional for legacy features and required for supplements. Planning receives populated objectives. Each batch consumes one global scope rework, and a backlog marker supports recovery after publication. An incomplete diagnostic or a round without eligible corrections halts before deployment. Technical failures retain the review phase for resume. Scope review uses bootstrap model settings and shares a session during the active run.
+
+With `--debug`, scope review keeps each original `.BACKLOG-<uuid>.json` in the product directory, including rejected results. Every attempt reads its own unique file, and backlog recovery uses the published batch marker. Without debug, the SDK removes the round's JSON when the attempt ends.
 
 ## PROJECT DREAMING IN THE PHASE CHAIN
 

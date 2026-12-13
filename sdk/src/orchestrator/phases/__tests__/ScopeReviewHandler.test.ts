@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FileStateManager } from '../../../file-state/FileStateManager'
 import type { AgentInvocation } from '../../../agent-runner/types'
+import { DebugContext } from '../../../cli/DebugContext'
 import { ScopeReviewHandler } from '../ScopeReviewHandler'
 import type { Reviewontext } from '../AbstractPhaseHandler'
 import { Complexity, Phase } from '../../types'
@@ -20,10 +21,11 @@ describe('ScopeReviewHandler', () => {
   let context: Reviewontext
   let result: unknown
   let writeResult: boolean
+  let writeMemory: boolean
   const invokeAgent = vi.fn(async (invocation: AgentInvocation) => {
     const output = invocation.prompt?.match(/^Write the operational result directly to (.+?) as JSON/m)?.[1]
     if (output && writeResult) writeFileSync(output, JSON.stringify(result))
-    writeFileSync(join(productDir, 'SCOPE_REVIEW.md'), '# Coverage evidence')
+    if (writeMemory) writeFileSync(join(productDir, 'SCOPE_REVIEW.md'), '# Coverage evidence')
     return { success: true, tokensUsed: 0, raw: '{"status":"COMPLETE","features":[]}', session: { id: 'shared' } }
   })
 
@@ -42,9 +44,35 @@ describe('ScopeReviewHandler', () => {
     }
     invokeAgent.mockClear()
     writeResult = true
+    writeMemory = true
   })
 
-  afterEach(() => rmSync(productDir, { recursive: true, force: true }))
+  afterEach(() => {
+    DebugContext.reset()
+    rmSync(productDir, { recursive: true, force: true })
+  })
+
+  it('completes a clean review without creating memory or changing the backlog', async () => {
+    writeMemory = false
+    result = { status: 'COMPLETE', features: [] }
+    const starting = fsm.readBacklogMarkdown()
+
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.DEPLOY)
+
+    expect(fsm.readBacklogMarkdown()).toBe(starting)
+    expect(readdirSync(productDir)).not.toContain('SCOPE_REVIEW.md')
+  })
+
+  it('requires review memory to record a proven gap before publishing corrections', async () => {
+    writeMemory = false
+    result = { status: 'INCOMPLETE', features: [supplement] }
+    const starting = fsm.readBacklogMarkdown()
+
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).rejects.toThrow('Invalid scope review memory')
+
+    expect(fsm.readBacklogMarkdown()).toBe(starting)
+    expect(fsm.loadBootstrapConfig().currentPhase).toBe(Phase.SCOPE_REVIEW)
+  })
 
   it('publishes one ordered batch and reuses the session on the next review', async () => {
     result = { status: 'INCOMPLETE', features: [
@@ -65,6 +93,14 @@ describe('ScopeReviewHandler', () => {
     await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.DEPLOY)
     expect(invokeAgent.mock.calls[0][0]).toMatchObject({ agent: 'harness-kit:software-architect', phaseKey: 'scope_review' })
     expect(invokeAgent.mock.calls[1][0]).toMatchObject({ agent: 'harness-kit:harness-tech-lead', session: { id: 'shared' } })
+    const [initialPrompt, followUpPrompt] = invokeAgent.mock.calls.map(([invocation]) => invocation.prompt!)
+    const [initialPrefix, initialInputs] = initialPrompt.split('\n<inputs>\n')
+    const [followUpPrefix, followUpInputs] = followUpPrompt.split('\n<inputs>\n')
+    expect(initialPrefix).toBe(followUpPrefix)
+    expect(initialPrefix).toContain('</expected_output>')
+    expect(initialPrefix).not.toContain(productDir)
+    expect(initialInputs).toContain('Review memory exists: false')
+    expect(followUpInputs).toContain('Review memory exists: true')
     expect(readdirSync(productDir).some(file => file.startsWith('.BACKLOG-'))).toBe(false)
   })
 
@@ -102,6 +138,28 @@ describe('ScopeReviewHandler', () => {
     writeResult = false
     await expect(handler.handle(Phase.SCOPE_REVIEW, context)).rejects.toThrow('ENOENT')
     expect(fsm.loadBootstrapConfig()).toMatchObject({ currentPhase: Phase.SCOPE_REVIEW, scopeReview: { appliedReworks: 0 } })
+  })
+
+  it('preserves each debug result and ignores earlier files when retrying', async () => {
+    DebugContext.enable()
+    const invalid = { status: 'INCOMPLETE', features: [{ ...supplement, domain: 'reports' }] }
+    const starting = fsm.readBacklogMarkdown()
+    result = invalid
+
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).rejects.toThrow('Duplicate scope review domain')
+
+    expect(fsm.readBacklogMarkdown()).toBe(starting)
+    const [rejectedFile] = readdirSync(productDir).filter(file => file.startsWith('.BACKLOG-'))
+    expect(readFileSync(join(productDir, rejectedFile), 'utf-8')).toBe(JSON.stringify(invalid))
+
+    result = { status: 'INCOMPLETE', features: [supplement] }
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.PLANNING)
+
+    const files = readdirSync(productDir).filter(file => file.startsWith('.BACKLOG-'))
+    expect(files).toHaveLength(2)
+    expect(files.map(file => readFileSync(join(productDir, file), 'utf-8')))
+      .toEqual(expect.arrayContaining([JSON.stringify(invalid), JSON.stringify(result)]))
+    expect(fsm.loadBacklog()[1]).toMatchObject({ domain: supplement.domain, status: 'NOT_STARTED' })
   })
 
   it('accepts an operational result written with a UTF-8 BOM', async () => {
