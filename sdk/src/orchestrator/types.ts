@@ -7,6 +7,7 @@ export interface OrchestratorConfig {
   scope: string
   score?: number
   reworks?: number
+  scopeReviewReworks?: number
   projectPaths: string[]
   agentRunner?: IAgentRunner  // defaults to ClaudeCLIRunner
   productDir?: string
@@ -61,6 +62,7 @@ export enum Phase {
   DEVELOPMENT = 'DEVELOPMENT',
   REVIEW = 'REVIEW',
   MEMORY = 'MEMORY',
+  SCOPE_REVIEW = 'SCOPE_REVIEW',
   TRANSITION = 'TRANSITION',
   DEPLOY = 'DEPLOY',
   CASCADE_BLOCKED = 'CASCADE_BLOCKED',

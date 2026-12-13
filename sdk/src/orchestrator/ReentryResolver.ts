@@ -24,6 +24,9 @@ export class ReentryResolver {
       const backlogAlreadyPopulated = state.productFilesExist && state.features.length > 0
       const staleInitialPhase = backlogAlreadyPopulated &&
         (persistedPhase === Phase.BOOTSTRAP || persistedPhase === Phase.REFINEMENT)
+      if (persistedPhase === Phase.DEPLOY && !state.config.scopeReview) {
+        return Phase.SCOPE_REVIEW
+      }
       if (Object.values(Phase).includes(persistedPhase) && persistedPhase !== Phase.HALTED) {
         if (terminalFeature && (persistedPhase === Phase.DEVELOPMENT || persistedPhase === Phase.REVIEW)) {
           return Phase.TRANSITION

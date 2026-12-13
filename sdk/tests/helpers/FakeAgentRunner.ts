@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import type { IAgentRunner } from '../../src/agent-runner/IAgentRunner'
 import type { AgentInvocation, AgentOutput } from '../../src/agent-runner/types'
 
@@ -41,6 +43,14 @@ export class FakeAgentRunner implements IAgentRunner {
       model: invocation.model,
       effort: invocation.effort,
     })
+
+    if (invocation.phaseKey === 'scope_review') {
+      const path = invocation.prompt?.match(/^Write the operational result directly to (.+?) as JSON/m)?.[1]
+      if (!path) throw new Error('Scope review fixture requires a result path')
+      writeFileSync(path, JSON.stringify({ status: 'COMPLETE', features: [] }))
+      writeFileSync(join(dirname(path), 'SCOPE_REVIEW.md'), '# Fixture scope review')
+      return { raw: '' }
+    }
 
     const skill = invocation.skill ?? ''
     const cleanSkill = skill.replace(/^harness-kit:/, '')

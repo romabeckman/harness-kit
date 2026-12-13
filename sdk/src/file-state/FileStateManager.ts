@@ -30,6 +30,8 @@ export interface IFileStateManager {
 
   // ─── Backlog ────────────────────────────────────────────────────────────
   loadBacklog(): Feature[]
+  readBacklogMarkdown(): string
+  publishScopeReviewBacklog(expected: string, updated: string): void
   updateFeatureStatus(featureId: string, status: FeatureStatus, scores?: { tl: number; adv: number }): void
   incrementReworks(featureId: string): void
   resetReworks(featureId: string): void
@@ -106,11 +108,11 @@ export class FileStateManager implements IFileStateManager {
   // ─── Refinement ──────────────────────────────────────────────────────────
 
   saveRefinement(content: string): void {
-    this.writeRefinementFile('REFINEMENT.md', content)
+    this.writeProductFile('REFINEMENT.md', content)
   }
 
   saveRefinementEvidence(evidence: RefinementEvidence[]): void {
-    this.writeRefinementFile('QUESTIONS.json', JSON.stringify(evidence, null, 2))
+    this.writeProductFile('QUESTIONS.json', JSON.stringify(evidence, null, 2))
   }
 
   loadSetupDecisions(): RefinementEvidence[] {
@@ -126,7 +128,7 @@ export class FileStateManager implements IFileStateManager {
       ))
   }
 
-  private writeRefinementFile(name: string, content: string): void {
+  private writeProductFile(name: string, content: string): void {
     mkdirSync(this.productDir, { recursive: true })
     const path = join(this.productDir, name)
     const temporaryPath = `${path}.${randomUUID()}.tmp`
@@ -204,28 +206,39 @@ export class FileStateManager implements IFileStateManager {
   // ─── Backlog ──────────────────────────────────────────────────────────────
 
   loadBacklog(): Feature[] {
-    const content = readFileSync(join(this.productDir, 'BACKLOG.md'), 'utf-8')
-    return BacklogParser.parse(content)
+    return BacklogParser.parse(this.readBacklogMarkdown())
+  }
+
+  readBacklogMarkdown(): string {
+    return readFileSync(join(this.productDir, 'BACKLOG.md'), 'utf-8')
+  }
+
+  publishScopeReviewBacklog(expected: string, updated: string): void {
+    if (this.readBacklogMarkdown() !== expected) {
+      throw new Error('BACKLOG.md changed during scope review')
+    }
+    this.writeProductFile('BACKLOG.md', updated)
   }
 
   updateFeatureStatus(featureId: string, status: FeatureStatus, scores?: { tl: number; adv: number }): void {
     const path = join(this.productDir, 'BACKLOG.md')
     const content = readFileSync(path, 'utf-8')
+    const offset = BacklogParser.objectivesOffset(content)
     const lines = content.split('\n')
     let found = false
     const updated = lines.map(line => {
       if (!line.startsWith('|')) return line
       const cells = line.split('|').slice(1, -1)
-      if (cells.length < 10) return line
+      if (cells.length < 10 + offset) return line
       const rowId = cells[0].trim().replace(/\*\*/g, '').replace(/`/g, '')
       if (rowId !== featureId) return line
       found = true
       // Update: Status (col 9), Score (TL) (col 7), Score (Adv) (col 8)
       const newCells = [...cells]
-      newCells[9] = ` ${status} `
+      newCells[9 + offset] = ` ${status} `
       if (scores) {
-        newCells[7] = ` ${scores.tl} `
-        newCells[8] = ` ${scores.adv} `
+        newCells[7 + offset] = ` ${scores.tl} `
+        newCells[8 + offset] = ` ${scores.adv} `
       }
       return '|' + newCells.join('|') + '|'
     })
@@ -236,18 +249,19 @@ export class FileStateManager implements IFileStateManager {
   incrementReworks(featureId: string): void {
     const path = join(this.productDir, 'BACKLOG.md')
     const content = readFileSync(path, 'utf-8')
+    const offset = BacklogParser.objectivesOffset(content)
     const lines = content.split('\n')
     let found = false
     const updated = lines.map(line => {
       if (!line.startsWith('|')) return line
       const cells = line.split('|').slice(1, -1)
-      if (cells.length < 10) return line
+      if (cells.length < 10 + offset) return line
       const rowId = cells[0].trim().replace(/\*\*/g, '').replace(/`/g, '')
       if (rowId !== featureId) return line
       found = true
       const newCells = [...cells]
-      const current = parseInt(newCells[6].trim(), 10) || 0
-      newCells[6] = ` ${current + 1} `
+      const current = parseInt(newCells[6 + offset].trim(), 10) || 0
+      newCells[6 + offset] = ` ${current + 1} `
       return '|' + newCells.join('|') + '|'
     })
     if (!found) throw new Error(`Feature not found: ${featureId}`)
@@ -257,17 +271,18 @@ export class FileStateManager implements IFileStateManager {
   resetReworks(featureId: string): void {
     const path = join(this.productDir, 'BACKLOG.md')
     const content = readFileSync(path, 'utf-8')
+    const offset = BacklogParser.objectivesOffset(content)
     const lines = content.split('\n')
     let found = false
     const updated = lines.map(line => {
       if (!line.startsWith('|')) return line
       const cells = line.split('|').slice(1, -1)
-      if (cells.length < 10) return line
+      if (cells.length < 10 + offset) return line
       const rowId = cells[0].trim().replace(/\*\*/g, '').replace(/`/g, '')
       if (rowId !== featureId) return line
       found = true
       const newCells = [...cells]
-      newCells[6] = ' 0 '
+      newCells[6 + offset] = ' 0 '
       return '|' + newCells.join('|') + '|'
     })
     if (!found) throw new Error(`Feature not found: ${featureId}`)

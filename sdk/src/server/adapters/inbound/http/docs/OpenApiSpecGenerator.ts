@@ -976,7 +976,7 @@ export class OpenApiSpecGenerator {
                 type: 'object',
                 description: 'Current stage when the server reports progress for a running job.',
                 properties: {
-                  phase: { type: 'string', description: 'May include BOOTSTRAP, PLANNING, DEVELOPMENT, REVIEW, PROJECT_DREAMING, MEMORY or DEPLOY.' },
+                  phase: { type: 'string', description: 'May include BOOTSTRAP, PLANNING, DEVELOPMENT, REVIEW, PROJECT_DREAMING, MEMORY, SCOPE_REVIEW or DEPLOY.' },
                   step: { type: 'integer' },
                 },
               },

@@ -53,6 +53,7 @@ Mode: autonomous
 <target_feature>
 ID: {{id}}
 Title: {{featureTitle}}
+{{*objectives}}
 Domain: {{domain}}
 Priority: {{priority}}
 Dependencies: {{dependenciesText}}

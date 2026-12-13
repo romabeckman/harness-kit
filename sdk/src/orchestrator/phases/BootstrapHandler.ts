@@ -82,6 +82,8 @@ export class BootstrapHandler extends AbstractPhaseHandler {
 
     const prompt = loadPrompt('bootstrap/backlog', {
       backlogPath: backlogPath,
+      originalScopePath: join(productDir, "SCOPE.md"),
+      decisionsPath: join(productDir, "QUESTIONS.json"),
       projectPaths: context.config.projectPaths.join(', '),
       orientationSection: orientationSection,
       scopeSection: inlineOrReference('scope', planningContent, planningSource.path, 'markdown', 'always', context.config.agentRunner),

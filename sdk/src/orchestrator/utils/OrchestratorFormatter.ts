@@ -22,6 +22,7 @@ export class OrchestratorFormatter {
       Phase.REVIEW,
       Phase.TRANSITION,
       Phase.MEMORY,
+      Phase.SCOPE_REVIEW,
       Phase.DEPLOY,
     ]
     const shortNames: Record<Phase, string> = {
@@ -32,6 +33,7 @@ export class OrchestratorFormatter {
       [Phase.REVIEW]: Phase.REVIEW,
       [Phase.TRANSITION]: Phase.TRANSITION,
       [Phase.MEMORY]: Phase.MEMORY,
+      [Phase.SCOPE_REVIEW]: Phase.SCOPE_REVIEW,
       [Phase.DEPLOY]: Phase.DEPLOY,
       [Phase.CASCADE_BLOCKED]: 'BLOCKED',
       [Phase.HALTED]: 'HALTED',

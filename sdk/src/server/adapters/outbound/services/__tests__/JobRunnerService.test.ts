@@ -17,7 +17,7 @@ const orchestratorSteering = vi.fn()
 const activeFeature = vi.fn()
 vi.mock('../../../../../orchestrator/HarnessOrchestrator', () => ({
   HarnessOrchestrator: class {
-    fsm = { loadBacklog: backlog }
+    fsm = { loadBacklog: backlog, loadBootstrapConfig: () => ({ currentPhase: 'HALTED' }) }
     config: unknown
     constructor(config: unknown) { this.config = config; orchestratorConfig(config) }
     run = orchestratorRun

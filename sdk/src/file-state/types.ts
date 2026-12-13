@@ -17,6 +17,7 @@ export type CurrentPhase = 'IMPLEMENTATION' | 'VALIDATION' | '-'
 export type FeatureLayer = 'backend' | 'frontend' | 'qa' | 'devops'
 
 export interface Feature {
+  objectives?: string
   id: string
   title: string
   domain: string
@@ -47,6 +48,7 @@ export interface DecisionEntry {
 }
 
 export interface BootstrapConfig {
+  scopeReview?: { appliedReworks: number; limit: number; incompleteAtLimit?: number }
   projectPaths?: string[]
   scoreThresholdTL: number
   scoreThresholdAdv: number

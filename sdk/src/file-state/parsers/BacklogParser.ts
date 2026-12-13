@@ -44,7 +44,12 @@ function parseLayer(cell: string): FeatureLayer | null {
  * Columns: ID | Title | Domain | Agent | Priority | Dependencies | Reworks | Score (TL) | Score (Adv) | Status
  */
 export class BacklogParser {
+  static objectivesOffset(markdown: string): number {
+    return /^\s*\|\s*ID\s*\|\s*Title\s*\|\s*Objectives\s*\|/mi.test(markdown) ? 1 : 0
+  }
+
   static parse(markdown: string): Feature[] {
+    const offset = this.objectivesOffset(markdown)
     const lines = markdown.split('\n').map(l => l.trim())
     const dataLines = lines.filter(l => {
       if (!l.startsWith('|')) return false
@@ -61,20 +66,21 @@ export class BacklogParser {
     for (const line of dataLines) {
       try {
         const cells = line.split('|').slice(1, -1)
-        if (cells.length < 10) continue
+        if (cells.length < 10 + offset) continue
         const id = normalizeId(cells[0])
         if (!id || id === '---') continue
-        const status = parseCell(cells[9])
+        const status = parseCell(cells[9 + offset])
         features.push({
           id,
-          title: parseCell(cells[1]),
-          domain: parseCell(cells[2]),
-          layer: parseLayer(cells[3]),
-          priority: parseNumber(cells[4]),
-          dependencies: parseDependencies(cells[5]),
-          reworks: parseNumber(cells[6]) || 0,
-          scoreTL: parseScore(cells[7]),
-          scoreAdv: parseScore(cells[8]),
+          title: parseCell(cells[1]).replace(/&#124;/g, '|'),
+          ...(offset && cells[2].trim() ? { objectives: cells[2].trim().replace(/&#124;/g, '|') } : {}),
+          domain: parseCell(cells[2 + offset]),
+          layer: parseLayer(cells[3 + offset]),
+          priority: parseNumber(cells[4 + offset]),
+          dependencies: parseDependencies(cells[5 + offset]),
+          reworks: parseNumber(cells[6 + offset]) || 0,
+          scoreTL: parseScore(cells[7 + offset]),
+          scoreAdv: parseScore(cells[8 + offset]),
           status: isFeatureStatus(status) ? status : 'NOT_STARTED',
         })
       } catch {

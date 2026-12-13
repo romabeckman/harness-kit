@@ -54,6 +54,15 @@ F001 Product Catalog — implement the base catalog screen with product renderin
 F002 Catalog Filtering — extend F001 with search, filters, and state handling
 F003 Product Purchase Flow — build on the catalog to select a product, submit the purchase, handle responses, and complete the scoped user journey
 
+# PLANNED COVERAGE CHECK
+Before publishing BACKLOG.md, map every approved observable behavior to its backlog feature,
+including behaviors grouped within a PBI. Reconcile the planning source below with
+the original scope at {{originalScopePath}} and human decisions in {{decisionsPath}} when present.
+Apply later explicit human decisions first, then the refinement. Recover clear,
+compatible omissions from the original scope. Respect approved exclusions,
+deferrals and changes. Record the coverage mapping and unresolved ambiguities in
+a Markdown list outside the feature table, without adding work for ambiguity.
+
 <context>
 Project paths: {{projectPaths}}
 </context>

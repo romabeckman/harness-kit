@@ -130,7 +130,7 @@ describe('DreamingHandoffs', () => {
       extractTasksFromTacticalDesign: () => [],
     }
 
-    expect(await new MemoryHandler().handle(Phase.MEMORY, context)).toBe(Phase.DEPLOY)
+    expect(await new MemoryHandler().handle(Phase.MEMORY, context)).toBe(Phase.SCOPE_REVIEW)
     expect(invokeAgent).toHaveBeenCalledOnce()
     expect(status()).toBe('applied')
   })

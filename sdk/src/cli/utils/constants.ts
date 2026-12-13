@@ -34,6 +34,7 @@ RESET OPTIONS (all optional — omitting any triggers the interactive wizard)
   --path <dir>              Add a directory to project paths (repeatable)
   --score <0.1-1>           Acceptance score threshold (default: \${DEFAULT_SCORE})
   --reworks <1-10>          Max rework cycles before cascade fail (default: \${DEFAULT_REWORKS})
+  --scope-review-reworks <n>  Scope review rework limit (defaults to --reworks)
   --steering <text>         Additional orchestration rules
 
 RESUME OPTIONS
@@ -106,6 +107,7 @@ RESET OPTIONS (omitting triggers wizard when reset is chosen)
   --path <dir>              Add a directory to project paths (repeatable)
   --score <0.1-1>           Acceptance score threshold (default: ${DEFAULT_SCORE})
   --reworks <1-10>          Max rework cycles before cascade fail (default: ${DEFAULT_REWORKS})
+  --scope-review-reworks <n>  Scope review rework limit (defaults to --reworks)
   --steering <text>         Additional orchestration rules
 
 RESUME OPTIONS

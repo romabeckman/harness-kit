@@ -1,0 +1,129 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { FileStateManager } from '../../../file-state/FileStateManager'
+import type { AgentInvocation } from '../../../agent-runner/types'
+import { ScopeReviewHandler } from '../ScopeReviewHandler'
+import type { Reviewontext } from '../AbstractPhaseHandler'
+import { Complexity, Phase } from '../../types'
+
+const supplement = {
+  title: 'Export', objectives: 'Preserve filters from @reports', domain: 'export',
+  agent: 'backend', priority: 'HIGH', dependencies: [],
+}
+
+describe('ScopeReviewHandler', () => {
+  let productDir: string
+  let fsm: FileStateManager
+  let handler: ScopeReviewHandler
+  let context: Reviewontext
+  let result: unknown
+  let writeResult: boolean
+  const invokeAgent = vi.fn(async (invocation: AgentInvocation) => {
+    const output = invocation.prompt?.match(/^Write the operational result directly to (.+?) as JSON/m)?.[1]
+    if (output && writeResult) writeFileSync(output, JSON.stringify(result))
+    writeFileSync(join(productDir, 'SCOPE_REVIEW.md'), '# Coverage evidence')
+    return { success: true, tokensUsed: 0, raw: '{"status":"COMPLETE","features":[]}', session: { id: 'shared' } }
+  })
+
+  beforeEach(() => {
+    productDir = mkdtempSync(join(tmpdir(), 'scope-review-'))
+    fsm = new FileStateManager({ productDir })
+    fsm.ensureProductFiles()
+    const config = fsm.loadBootstrapConfig()
+    config.currentPhase = Phase.SCOPE_REVIEW
+    fsm.saveBootstrapConfig(config)
+    writeFileSync(join(productDir, 'BACKLOG.md'), fsm.readBacklogMarkdown() +
+      '| F001 | Reports | reports | backend | 1 | - | 0 | 0.9 | 0.9 | COMPLETED |\n')
+    handler = new ScopeReviewHandler()
+    context = { config: { scope: '', complexity: Complexity.LOW, projectPaths: ['.'], productDir }, workingDir: productDir, fsm, invokeAgent,
+      getActiveFeature: () => null, checkSpecFilesPresent: () => false, extractTasksFromTacticalDesign: () => [],
+    }
+    invokeAgent.mockClear()
+    writeResult = true
+  })
+
+  afterEach(() => rmSync(productDir, { recursive: true, force: true }))
+
+  it('publishes one ordered batch and reuses the session on the next review', async () => {
+    result = { status: 'INCOMPLETE', features: [
+      { ...supplement, domain: 'export_ui', dependencies: ['export'] }, supplement,
+    ] }
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.PLANNING)
+    expect(fsm.loadBacklog()).toMatchObject([
+      { id: 'F001', status: 'COMPLETED', scoreTL: 0.9 },
+      { id: 'F002', domain: 'export', dependencies: [], objectives: supplement.objectives },
+      { id: 'F003', domain: 'export_ui', dependencies: ['F002'], status: 'NOT_STARTED' },
+    ])
+    expect(fsm.loadBootstrapConfig()).toMatchObject({ activeFeatureId: 'F002', scopeReview: { appliedReworks: 1 } })
+    fsm.incrementReworks('F002')
+    fsm.updateFeatureStatus('F002', 'COMPLETED', { tl: 0.8, adv: 0.85 })
+    fsm.updateFeatureStatus('F003', 'COMPLETED')
+    expect(fsm.loadBacklog()[1]).toMatchObject({ objectives: supplement.objectives, reworks: 1, scoreTL: 0.8 })
+    result = { status: 'COMPLETE', features: [] }
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.DEPLOY)
+    expect(invokeAgent.mock.calls[0][0]).toMatchObject({ agent: 'harness-kit:software-architect', phaseKey: 'scope_review' })
+    expect(invokeAgent.mock.calls[1][0]).toMatchObject({ agent: 'harness-kit:harness-tech-lead', session: { id: 'shared' } })
+    expect(readdirSync(productDir).some(file => file.startsWith('.BACKLOG-'))).toBe(false)
+  })
+
+  it('recovers a published batch after interruption before saving the phase', async () => {
+    result = { status: 'INCOMPLETE', features: [supplement] }
+    const save = fsm.saveBootstrapConfig.bind(fsm)
+    const spy = vi.spyOn(fsm, 'saveBootstrapConfig').mockImplementation(config => {
+      if (config.currentPhase === Phase.PLANNING) throw new Error('interrupted')
+      save(config)
+    })
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).rejects.toThrow('interrupted')
+    const published = fsm.readBacklogMarkdown()
+    spy.mockRestore()
+    await expect(new ScopeReviewHandler().handle(Phase.SCOPE_REVIEW, { ...context })).resolves.toBe(Phase.PLANNING)
+    expect(invokeAgent).toHaveBeenCalledTimes(1)
+    expect(fsm.readBacklogMarkdown()).toBe(published)
+    expect(fsm.loadBootstrapConfig().scopeReview?.appliedReworks).toBe(1)
+  })
+
+  it('runs the final diagnostic and resumes only with a raised limit', async () => {
+    context.config.scopeReviewReworks = 0
+    result = { status: 'INCOMPLETE', features: [] }
+    const starting = fsm.readBacklogMarkdown()
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.HALTED)
+    await expect(new ScopeReviewHandler().handle(Phase.SCOPE_REVIEW, { ...context })).resolves.toBe(Phase.HALTED)
+    expect(invokeAgent).toHaveBeenCalledTimes(1)
+    expect(fsm.readBacklogMarkdown()).toBe(starting)
+    context.config.scopeReviewReworks = 1
+    result = { status: 'COMPLETE', features: [] }
+    await expect(new ScopeReviewHandler().handle(Phase.SCOPE_REVIEW, { ...context })).resolves.toBe(Phase.DEPLOY)
+    expect(invokeAgent.mock.calls[1][0].session).toBeUndefined()
+  })
+
+  it('requires the result file even when the runner returns valid JSON in its text', async () => {
+    writeResult = false
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).rejects.toThrow('ENOENT')
+    expect(fsm.loadBootstrapConfig()).toMatchObject({ currentPhase: Phase.SCOPE_REVIEW, scopeReview: { appliedReworks: 0 } })
+  })
+
+  it.each([
+    { ...supplement, domain: 'reports' },
+    { ...supplement, objectives: 'x'.repeat(1001) },
+    { ...supplement, objectives: 'Investigate @unknown' },
+    { ...supplement, dependencies: ['export'] },
+  ])('rejects an invalid batch before touching the backlog', async feature => {
+    const starting = fsm.readBacklogMarkdown()
+    result = { status: 'INCOMPLETE', features: [feature] }
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).rejects.toThrow()
+    expect(fsm.readBacklogMarkdown()).toBe(starting)
+    expect(fsm.loadBootstrapConfig().scopeReview?.appliedReworks).toBe(0)
+  })
+
+  it('accepts a 1,000-character objective and handles an incomplete round without candidates', async () => {
+    result = { status: 'INCOMPLETE', features: [{ ...supplement, objectives: 'x'.repeat(1000) }] }
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.PLANNING)
+    expect(fsm.loadBacklog()[1].objectives).toHaveLength(1000)
+    fsm.updateFeatureStatus('F002', 'COMPLETED')
+    result = { status: 'INCOMPLETE', features: [] }
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.HALTED)
+    expect(fsm.loadBootstrapConfig().scopeReview?.appliedReworks).toBe(1)
+  })
+})

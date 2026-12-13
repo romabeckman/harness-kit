@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS: HarnessSettingsMap = {
     timeoutMs: DEFAULT_PHASE_TIMEOUT_MS,
     phases: {
       bootstrap: { model: "claude-sonnet-5-5", effort: "medium" },
+      scope_review: { model: "claude-sonnet-5-5", effort: "medium" },
       planning: { model: "claude-sonnet-5-5", effort: "high" },
       refinement_questions: { model: "claude-haiku-5-5", effort: "high" },
       refinement_consolidation: { model: "claude-sonnet-5-5", effort: "high" },
@@ -42,6 +43,7 @@ export const DEFAULT_SETTINGS: HarnessSettingsMap = {
     timeoutMs: DEFAULT_PHASE_TIMEOUT_MS,
     phases: {
       bootstrap: { model: "gemini-4-neon", effort: "medium" },
+      scope_review: { model: "gemini-4-neon", effort: "medium" },
       planning: { model: "gemini-4-neon", effort: "high" },
       refinement_questions: { model: "gemini-4-hydrogen", effort: "medium" },
       refinement_consolidation: { model: "gemini-4-hydrogen", effort: "high" },
@@ -60,6 +62,7 @@ export const DEFAULT_SETTINGS: HarnessSettingsMap = {
     timeoutMs: DEFAULT_PHASE_TIMEOUT_MS,
     phases: {
       bootstrap: { model: "gpt-6.1-terra", effort: "medium" },
+      scope_review: { model: "gpt-6.1-terra", effort: "medium" },
       planning: { model: "gpt-6.2-sol", effort: "medium" },
       refinement_questions: { model: "gpt-6.1-terra", effort: "medium" },
       refinement_consolidation: { model: "gpt-6.2-sol", effort: "medium" },
@@ -78,6 +81,7 @@ export const DEFAULT_SETTINGS: HarnessSettingsMap = {
     timeoutMs: DEFAULT_PHASE_TIMEOUT_MS,
     phases: {
       bootstrap: { model: "claude-sonnet-5-5", effort: "medium" },
+      scope_review: { model: "claude-sonnet-5-5", effort: "medium" },
       planning: { model: "claude-sonnet-5-5", effort: "high" },
       refinement_questions: { model: "claude-haiku-5-5", effort: "high" },
       refinement_consolidation: { model: "claude-sonnet-5-5", effort: "high" },
@@ -96,6 +100,7 @@ export const DEFAULT_SETTINGS: HarnessSettingsMap = {
     timeoutMs: DEFAULT_PHASE_TIMEOUT_MS,
     phases: {
       bootstrap: { model: "gpt-6.1-terra", effort: "medium" },
+      scope_review: { model: "gpt-6.1-terra", effort: "medium" },
       planning: { model: "gpt-6.2-sol", effort: "medium" },
       refinement_questions: { model: "gpt-6.1-terra", effort: "medium" },
       refinement_consolidation: { model: "gpt-6.2-sol", effort: "medium" },

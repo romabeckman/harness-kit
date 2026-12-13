@@ -55,3 +55,11 @@ describe('BacklogParser', () => {
     expect(BacklogParser.parse(md)).toHaveLength(0)
   })
 })
+
+it('reads Objectives without shifting legacy fields', () => {
+  const md = HEADER.replace('Title |', 'Title | Objectives |').replace('| --- |', '| --- | --- |')
+    + '| F001 | Export | Preserve filters for @reports | export | backend | HIGH | None | 0 | - | - | COMPLETED |'
+  expect(BacklogParser.parse(md)[0]).toMatchObject({
+    objectives: 'Preserve filters for @reports', domain: 'export', status: 'COMPLETED',
+  })
+})

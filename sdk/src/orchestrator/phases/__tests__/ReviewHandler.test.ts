@@ -320,10 +320,10 @@ describe('ReviewHandler', () => {
     const memory = new MemoryHandler()
     await expect(memory.handle(Phase.MEMORY, { ...context, dreaming: store, config: {
       ...context.config, skipMemory: true,
-    } })).resolves.toBe(Phase.DEPLOY)
+    } })).resolves.toBe(Phase.SCOPE_REVIEW)
     expect(context.invokeAgent).toHaveBeenCalledTimes(2)
 
-    await expect(memory.handle(Phase.MEMORY, { ...context, dreaming: store })).resolves.toBe(Phase.DEPLOY)
+    await expect(memory.handle(Phase.MEMORY, { ...context, dreaming: store })).resolves.toBe(Phase.SCOPE_REVIEW)
     const receipt = store.list().find(item => item.id === terminal.id)?.projects[0].analysis?.receipt
     expect(receipt).toMatchObject({ status: 'recorded', hypotheses: [{ id: 'restart-identity', origin_episode_ids: [retry.id] }] })
     expect(readFileSync(join(root, 'docs/harness-history/learning/active/restart-identity.md'), 'utf8')).toContain(retry.id)

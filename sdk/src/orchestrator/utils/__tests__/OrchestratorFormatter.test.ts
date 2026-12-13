@@ -13,7 +13,7 @@ describe('OrchestratorFormatter', () => {
     OrchestratorFormatter.printPipelineHeader(Phase.REFINEMENT)
 
     const output = stripAnsi(log.mock.calls[0]?.[0] as string)
-    expect(output).toContain('── Pipeline State: [● REFINEMENT →   BOOTSTRAP →   PLANNING →   DEVELOPMENT →   REVIEW →   TRANSITION →   MEMORY →   DEPLOY] ──')
+    expect(output).toContain('── Pipeline State: [● REFINEMENT →   BOOTSTRAP →   PLANNING →   DEVELOPMENT →   REVIEW →   TRANSITION →   MEMORY →   SCOPE_REVIEW →   DEPLOY] ──')
   })
 })
 

@@ -8,7 +8,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { PhaseDecisionLogger } from '../services/PhaseDecisionLogger'
 import { PlanningPromptService } from '../services/PlanningPromptService'
-import { buildDocsOrientationSection, formatProjectPathsList } from '../utils/PromptHelpers'
+import { buildDocsOrientationSection, formatFeatureDependencies, formatProjectPathsList } from '../utils/PromptHelpers'
 import { getPlanningSource, getSpecsDir } from '../utils/PhaseFileUtils'
 
 export class PlanningHandler extends AbstractPhaseHandler {
@@ -202,6 +202,9 @@ export class PlanningHandler extends AbstractPhaseHandler {
       tacticalDesignFile: tacticalDesignFile,
       id: feature.id,
       domain: feature.domain,
+      objectives: feature.objectives ? ['Objectives: ' + feature.objectives] : [],
+      planningSourcePath: getPlanningSource(context).path,
+      dependenciesText: formatFeatureDependencies(context.fsm.loadBacklog(), feature),
     }),
     });
   }
