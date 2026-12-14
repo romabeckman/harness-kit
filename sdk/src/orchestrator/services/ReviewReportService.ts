@@ -50,7 +50,7 @@ export class ReviewReportService {
     let extraction: ExtractionOutcome | undefined
     if (existsSync(filePath)) {
       try {
-        const content = readFileSync(filePath, 'utf8')
+        const content = readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '')
         extraction = { data: JSON.parse(content) }
       } catch (error) {
         process.stderr.write(`[${logPrefix}] Failed to parse JSON file: ${error instanceof Error ? error.message : String(error)}\n`)

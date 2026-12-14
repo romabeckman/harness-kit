@@ -455,6 +455,30 @@ describe('ReviewHandler', () => {
     expect(qaCall.prompt).not.toContain('Read `developerNotes`')
   })
 
+  it('uses the scores and mandatory findings from review reports with a UTF-8 BOM', async () => {
+    const fsm = makeFsm()
+    const specsDir = join(workingDir, 'docs', 'specs', 'sdk_core')
+    const context = makeContext(workingDir, fsm, async inv => {
+      if (inv.phaseKey === 'review_tl') {
+        writeFileSync(join(specsDir, 'TL.json'), '\uFEFF' + JSON.stringify({ score: 0.96 }))
+      } else {
+        writeFileSync(join(specsDir, 'QA.json'), '\uFEFF' + JSON.stringify({
+          score: 0.95,
+          hasUnmetAcceptanceCriteria: true,
+          edgeCasesMissed: ['The API omits field-level validation errors.'],
+        }))
+      }
+      return { success: true, raw: 'Review report written.' }
+    })
+
+    await expect(handler.handle(Phase.REVIEW, context)).resolves.toBe(Phase.DEVELOPMENT)
+    expect(fsm.appendDecision).toHaveBeenCalledWith(expect.objectContaining({
+      scores: { tl: 0.96, adv: 0.95 },
+      rationale: expect.stringContaining('mandatory acceptance criteria unmet'),
+    }))
+    expect(fsm.writeReworkLog).toHaveBeenCalledWith('sdk_core', expect.stringContaining('field-level validation errors'))
+  })
+
   it.each(['review_tl', 'review_adv'])('requests rework when %s proves an unmet mandatory criterion despite passing scores', async reviewer => {
     const fsm = makeFsm()
     const context = makeContext(workingDir, fsm, async inv => {
