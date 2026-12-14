@@ -52,10 +52,10 @@ tests/e2e/
 
 <code_example>
 # CORRECT: Running E2E suite after building the binary
-rtk npm run build && rtk npm run test:e2e
+npm run build && npm run test:e2e
 
 # WRONG: Running E2E suite on uncompiled source code
-rtk npm run test:e2e
+npm run test:e2e
 </code_example>
 
 ## PARAMETERS / CONFIGURATIONS

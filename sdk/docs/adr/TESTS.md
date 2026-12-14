@@ -16,13 +16,13 @@ Use **Vitest 5.0.3** for unit, integration, and E2E validation. Keep external ag
 
 | Type | Command | Description |
 |---|---|---|
-| Dependencies | `rtk npm install` | Verify lockfile dependencies and audit result. |
-| Lint | `rtk npm run lint` | Check TypeScript and test syntax with ESLint. |
-| Build | `rtk npm run build` | Compile publishable output before typecheck. |
-| Typecheck | `rtk npm run typecheck` | Run TypeScript without emitting files. |
-| Unit and integration | `rtk npm run test` | Run default Vitest discovery. |
-| E2E | `rtk npm run test:e2e` | Run `tests/e2e/**/*.test.ts` with a 30-second timeout. |
-| Coverage | `rtk npx vitest run --coverage` | Produce V8 coverage reports when requested. |
+| Dependencies | `npm install` | Verify lockfile dependencies and audit result. |
+| Lint | `npm run lint` | Check TypeScript and test syntax with ESLint. |
+| Build | `npm run build` | Compile publishable output before typecheck. |
+| Typecheck | `npm run typecheck` | Run TypeScript without emitting files. |
+| Unit and integration | `npm run test` | Run default Vitest discovery. |
+| E2E | `npm run test:e2e` | Run `tests/e2e/**/*.test.ts` with a 30-second timeout. |
+| Coverage | `npx vitest run --coverage` | Produce V8 coverage reports when requested. |
 
 ## MINIMUM COVERAGE
 
@@ -53,9 +53,9 @@ PROHIBITED: Call real external APIs from unit or integration tests.
 ## TROUBLESHOOTING
 
 - **Flaky tests:** Restore mocks and environment values in `afterEach`; isolate temporary paths per test.
-- **Focused run:** Use `rtk npx vitest run <path>` for one file.
-- **Interactive debug:** Use `rtk npm run test:watch`.
-- **E2E cleanup:** Use `rtk npm run test:e2e:clean` after interrupted sandbox runs.
+- **Focused run:** Use `npx vitest run <path>` for one file.
+- **Interactive debug:** Use `npm run test:watch`.
+- **E2E cleanup:** Use `npm run test:e2e:clean` after interrupted sandbox runs.
 
 ## REFERENCES
 

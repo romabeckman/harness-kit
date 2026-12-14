@@ -64,7 +64,7 @@ REQUIRED: Register runner strategies with `AgentRunnerRegistry`; instantiate the
 REQUIRED: Propagate `AbortSignal` into child processes and SDK requests.
 REQUIRED: Mutate persistent state through `IFileStateManager` using atomic temporary-file replacement.
 REQUIRED: Read and write all JSON files as UTF-8 without a byte order mark (BOM); strip a leading `\uFEFF` when reading agent-written or external files (`PhaseFileUtils.readTddOutput`, `TddOutputService`, `ScopeReviewBatch`) because `JSON.parse` fails on `\uFEFF` and line-prefix checks miss line 1 when a UTF-8 BOM precedes it.
-REQUIRED: Validate changes in order: `rtk npm install`, lint, build, typecheck, then tests.
+REQUIRED: Validate changes in order: `npm install`, lint, build, typecheck, then tests.
 REQUIRED: Track agent sessions across phases as described in [AGENT-SESSIONS.md](./AGENT-SESSIONS.md).
 REQUIRED: Select the outer agent runner explicitly for QA; keep QA phase decisions independent of provider-specific sub-agents.
 
