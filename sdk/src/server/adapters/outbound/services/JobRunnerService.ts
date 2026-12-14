@@ -10,6 +10,7 @@ import type { IAgentRunner } from '../../../../agent-runner/IAgentRunner'
 import { NullAgentRunner } from '../../../../agent-runner/NullAgentRunner'
 import { AgentRunnerFactory } from '../../../../agent-runner/AgentRunnerFactory'
 import { DtoMappers } from '../../inbound/http/mappers/DtoMappers'
+import { Phase } from '../../../../orchestrator/types'
 import { HarnessOrchestrator } from '../../../../orchestrator/HarnessOrchestrator'
 import { FileStateManager } from '../../../../file-state/FileStateManager'
 import { findSensitiveGitPaths } from '../../../../orchestrator/utils/GitSensitiveFiles'
@@ -172,6 +173,10 @@ export class JobRunnerService {
       // The core can return after a timeout with the phase still resumable on disk.
       if (executionRunner.memoryFailure) throw executionRunner.memoryFailure
 
+      if (orchestrator.fsm.loadBootstrapConfig().currentPhase === Phase.SCOPE_REVIEW) {
+        throw new JobExecutionError('SCOPE_REVIEW_PENDING',
+          'Scope review has not cleared deployment. See docs/product/SCOPE_REVIEW.md in the preserved worktree.')
+      }
       const features = orchestrator.fsm.loadBacklog()
       if (features.length === 0 || features.some(feature => feature.status !== 'COMPLETED')) {
         throw this.refinementFailure(orchestrator, effectivePath)

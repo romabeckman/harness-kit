@@ -24,6 +24,8 @@ Provides the `hrns` command-line interface for launching and managing orchestrat
 ## OVERVIEW
 The CLI resolves options and delegates orchestration, QA, reports, and correction scopes to services.
 
+For terminal token reports, `hrns report` groups usage by skill. Use `hrns report --phase` to group usage by phase instead; entries without a phase appear as `UNASSIGNED`. JSON and CSV exports contain individual records.
+
 ## FOLDER STRUCTURE
 <folder_structure>
 ```

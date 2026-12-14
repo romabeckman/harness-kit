@@ -34,7 +34,7 @@ export function cmdReport(cwd: string, args: string[] = []): void {
   }
 
   const renderer = new ReportRenderer()
-  renderer.render(report)
+  renderer.render(report, options.phase ?? false)
 
 
 }

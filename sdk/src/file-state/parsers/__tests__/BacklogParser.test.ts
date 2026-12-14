@@ -4,6 +4,10 @@ import { BacklogParser } from '../BacklogParser'
 const HEADER = '| ID | Title | Domain | Layer | Priority | Dependencies | Reworks | Score (TL) | Score (Adv) | Status |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n'
 
 describe('BacklogParser', () => {
+  it.each(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'])('preserves %s priority for planning', priority => {
+    const md = HEADER + `| F001 | Feature | domain | backend | ${priority} | - | 0 | - | - | NOT_STARTED |\n`
+    expect(BacklogParser.parse(md)[0].priorityLabel).toBe(priority)
+  })
   it('parses backend layer', () => {
     const md = HEADER + '| **F001** | **Auth** | auth | backend | HIGH | None | 0 | - | - | NOT_STARTED |\n'
     const [f] = BacklogParser.parse(md)
@@ -53,5 +57,13 @@ describe('BacklogParser', () => {
   it('skips malformed rows gracefully', () => {
     const md = HEADER + '| incomplete |\n'
     expect(BacklogParser.parse(md)).toHaveLength(0)
+  })
+})
+
+it('reads Objectives without shifting legacy fields', () => {
+  const md = HEADER.replace('Title |', 'Title | Objectives |').replace('| --- |', '| --- | --- |')
+    + '| F001 | Export | Preserve filters for @reports | export | backend | HIGH | None | 0 | - | - | COMPLETED |'
+  expect(BacklogParser.parse(md)[0]).toMatchObject({
+    objectives: 'Preserve filters for @reports', domain: 'export', status: 'COMPLETED',
   })
 })

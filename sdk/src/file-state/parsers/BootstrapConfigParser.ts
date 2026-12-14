@@ -29,6 +29,14 @@ export class BootstrapConfigParser {
         completedCycles: raw.cycleCounter.completedCycles,
       },
     }
+    const review = raw.scopeReview
+    if (Number.isSafeInteger(review?.appliedReworks) && review.appliedReworks >= 0 &&
+        Number.isSafeInteger(review.limit) && review.limit >= 0) {
+      result.scopeReview = { appliedReworks: review.appliedReworks, limit: review.limit }
+      if (Number.isSafeInteger(review.incompleteAtLimit) && review.incompleteAtLimit >= 0) {
+        result.scopeReview.incompleteAtLimit = review.incompleteAtLimit
+      }
+    }
     if (typeof raw.currentPhase === 'string') {
       result.currentPhase = raw.currentPhase
     }

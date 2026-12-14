@@ -125,7 +125,7 @@ describe('T13 — HarnessOrchestrator REVIEW', () => {
     expect(decisions).toMatch(/F001.*marked FAILED.*SAFETY_POLICY_BLOCKED/)
     expect(decisions).not.toContain('Violations:')
     expect(runner.mock.calls.map(([invocation]) => invocation.phaseKey)).toEqual([
-      'review_tl', 'review_adv', 'implementation', 'review_tl', 'review_adv', 'memory',
+      'review_tl', 'review_adv', 'implementation', 'review_tl', 'review_adv', 'memory', 'scope_review',
     ])
   })
 

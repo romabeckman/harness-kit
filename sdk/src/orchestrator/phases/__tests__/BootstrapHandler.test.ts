@@ -7,7 +7,7 @@ import { Phase } from '../../types'
 import { FORCE_INLINE_MAX } from '../../utils/PromptHelpers'
 
 describe('BootstrapHandler', () => {
-  it('uses REFINEMENT.md exclusively when it exists', async () => {
+  it('uses REFINEMENT.md first and references the original scope for omissions', async () => {
     const productDir = '/test/working-dir/docs/product'
     const refinement = `# Product Backlog\n\n${'PBI-001 '.repeat(FORCE_INLINE_MAX)}`
     const context: any = {
@@ -35,9 +35,11 @@ describe('BootstrapHandler', () => {
     await new BootstrapHandler().handle(Phase.BOOTSTRAP, context)
 
     const prompt = context.invokeAgent.mock.calls[0][0].prompt as string
+    expect(prompt).toContain('| ID | Title | Objectives | Domain | Agent | Priority | Dependencies | Reworks | Score (TL) | Score (Adv) | Status |')
     expect(prompt).toContain('<scope_ref>')
     expect(prompt).toContain(`Read file: \`${join(productDir, 'REFINEMENT.md')}\``)
-    expect(prompt).not.toContain('SCOPE.md')
+    expect(prompt).toContain(join(productDir, 'SCOPE.md'))
+    expect(prompt).toContain('Recover clear,')
     expect(prompt).not.toContain('<scope>')
     expect(prompt).not.toContain('<business_refinement>')
     expect(prompt).not.toContain('legacy scope must not be used')

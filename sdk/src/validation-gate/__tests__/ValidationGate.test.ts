@@ -38,6 +38,14 @@ describe('ValidationGate.evaluate', () => {
       expect(result.verdict).toBe(Verdict.PASS)
     })
 
+    it('returns FAIL when a mandatory criterion remains unmet after exhausting feature reworks', () => {
+      const config = makeConfig()
+      const scores = makeScores({ scoreTL: 0.85, scoreAdv: 0.95, hasUnmetAcceptanceCriteria: true })
+      const result = ValidationGate.evaluate(scores, config.completionCriteria.maxReworks, config)
+      expect(result.verdict).toBe(Verdict.FAIL)
+      expect(result.reason).toContain('mandatory acceptance criteria unmet')
+    })
+
     it('returns RETRY (not PASS) when hasHighCriticalVuln is true even with good scores', () => {
       const result = ValidationGate.evaluate(
         makeScores({ scoreTL: 1.0, scoreAdv: 1.0, hasHighCriticalVuln: true }),

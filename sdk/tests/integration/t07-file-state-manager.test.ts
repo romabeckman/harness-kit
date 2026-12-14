@@ -25,6 +25,9 @@ describe('T07 — FileStateManager', () => {
     it('creates BACKLOG.md, DEVELOPMENT-STATE.md, DECISIONS.md, BOOTSTRAP-CONFIG.json', () => {
       mgr.ensureProductFiles()
       expect(existsSync(join(productDir, 'BACKLOG.md'))).toBe(true)
+      const [header, separator] = mgr.readBacklogMarkdown().split('\n')
+      expect(header).toMatch(/^\| ID \| Title \| Objectives \| Domain \|/)
+      expect(separator.split('|')).toHaveLength(header.split('|').length)
       expect(existsSync(join(productDir, 'DEVELOPMENT-STATE.md'))).toBe(true)
       expect(existsSync(join(productDir, 'DECISIONS.md'))).toBe(true)
       expect(existsSync(join(productDir, 'BOOTSTRAP-CONFIG.json'))).toBe(true)

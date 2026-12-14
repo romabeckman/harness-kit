@@ -32,7 +32,7 @@ export class AgentInvocationService {
 
     const runnerType = this.agentRunner.type ?? ''
     const settingKey = settings.hasSettings(runnerType) ? runnerType : runnerType.split('-')[0]
-    const phaseKey = invocation.phaseKey?.toLowerCase()
+    const phaseKey = currentPhase === Phase.SCOPE_REVIEW ? 'bootstrap' : invocation.phaseKey?.toLowerCase()
 
     const configuredTimeout = settingKey ? settings.getTimeoutMs(settingKey, phaseKey) : undefined
     const timeoutMs = resolveTimeout(configuredTimeout, resolveTimeout(config.timeoutMs, undefined))

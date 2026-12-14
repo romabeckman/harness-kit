@@ -19,6 +19,7 @@ export interface ParsedRunArgs {
   projectPaths: string[]
   score?: number
   reworks?: number
+  scopeReviewReworks?: number
   steeringMessage?: string
 
   // Debug mode
@@ -130,6 +131,15 @@ export function parseRunArgs(args: string[]): ParsedRunArgs {
       case '--reworks':
         result.reworks = parseInt(nextArg(), 10)
         break
+
+      case '--scope-review-reworks': {
+        const limit = nextArg()
+        if (!/^\d+$/.test(limit ?? '') || !Number.isSafeInteger(Number(limit))) {
+          throw new Error('--scope-review-reworks requires a non-negative integer')
+        }
+        result.scopeReviewReworks = Number(limit)
+        break
+      }
 
       case '--steering':
         result.steeringMessage = nextArg()

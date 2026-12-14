@@ -21,10 +21,10 @@ export class MemoryHandler extends AbstractPhaseHandler {
       return super.handle(phase, context)
     }
 
-    // --skip-memory: bypass project-memory agent and jump straight to Phase F
+    // --skip-memory: Preserve scope review when project memory is skipped.
     if (context.config.skipMemory) {
       process.stdout.write(`[phase_memory] --skip-memory active — skipping Dreaming and project-memory\n`)
-      return Phase.DEPLOY
+      return Phase.SCOPE_REVIEW
     }
 
     const planningSource = getPlanningSource(context)
@@ -69,7 +69,7 @@ export class MemoryHandler extends AbstractPhaseHandler {
 
     PhaseDecisionLogger.logMemory(context.fsm, context.config.projectPaths)
 
-    return Phase.DEPLOY
+    return Phase.SCOPE_REVIEW
   }
 
   private async processLearning(context: Reviewontext, handoffDirectory: string): Promise<void> {

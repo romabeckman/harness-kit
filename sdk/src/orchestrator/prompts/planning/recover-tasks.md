@@ -12,3 +12,7 @@ For each task object, append a row to docs/product/DEVELOPMENT-STATE.md using th
 | {{id}} | T<zero-padded id> | <project path> | <title> | {{domain}} | - | NOT_STARTED |
 where <project path> is the project name corresponding to the project in `project_paths`.
 Do not output anything else.
+
+Planning source: {{planningSourcePath}}
+Dependencies: {{dependenciesText}}
+{{*objectives}}

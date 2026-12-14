@@ -78,7 +78,7 @@ describe('MemoryHandler', () => {
     expect(prompt).toContain('<recent_decisions>')
     expect(prompt).toContain('Review: PASS')
     expect(mockContext.fsm.loadRecentDecisions).toHaveBeenCalledWith(20)
-    expect(result).toBe(Phase.DEPLOY)
+    expect(result).toBe(Phase.SCOPE_REVIEW)
   })
 
   it('uses REFINEMENT.md content as the exclusive memory scope when it exists', async () => {
@@ -102,6 +102,6 @@ describe('MemoryHandler', () => {
     // No agent must be called
     expect(mockContext.invokeAgent).not.toHaveBeenCalled()
     // Must jump directly to Phase F
-    expect(result).toBe(Phase.DEPLOY)
+    expect(result).toBe(Phase.SCOPE_REVIEW)
   })
 })

@@ -30,6 +30,7 @@ export class ReviewReportService {
       scoreTL: typeof tlData['score'] === 'number' ? tlData['score'] : (typeof tlData['scoreTL'] === 'number' ? tlData['scoreTL'] : 0),
       scoreAdv: typeof advData['score'] === 'number' ? advData['score'] : (typeof advData['scoreAdv'] === 'number' ? advData['scoreAdv'] : 0),
       hasHighCriticalVuln: advData['hasHighCriticalVuln'] === true,
+      hasUnmetAcceptanceCriteria: tlData['hasUnmetAcceptanceCriteria'] === true || advData['hasUnmetAcceptanceCriteria'] === true,
       isCrashing: advData['isCrashing'] === true || tlData['isCrashing'] === true,
       // TheGrumpyTechLead
       openPoints: Array.isArray(tlData['openPoints']) ? tlData['openPoints'] : [],
@@ -49,7 +50,7 @@ export class ReviewReportService {
     let extraction: ExtractionOutcome | undefined
     if (existsSync(filePath)) {
       try {
-        const content = readFileSync(filePath, 'utf8')
+        const content = readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '')
         extraction = { data: JSON.parse(content) }
       } catch (error) {
         process.stderr.write(`[${logPrefix}] Failed to parse JSON file: ${error instanceof Error ? error.message : String(error)}\n`)

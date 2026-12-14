@@ -10,6 +10,7 @@ const JOB_PHASES: Partial<Record<string, string>> = {
   review_tl: 'REVIEW',
   review_adv: 'REVIEW',
   memory: 'MEMORY',
+  scope_review: 'SCOPE_REVIEW',
 }
 
 export class JobExecutionError extends Error {

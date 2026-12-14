@@ -20,6 +20,7 @@ Mode: autonomous
 - Do NOT force a vulnerability or edge case finding when none genuinely exists — empty arrays with passedAdversarial: true is expected for solid code
 - Only report a 004 test scenario as an edgeCaseMissed when the current code demonstrably fails or lacks handling for it (do not flag an already-handled case merely for lacking a separate test name)
 - score must be a float in [0.00, 1.00] rounded to 2 decimals: start from 1.00 and deduct CRITICAL: -0.30, HIGH: -0.15, MEDIUM: -0.05, LOW: 0.00 isolated (-0.05 once for 3+ related LOW items), non-vulnerability edgeCasesMissed capped at -0.20 total
+- Set hasUnmetAcceptanceCriteria to true only when concrete evidence proves an explicit, mandatory acceptance criterion of this feature fails in the delivered behavior. Verify the shipped runtime path, including configuration and wiring that isolated tests may bypass. Cite the criterion, evidence and observed consequence in edgeCasesMissed or the applicable vulnerability finding. Set it to false for recommendations, unconfirmed issues, unresolved choices, exclusions and deferred behavior. Keep the severity and score weights above.
 </strict_rules>
 
 <validation_config>
@@ -46,6 +47,7 @@ Write a raw JSON object to `{{specsDir}}/QA.json` and return the same raw object
   "featureId": "{{featureId}}",
   "score": 0.00,
   "passedAdversarial": false,
+  "hasUnmetAcceptanceCriteria": false,
   "hasHighCriticalVuln": false,
   "isCrashing": false,
   "vulnerabilities": [

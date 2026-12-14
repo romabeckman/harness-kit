@@ -16,9 +16,10 @@ export class ValidationGate {
     const thresholdTL = config.scoreThresholdTL
     const thresholdAdv = config.scoreThresholdAdv
     const maxReworks = config.completionCriteria.maxReworks
-    const { scoreTL, scoreAdv, hasHighCriticalVuln, isCrashing } = scores
+    const { scoreTL, scoreAdv, hasHighCriticalVuln, hasUnmetAcceptanceCriteria, isCrashing } = scores
 
-    const passing = scoreTL >= thresholdTL && scoreAdv >= thresholdAdv && !hasHighCriticalVuln && !isCrashing
+    const passing = scoreTL >= thresholdTL && scoreAdv >= thresholdAdv &&
+      !hasHighCriticalVuln && !isCrashing && !hasUnmetAcceptanceCriteria
 
     if (passing) {
       return {
@@ -78,6 +79,9 @@ export class ValidationGate {
     }
     if (scores.isCrashing) {
       reasons.push('crashing')
+    }
+    if (scores.hasUnmetAcceptanceCriteria) {
+      reasons.push('mandatory acceptance criteria unmet')
     }
     if (scores.openPoints?.length) {
       reasons.push(`${scores.openPoints.length} open point(s) flagged by tech lead`)

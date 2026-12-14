@@ -6,6 +6,7 @@ import {
   DevelopmentHandler,
   ReviewHandler,
   MemoryHandler,
+  ScopeReviewHandler,
   TransitionHandler,
   DeployHandler,
   CascadeBlockedHandler,
@@ -38,6 +39,7 @@ export class ChainBuilder {
       .addPhase(new ReviewHandler())
       .addPhase(new TransitionHandler())
       .addPhase(new MemoryHandler())
+      .addPhase(new ScopeReviewHandler())
       .addPhase(new DeployHandler())
       .addPhase(new CascadeBlockedHandler())
       .build()

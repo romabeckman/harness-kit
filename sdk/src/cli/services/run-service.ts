@@ -314,7 +314,8 @@ export async function cmdRun(cwd: string, runArgs: string[], isFromInit?: boolea
     scope: optionsReset?.scope ?? "",
     projectPaths: optionsReset?.projectPaths ?? [],
     score: optionsReset?.score ?? DEFAULT_SCORE,
-    reworks: optionsReset?.reworks ?? DEFAULT_REWORKS,
+    reworks: optionsReset?.reworks ?? parsed.reworks ?? DEFAULT_REWORKS,
+    scopeReviewReworks: parsed.scopeReviewReworks ?? parsed.reworks ?? optionsReset?.reworks,
     productDir,
     agentRunner,
     settings,
@@ -346,7 +347,9 @@ export async function cmdRun(cwd: string, runArgs: string[], isFromInit?: boolea
   }
 
   await orchestrator.run();
-  console.log(hasCompletedAllFeatures(fsm.loadBacklog())
+  if (fsm.existBootstrapConfig() && fsm.loadBootstrapConfig().currentPhase === Phase.SCOPE_REVIEW) {
+    console.log("\nScope review pending. Deployment did not run.");
+  } else console.log(hasCompletedAllFeatures(fsm.loadBacklog())
     ? "\n✓ All features completed."
     : "\n⚠ Pipeline halted before all features completed.");
   orchestrator.tokenReport();

@@ -1,79 +1,40 @@
-![HarnessKit - 5-Step Engineering Cycle](../docs/assets/harness-kit-sdk-flow.png)
+![Harness Kit SDK workflow from refinement through independent scope review, with outcomes for delivery, rework, or halt](./docs/assets/harness-kit-sdk-flow.png)
 
-Autonomous orchestrator SDK for [harness-kit](https://github.com/romabeckman/harness-kit). Run a single command and the full TDD loop executes unattended — scope in, backlog built, agents delegated, validation scored, memory persisted.
-
----
+Run a test-driven development workflow from project scope through feature validation and delivery. The orchestrator builds a backlog, delegates work to agents, and records decisions and progress on disk.
 
 ## How the orchestration works
 
-The orchestrator drives a feature through a fixed pipeline of phases. Each phase hands off to the next; failures trigger rework or cascade-blocking rather than silent skips.
-
-```
-  ┌──────────────────────────────────────────────────────────────────────┐
-  │                         Project Scope                                │
-  └──────────────────────────────┬───────────────────────────────────────┘
-                                 │
-                                 ▼
-  ┌──────────────────────────────────────────────────────────────────────┐
-  │  REFINEMENT  ·  CTO + pbb-design skill (optional)                    │
-  │  Builds PBB context → questions → answers → REFINEMENT.md            │
-  └──────────────────────────────┬───────────────────────────────────────┘
-                                 │
-                                 ▼
-  ┌──────────────────────────────────────────────────────────────────────┐
-  │  BOOTSTRAP  ·  software-architect agent                              │
-  │  Uses scope + PBB context → writes BACKLOG.md                        │
-  └──────────────────────────────┬───────────────────────────────────────┘
-                                 │  (for each feature)
-                                 ▼
-  ┌──────────────────────────────────────────────────────────────────────┐
-  │  PLANNING  ·  scope-refinement skill                                 │
-  │  Writes spec files (user stories, tactical design, test scenarios)   │
-  │  Extracts task list into DEVELOPMENT-STATE.md                        │
-  └──────────────────────────────┬───────────────────────────────────────┘
-                                 │
-                                 ▼
-  ┌──────────────────────────────────────────────────────────────────────┐
-  │  DEVELOPMENT  ·  tdd-orchestrator skill                              │◄──────────┐
-  │  Implements tasks in strict TDD order (red → green → refactor)       │           │
-  │  Each task must pass its tests before the next begins                │           │
-  └──────────────────────────────┬───────────────────────────────────────┘           │
-                                 │                                                   │ (rework: score < 0.7)
-                                 ▼                                                   │
-  ┌──────────────────────────────────────────────────────────────────────┐           │
-  │  REVIEW  ·  the-grumpy-tech-lead + adversarial-qa skills             │           │
-  │  Code review scores implementation quality (0–10)                    │           │
-  │  QA agent hunts security vulnerabilities and missing edge cases      │           │
-  │  Scores below threshold → feature returns to DEVELOPMENT (rework)    │───────────┘
-  └──────────────────────────────┬───────────────────────────────────────┘
-                                 │
-                                 ▼
-  ┌──────────────────────────────────────────────────────────────────────┐
-  │  TRANSITION  ·  (no agent)                                           │
-  │  If next NOT_STARTED feature found → returns to PLANNING (loop)      │
-  │  If all features done → advances to MEMORY                           │
-  │  BLOCKED features cascade their status to dependents                 │
-  └──────┬──────────────────────────────────────────────────────┬────────┘
-         │  next feature                          all features done
-         ▼                                                      │
-  (loops to PLANNING)                                           ▼
-                                 ┌──────────────────────────────────────────────────────────────────────┐
-                                 │  MEMORY  ·  project-memory skill                                     │
-                                 │  Persists learnings, decisions, and patterns to long-term memory     │
-                                 └──────────────────────────────┬───────────────────────────────────────┘
-                                                                │
-                                                                ▼
-                                 ┌──────────────────────────────────────────────────────────────────────┐
-                                 │  DEPLOY  ·  (no agent)                                               │
-                                 │  Runs git add/commit/push for each project path                      │
-                                 │  Skippable via --skip-deploy → jumps straight to HALTED              │
-                                 └──────────────────────────────┬───────────────────────────────────────┘
-                                                                │
-                                                                ▼
-                                                            (HALTED)
+```mermaid
+flowchart TD
+    R["REFINEMENT (optional)"] --> B[BOOTSTRAP]
+    B --> P[PLANNING]
+    P --> D[DEVELOPMENT]
+    D --> V[REVIEW]
+    V -->|Feature rework| D
+    V -->|Feature reaches a terminal state| T[TRANSITION]
+    T -->|Next feature| P
+    T -->|Backlog exhausted| M[MEMORY]
+    M --> S[SCOPE_REVIEW]
+    S -->|Supplemental features added| P
+    S -->|Coverage complete| E[DEPLOY]
+    S -->|Unresolved gaps with no eligible rework| H[HALTED]
+    E --> H
 ```
 
-> REFINEMENT runs before BOOTSTRAP when enabled by `--refine` or thinking modes. DEVELOPMENT → REVIEW loops per rework. A feature can cycle back from REVIEW to DEVELOPMENT up to `maxReworks` times before being marked BLOCKED. BLOCKED features cascade to dependents; FAILED features do not.
+- **Refinement and Bootstrap.** When enabled, Refinement records business decisions before Bootstrap builds the initial backlog. Scope corrections reuse the existing backlog and return directly to Planning.
+- **Planning and Development.** Planning writes design and test scenarios and records tasks in `DEVELOPMENT-STATE.md`. Development works through those tasks with TDD. If a feature has `Objectives` in `BACKLOG.md`, Planning uses them alongside the approved scope.
+- **Review and Transition.** Tech Lead and Adversarial QA score each feature on a 0-1 scale. Either reviewer can set `hasUnmetAcceptanceCriteria` when evidence shows that a mandatory acceptance criterion fails in the delivered behavior. This triggers feature rework even when both scores meet the threshold. Feature reworks use the existing limit. A feature with a remaining acceptance failure becomes `FAILED` when that limit is exhausted, unless an existing blocking condition applies. Only `BLOCKED` cascades to dependent features.
+- **Memory and Scope Review.** When the backlog is exhausted, Memory consolidates project knowledge. Scope Review then independently checks the delivered product against approved scope. It can identify a gap after a Review pass, even if neither reviewer reported it. It checks earlier findings against the current implementation and uses `REFINEMENT.md` as the primary scope source when available.
+
+### Scope Review outcomes
+
+| Result | What happens |
+|---|---|
+| No proven gaps remain | Continue to the deployment phase and honor `--skip-deploy`. |
+| A proven gap has an eligible correction and rework remains | Append a validated batch of supplemental features to `docs/product/BACKLOG.md` and return to Planning. Each batch consumes one scope rework. |
+| Proven gaps remain with no eligible correction or no rework budget | Record the gaps and halt before deployment. |
+
+Scope Review stores its findings in `docs/product/SCOPE_REVIEW.md` and keeps a separate rework count from feature Review. At the limit, it still runs a diagnostic check. If it halts for an incomplete scope at the limit, resume with a higher total budget, for example `hrns run --resume --scope-review-reworks 3`. Previously consumed reworks still count. A limit of `0` makes the first scope review diagnostic only.
 
 ---
 
@@ -292,13 +253,14 @@ hrns help settings        # show help for hrns settings
 | `--scope <text>` | | Project scope / PRD (skips editor prompt) | `--scope "REST API with JWT"` |
 | `--path <dir>` | | Project directory (repeatable) | `--path ./api --path ./web` |
 | `--score <0–1>` | | Acceptance score threshold | `--score 0.8` |
-| `--reworks <1–10>` | | Max rework cycles before cascade fail | `--reworks 3` |
+| `--reworks <n>` | | Maximum reworks per feature | `--reworks 3` |
+| `--scope-review-reworks <n>` | | Maximum supplemental batches for Scope Review. Defaults to the feature rework limit for a new run (normally 2). Accepts 0 for diagnosis only. | `--scope-review-reworks 2` |
 | `--steering <text>` | | Additional orchestration rules | `--steering "prefer async/await"` |
 | `--refine` | | Enable interactive pre-planning Socratic questionnaire | `--refine` |
 | `--mode <mode>` | `-M` | Execution mode: `quick`, `fast`, `thinking` (default), `deep_thinking` | `--mode thinking` |
-| `--skip-validation` | | Skip Phase C entirely — jump straight to Phase D | |
-| `--skip-memory` | | Skip Phase E entirely — jump straight to Phase F | |
-| `--skip-deploy` | | Skip DEPLOY phase — pipeline halts after Phase F | |
+| `--skip-validation` | | Skip feature Review. Scope Review still runs. | |
+| `--skip-memory` | | Skip Memory and proceed to Scope Review. | |
+| `--skip-deploy` | | Skip deployment actions after Scope Review. | |
 | `--debug` | | Enable debug output | |
 
 > [!NOTE]
@@ -310,10 +272,10 @@ hrns help settings        # show help for hrns settings
 The generated refinement uses `PBB-Contract: 2`. Each PBI links its outcome, evidence, commercial delivery rank, and decision history. Bootstrap groups PBIs into operational features such as `F001`, whose priority and dependencies guide execution. Planning carries material pending decisions into the selected feature while refining independent supported behavior. Existing refinement documents remain usable when resuming.
 
 > [!TIP]
-> `--skip-validation` is useful for CI speed-runs or when you want to iterate on Phase B output without paying the cost of two agent reviews. All features are marked **COMPLETED** with neutral scores (TL: 1, Adv: 1) and the run proceeds directly to Phase D (state check) and then Phase E (memory).
+> `--skip-validation` skips Tech Lead and Adversarial QA. Features that complete through this path receive no synthetic scores. Scope Review still checks the overall delivery.
 
 > [!TIP]
-> `--mode quick` is the fastest cycle: it runs Bootstrap → Planning → Development → Memory → Deploy, skipping Review (Phase C). It uses LOW planning and generates only `003` and `004` spec files. Ideal for rapid prototyping.
+> `--mode quick` skips feature Review and uses LOW planning, which generates only the `003` and `004` spec files. After the backlog is exhausted, Memory and Scope Review still run before deployment.
 
 > [!TIP]
 > With AUTO complexity, planning generates `001` and `002` when `<project_paths>` contains 2+ projects, or when the scope identifies 3+ distinct integration points spanning 2+ modules and 2+ architectural layers. Count each API, database, queue/topic, third-party service, or process boundary as one integration point.
@@ -325,7 +287,7 @@ The generated refinement uses `PBB-Contract: 2`. Each PBI links its outcome, evi
 > `--mode deep_thinking` forces complexity `HIGH` on Phase A, generating the full spec suite (`001`–`004`). Use it for large features or cross-domain integrations.
 
 > [!TIP]
-> `--skip-memory` skips Phase E, including Project Dreaming, automatic hypothesis evaluation, and Project Memory. Review still runs unless `--skip-validation` is set.
+> `--skip-memory` skips Project Dreaming, automatic hypothesis evaluation, and Project Memory. Scope Review still runs.
 
 > Deep Thinking automatically analyzes eligible episodes and evaluates new hypotheses during Memory. In other CLI modes, use `hrns run --dreaming`. To enable Dreaming programmatically, set `enableDreaming: true` in `OrchestratorConfig`. Project Memory processes pending publication handoffs independently of this setting.
 
@@ -423,7 +385,7 @@ The global file is created automatically on first run. You can also set `HARNESS
 
 | Key | Phase |
 |---|---|
-| `bootstrap` | Bootstrap — software-architect agent |
+| `bootstrap` | Bootstrap and Scope Review share the configured model and effort |
 | `planning` | Phase A — scope-refinement |
 | `implementation` | Phase B — tdd-orchestrator |
 | `review_tl` | Phase C — tech-lead review |
@@ -519,7 +481,7 @@ Every CLI-based agent runner uses vendor-specific flags that **disable interacti
 | `copilot-sdk` | `onPermissionRequest: approveAll` | SDK-level permission callbacks |
 | `kiro-cli` | `--trust-all-tools` | Tool trust confirmations |
 
-**Why these flags cannot be removed:** The orchestrator runs agents in a fully autonomous loop (Bootstrap → Planning → Development → Review → Memory). Each phase invokes an agent that must read/write files, run tests, and execute commands without human interaction. Removing these flags would require a human operator to approve every single tool call, breaking the autonomous pipeline.
+These flags let the configured agents read and write files, run tests, and execute commands during an unattended workflow.
 
 **Mitigations you should apply:**
 

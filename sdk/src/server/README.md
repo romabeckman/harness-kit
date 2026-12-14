@@ -260,7 +260,7 @@ curl -X POST http://localhost:3000/orchestrator/jobs/job-123-abc/resume \
 
 The resume request accepts only `steeringMessage`. When job status reports `REFINEMENT_REQUIRED`, provide a non-blank new `steeringMessage` containing the decision requested in the error. An absent or blank decision returns `400` with `REFINEMENT_DECISION_REQUIRED`. The resumed job uses the original preserved worktree and branch.
 
-When project memory fails or times out, the job reports `MEMORY_FAILED` and retains the worktree for a retry before deployment. During a running job, the status response may include a `progress.phase` such as `DEVELOPMENT`, `REVIEW`, `PROJECT_DREAMING`, `MEMORY`, or `DEPLOY`.
+When project memory fails or times out, the job reports `MEMORY_FAILED` and retains the worktree for a retry before deployment. During a running job, the status response may include a `progress.phase` such as `DEVELOPMENT`, `REVIEW`, `PROJECT_DREAMING`, `MEMORY`, `SCOPE_REVIEW`, or `DEPLOY`.
 
 The server passes Project Dreaming a deadline of at most 120 seconds, subject to the runner honoring cancellation. Provision `harness-kit:project-dreaming` for the selected runner in the deployment environment.
 

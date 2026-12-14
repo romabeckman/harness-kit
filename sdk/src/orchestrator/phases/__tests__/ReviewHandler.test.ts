@@ -320,10 +320,10 @@ describe('ReviewHandler', () => {
     const memory = new MemoryHandler()
     await expect(memory.handle(Phase.MEMORY, { ...context, dreaming: store, config: {
       ...context.config, skipMemory: true,
-    } })).resolves.toBe(Phase.DEPLOY)
+    } })).resolves.toBe(Phase.SCOPE_REVIEW)
     expect(context.invokeAgent).toHaveBeenCalledTimes(2)
 
-    await expect(memory.handle(Phase.MEMORY, { ...context, dreaming: store })).resolves.toBe(Phase.DEPLOY)
+    await expect(memory.handle(Phase.MEMORY, { ...context, dreaming: store })).resolves.toBe(Phase.SCOPE_REVIEW)
     const receipt = store.list().find(item => item.id === terminal.id)?.projects[0].analysis?.receipt
     expect(receipt).toMatchObject({ status: 'recorded', hypotheses: [{ id: 'restart-identity', origin_episode_ids: [retry.id] }] })
     expect(readFileSync(join(root, 'docs/harness-history/learning/active/restart-identity.md'), 'utf8')).toContain(retry.id)
@@ -453,6 +453,51 @@ describe('ReviewHandler', () => {
     expect(qaCall.prompt).toContain('<specification_provenance>')
     expect(tlCall.prompt).not.toContain('Read `developerNotes`')
     expect(qaCall.prompt).not.toContain('Read `developerNotes`')
+  })
+
+  it('uses the scores and mandatory findings from review reports with a UTF-8 BOM', async () => {
+    const fsm = makeFsm()
+    const specsDir = join(workingDir, 'docs', 'specs', 'sdk_core')
+    const context = makeContext(workingDir, fsm, async inv => {
+      if (inv.phaseKey === 'review_tl') {
+        writeFileSync(join(specsDir, 'TL.json'), '\uFEFF' + JSON.stringify({ score: 0.96 }))
+      } else {
+        writeFileSync(join(specsDir, 'QA.json'), '\uFEFF' + JSON.stringify({
+          score: 0.95,
+          hasUnmetAcceptanceCriteria: true,
+          edgeCasesMissed: ['The API omits field-level validation errors.'],
+        }))
+      }
+      return { success: true, raw: 'Review report written.' }
+    })
+
+    await expect(handler.handle(Phase.REVIEW, context)).resolves.toBe(Phase.DEVELOPMENT)
+    expect(fsm.appendDecision).toHaveBeenCalledWith(expect.objectContaining({
+      scores: { tl: 0.96, adv: 0.95 },
+      rationale: expect.stringContaining('mandatory acceptance criteria unmet'),
+    }))
+    expect(fsm.writeReworkLog).toHaveBeenCalledWith('sdk_core', expect.stringContaining('field-level validation errors'))
+  })
+
+  it.each(['review_tl', 'review_adv'])('requests rework when %s proves an unmet mandatory criterion despite passing scores', async reviewer => {
+    const fsm = makeFsm()
+    const context = makeContext(workingDir, fsm, async inv => {
+      const isTechLead = inv.phaseKey === 'review_tl'
+      const report = {
+        featureId: 'F001',
+        score: isTechLead ? 0.85 : 0.95,
+        ...(inv.phaseKey === reviewer ? {
+          hasUnmetAcceptanceCriteria: true,
+          [isTechLead ? 'openPoints' : 'edgeCasesMissed']: ['S6: clearing a line leaves the visible score at zero.'],
+        } : {}),
+      }
+      writeFileSync(join(workingDir, 'docs', 'specs', 'sdk_core', isTechLead ? 'TL.json' : 'QA.json'), JSON.stringify(report))
+      return { success: true, raw: '' }
+    })
+
+    await expect(handler.handle(Phase.REVIEW, context)).resolves.toBe(Phase.DEVELOPMENT)
+    expect(fsm.incrementReworks).toHaveBeenCalledWith('F001')
+    expect(fsm.writeReworkLog).toHaveBeenCalledWith('sdk_core', expect.stringContaining('S6'))
   })
 
   it.each(['review_tl', 'review_adv'])('blocks the feature when %s is refused and lets the other review settle', async blockedPhase => {

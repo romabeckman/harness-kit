@@ -7,11 +7,12 @@ For each project, read `docs/business/intent.md` if present. Use `docs/.graph.js
 
 # OUTPUT FORMAT
 Table columns (exact):
-| ID | Title | Domain | Agent | Priority | Dependencies | Reworks | Score (TL) | Score (Adv) | Status |
+| ID | Title | Objectives | Domain | Agent | Priority | Dependencies | Reworks | Score (TL) | Score (Adv) | Status |
 
 # COLUMN RULES
 - ID: F001, F002, ... (sequential, no gaps)
-- Title: short description with objective (max 500 chars)
+- Title: short feature description (max 500 chars)
+- Objectives: one line describing the approved observable behavior and expected outcome so Planning can derive acceptance scenarios (max 1,000 chars). Encode any literal `|` as `&#124;`.
 - Domain: is unique, never repeat, snake_case, max 50 characters
 - Agent: `backend` | `frontend` | `qa` | `devops` — infer from feature scope and project paths
 - Priority: CRITICAL (only if mission-critical, core functionality, or security), HIGH, MEDIUM, or LOW
@@ -53,6 +54,15 @@ GOOD (larger scope, progressive features):
 F001 Product Catalog — implement the base catalog screen with product rendering and core navigation
 F002 Catalog Filtering — extend F001 with search, filters, and state handling
 F003 Product Purchase Flow — build on the catalog to select a product, submit the purchase, handle responses, and complete the scoped user journey
+
+# PLANNED COVERAGE CHECK
+Before publishing BACKLOG.md, map every approved observable behavior to its backlog feature,
+including behaviors grouped within a PBI. Reconcile the planning source below with
+the original scope at {{originalScopePath}} and human decisions in {{decisionsPath}} when present.
+Apply later explicit human decisions first, then the refinement. Recover clear,
+compatible omissions from the original scope. Respect approved exclusions,
+deferrals and changes. Record the coverage mapping and unresolved ambiguities in
+a Markdown list outside the feature table, without adding work for ambiguity.
 
 <context>
 Project paths: {{projectPaths}}
