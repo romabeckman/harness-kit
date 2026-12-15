@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { validatePbbContract, type RefinementEvidence } from '../PbbContract'
 
 const contract = readFileSync(resolve(__dirname, '../../../../../../skills/pbb-design/references/output-contract.md'), 'utf8').replace(/\r\n/g, '\n')
-const example = contract.split('```markdown\n')[1].split('\n```')[0] + '\n\n## Frontend Screens & Visualization\nNone identified.\n'
+const example = contract.split('```markdown\n')[1].split('\n```')[0]
+const legacyHeading = '## Frontend Screens & Visualization'
+const legacySection = `\n\n${legacyHeading}\n### Course Catalogue\nNone identified.\n`
 const evidence: RefinementEvidence[] = [
   { id: 1, question: 'Which capability should ship first?', recommendation: 'Show levels in the list before offering the filter.', answer: 'Show levels in the list first, then add the filter.', answeredBy: 'human', status: 'Human validated' },
   { id: 2, question: 'How should the filter handle courses without a level?', recommendation: 'Include only courses with the selected level.', answer: 'Unresolved', answeredBy: 'unresolved', status: 'Deferred', humanStatement: 'We will decide that with the catalogue team later.' },
@@ -14,6 +16,11 @@ describe('PBB contract validation', () => {
   it('accepts the standalone reference and bold field labels', () => {
     expect(validatePbbContract(example, evidence)).toEqual([])
     expect(validatePbbContract(example.replace('Suggested answer:', '**Suggested answer:**'), evidence)).toEqual([])
+  })
+
+  it('accepts the legacy frontend section only as a trailing supplement', () => {
+    expect(validatePbbContract(example + legacySection, evidence)).toEqual([])
+    expect(validatePbbContract(example.replace('## 9. Open Questions', `${legacySection}\n## 9. Open Questions`), evidence).join('\n')).toMatch(/sections in order/i)
   })
 
   it('rejects lost or rewritten human decisions during autonomous consolidation', () => {
@@ -56,7 +63,9 @@ describe('PBB contract validation', () => {
     [example.replace('Priority reason: S01 and Q01 establish showing levels as the first release.', 'Priority reason: It should come first.'), /Priority reason/],
     [example.replace('Answered by: unresolved', 'Answered by: human'), /status|author/i],
     [example.replace('| PBI02 | FN01 | PE01 | PR01 | EX01 | Q01, Q02 |', ''), /traceability/i],
-    [example.slice(0, -40), /frontend|visualization/i],
+    [example.replace('## 9. Open Questions', ''), /sections in order/i],
+    [example + '\n\n## Extra section\nDetails.', /sections in order/i],
+    [`${example}\n\n${legacyHeading}\n`, /frontend.*empty/i],
   ])('rejects an invalid candidate with an identifiable reason', (input, reason) => {
     expect(validatePbbContract(input, evidence).join('\n')).toMatch(reason)
   })

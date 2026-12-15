@@ -5,8 +5,9 @@ export type { RefinementEvidence } from '../../../infrastructure/file-state/type
 const headings = [
   '1. Product', '2. Problems', '3. Expectations', '4. Personas',
   '5. Functionalities', '6. Product Backlog', '7. Traceability',
-  '8. Assumptions', '9. Open Questions', 'Frontend Screens & Visualization',
+  '8. Assumptions', '9. Open Questions',
 ]
+const legacyFrontendHeading = 'Frontend Screens & Visualization'
 
 const requiredFields: Record<string, string[]> = {
   PR: ['Basis'],
@@ -72,8 +73,10 @@ export function validatePbbContract(markdown: string, evidence: RefinementEviden
       sections.set(section, [])
     } else if (section) sections.get(section)?.push(line)
   }
-  if (JSON.stringify([...sections.keys()]) !== JSON.stringify(headings)) {
-    errors.push('Expected all required sections in order, including Frontend Screens & Visualization')
+  const actualHeadings = [...sections.keys()]
+  if (actualHeadings.at(-1) === legacyFrontendHeading) actualHeadings.pop()
+  if (actualHeadings.length !== headings.length || headings.some((heading, index) => actualHeadings[index] !== heading)) {
+    errors.push('Expected the nine required PBB sections in order. Only the legacy frontend section may follow them.')
   }
   const product = sections.get(headings[0]) ?? []
   if (!product.includes('PBB-Contract: 2')) errors.push('Missing PBB-Contract: 2 marker')
@@ -81,7 +84,8 @@ export function validatePbbContract(markdown: string, evidence: RefinementEviden
   for (const key of ['Intent', 'In scope', 'Boundaries', 'Sources']) {
     if (!productFields.has(key) || (key !== 'Sources' && !productFields.get(key))) errors.push(`Product missing ${key}`)
   }
-  if (!(sections.get(headings[9]) ?? []).some(line => line.trim())) errors.push('Frontend visualization section is empty')
+  const legacyFrontend = sections.get(legacyFrontendHeading)
+  if (legacyFrontend && !legacyFrontend.some(line => line.trim())) errors.push('Frontend visualization section is empty')
 
   const known = new Map<string, RecordBlock>()
   const sourceLines = product.filter(line => /^-\s+S\d{2,}\s+—\s+\S/.test(line))

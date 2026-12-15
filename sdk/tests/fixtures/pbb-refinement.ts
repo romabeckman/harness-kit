@@ -52,5 +52,5 @@ export function refinementForPrompt(prompt: string, contractText?: string): stri
     'Affects: []',
     'Impact: Recorded context.',
   ].join('\n')).join('\n\n')
-  return `${clean}## 9. Open Questions\n${questions || 'No open questions.'}\n\n## Frontend Screens & Visualization\nNone identified.\n`
+  return `${clean}## 9. Open Questions\n${questions || 'No open questions.'}\n`
 }

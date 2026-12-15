@@ -24,29 +24,11 @@ into business context for Bootstrap backlog generation and Planning.
 </output_directory>
 
 {{*orientationSection}}
-<output_format>
-Use this heading structure in the `PBB.md` entry document; companion files follow their own references:
-
-# Product Backlog Building — Project Context
-
-## 1. Product
-## 2. Problems
-## 3. Expectations
-## 4. Personas
-## 5. Functionalities
-## 6. Product Backlog
-## 7. Traceability
-## 8. Assumptions
-## 9. Open Questions
-
-## Frontend Screens & Visualization
-</output_format>
-
 <rules>
 - CRITICAL: Do not narrate progress or emit interim status updates. Use tools and internal reasoning normally.
-- Keep the exact placeholder `<!-- ORIGINAL_SCOPE -->` on its own line immediately after the title. Do not copy the original scope into the output; the SDK inserts it at this placeholder.
-- Invoke and follow the loaded pbb-design skill.
-- Read the pbb-design references/output-contract.md when producing the final document.
+- Start `PBB.md` with an H1 title. Keep the exact placeholder `<!-- ORIGINAL_SCOPE -->` on its own line immediately after the title. Do not copy the original scope into the output; the SDK inserts it at this placeholder.
+- Follow the loaded `pbb-design` skill's `references/output-contract.md` for the
+  nine required `PBB.md` sections and their order.
 - Read the applicable document references before writing companion documents.
 - Use PBB-Contract: 2, the required record fields, IDs, typed references, enums,
   traceability, source catalogue, and publication checks in that contract.
@@ -90,18 +72,17 @@ Use this heading structure in the `PBB.md` entry document; companion files follo
   in `PBB.md` when no separate context document is warranted. Omit technical
   blocks when no relevant information is available.
 - Use "No open questions." only if no question history exists.
-- Treat Frontend Screens & Visualization as a complement to PBB, never as a replacement
-  for problems, expectations, personas, functionalities, PBIs, or traceability.
 </rules>
 
 <optional_ui_prototype_analysis>
-UI prototype analysis is optional. If a prototype, screen, frame, image, or link is available,
-optionally invoke the `harness-kit:read-ui-prototype` skill and place its structural
-screen description under `## Frontend Screens & Visualization`.
+If an existing prototype, screen, frame, image, or link is available, use
+`harness-kit:read-ui-prototype` when interpreting it would inform the backlog.
+Cite the source and record supported screen behavior in the relevant flow or functionality detail,
+using the PBB contract's supplemental captions and tables for inline content.
 If no prototype, screen, frame, image, or link is available, skip the skill for reading.
-Derive only screen-level interactions supported by the scope, PBIs, and answers. If none
-exist, write "None identified." Do not ask the requester for a prototype or invent
-visual values or implementation details in this section. The separate final discovery
+Record only interactions supported by the scope, PBIs, or answers. If there is no
+relevant evidence, omit UI commentary rather than adding a placeholder. Do not ask
+for a prototype or invent visual or implementation details. The separate final
 assessment in `pbb-design` determines whether to generate prototype artifacts.
 </optional_ui_prototype_analysis>
 

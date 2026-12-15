@@ -14,7 +14,7 @@ import { pbbOutputDirectoryForPrompt, refinementForPrompt, writeQuestionsForProm
 const { input, editor } = vi.hoisted(() => ({ input: vi.fn(), editor: vi.fn() }))
 vi.mock('@inquirer/prompts', () => ({ input, editor }))
 const contract = readFileSync(resolve(__dirname, '../../../../../../skills/pbb-design/references/output-contract.md'), 'utf8').replace(/\r\n/g, '\n')
-const example = contract.split('```markdown\n')[1].split('\n```')[0] + '\n\n## Frontend Screens & Visualization\nNone identified.\n'
+const example = contract.split('```markdown\n')[1].split('\n```')[0]
 const directories: string[] = []
 afterEach(() => {
   vi.restoreAllMocks()
@@ -60,6 +60,8 @@ describe('refinement publication', () => {
     expect(uniqueId.length).toBeLessThanOrEqual(20)
     expect(uniqueId).not.toContain('tetris')
     expect(resumed.loadRefinement()).toContain('PBB-Contract: 2')
+    expect(resumed.loadRefinement()).not.toContain('## Frontend Screens & Visualization')
+    expect(context.invokeAgent.mock.calls.filter(([args]) => args.phaseKey === 'refinement_consolidation')).toHaveLength(1)
     expect(getPlanningSource({ ...context, fsm: resumed })).toMatchObject({
       path: join(context.workingDir, ...pbbPath!.split('/')),
       fileName: 'PBB.md',
@@ -78,6 +80,18 @@ describe('refinement publication', () => {
     expect(secondPbbPath).not.toBe(pbbPath)
     expect(resumed.loadRefinement()).toContain('PBB-Contract: 2')
     expect(second.loadRefinement()).toBe('Another backlog')
+  })
+
+  it('publishes an existing-format draft with the legacy frontend section intact', async () => {
+    vi.mocked(input).mockResolvedValue('')
+    const legacySection = '## Frontend Screens & Visualization\n### Course Catalogue\nThe catalogue lists courses.\n'
+    const context = createContext(prompt => `${refinementForPrompt(prompt)}\n${legacySection}`)
+
+    await expect(new RefinementHandler().handle(Phase.REFINEMENT, context as never)).resolves.toBe(Phase.BOOTSTRAP)
+
+    expect(context.fsm.loadBootstrapConfig().pbbPath).toBeDefined()
+    expect(context.fsm.loadRefinement()).toContain(legacySection.trim())
+    expect(context.invokeAgent.mock.calls.filter(([args]) => args.phaseKey === 'refinement_consolidation')).toHaveLength(1)
   })
 
   it('omits the PBB path when refinement is disabled or the draft cannot be published', async () => {

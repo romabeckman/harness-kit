@@ -5,7 +5,7 @@ import { PbbEvidenceAligner } from '../PbbEvidenceAligner'
 import { validatePbbContract, type RefinementEvidence } from '../PbbContract'
 
 const contract = readFileSync(resolve(__dirname, '../../../../../../skills/pbb-design/references/output-contract.md'), 'utf8').replace(/\r\n/g, '\n')
-const example = contract.split('```markdown\n')[1].split('\n```')[0] + '\n\n## Frontend Screens & Visualization\nNone identified.\n'
+const example = contract.split('```markdown\n')[1].split('\n```')[0]
 const evidence: RefinementEvidence[] = [
   { id: 1, question: 'Which capability should ship first?', recommendation: 'Show levels in the list before offering the filter.', answer: 'Show levels in the list first, then add the filter.', answeredBy: 'human', status: 'Human validated' },
   { id: 2, question: 'How should the filter handle courses without a level?', recommendation: 'Include only courses with the selected level.', answer: 'Unresolved', answeredBy: 'unresolved', status: 'Deferred', humanStatement: 'We will decide that with the catalogue team later.' },
