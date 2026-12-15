@@ -3,6 +3,8 @@ import { RefinementQuestionService } from '../services/RefinementQuestionService
 import { Phase } from '../types'
 import { AbstractPhaseHandler, type Reviewontext } from './AbstractPhaseHandler'
 
+const PBB_SCOPE_PATTERN = /^## 1\. Product[ \t]*\r?$[\s\S]*?^PBB-Contract: 2\r?$[\s\S]*?^## 6\. Product Backlog[ \t]*\r?$[\s\S]*?^## 7\. Traceability[ \t]*\r?$/m
+
 export type { RefinementQuestion } from '../services/RefinementQuestionService'
 
 export class RefinementHandler extends AbstractPhaseHandler {
@@ -22,7 +24,12 @@ export class RefinementHandler extends AbstractPhaseHandler {
       return Phase.BOOTSTRAP
     }
 
-    const scope = context.fsm.existScope() ? context.fsm.loadScope() : context.config.scope
+    const hasScopeDocument = context.fsm.existScope()
+    const scope = hasScopeDocument ? context.fsm.loadScope() : context.config.scope
+
+    if (hasScopeDocument && PBB_SCOPE_PATTERN.test(scope)) {
+      return Phase.BOOTSTRAP
+    }
 
     const evidence = await this.questions.collectEvidence(context, scope)
     if (!context.fsm.existRefinement()) {

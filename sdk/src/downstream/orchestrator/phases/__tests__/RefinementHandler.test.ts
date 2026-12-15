@@ -64,6 +64,34 @@ describe('RefinementHandler', () => {
     expect(mockContext.invokeAgent).not.toHaveBeenCalled()
   })
 
+  it('passes through to Phase.BOOTSTRAP when SCOPE.md has the four PBB signature characteristics', async () => {
+    mockFsm.loadScope.mockReturnValue([
+      '## 1. Product',
+      'PBB-Contract: 2',
+      'Intent: Test product',
+      '## 6. Product Backlog',
+      '## 7. Traceability',
+    ].join('\n'))
+
+    const next = await handler.handle(Phase.REFINEMENT, mockContext)
+
+    expect(next).toBe(Phase.BOOTSTRAP)
+    expect(mockContext.invokeAgent).not.toHaveBeenCalled()
+  })
+
+  it('does not skip refinement when SCOPE.md is missing one of the PBB signature headings', async () => {
+    mockFsm.loadScope.mockReturnValue([
+      '## 1. Product',
+      'PBB-Contract: 2',
+      'Intent: Test product',
+      '## 6. Product Backlog',
+    ].join('\n'))
+
+    await handler.handle(Phase.REFINEMENT, mockContext)
+
+    expect(mockContext.invokeAgent).toHaveBeenCalled()
+  })
+
   it('executes Q&A flow and saves refinement and QUESTIONS.json when enabled and not already existing', async () => {
     const { mkdtempSync, rmSync, existsSync, readFileSync } = await import('fs')
     const { tmpdir } = await import('os')
