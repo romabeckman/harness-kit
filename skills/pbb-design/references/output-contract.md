@@ -174,9 +174,12 @@ eligibility rules and a branching approval journey need independent detail.
 
 ### Choose a layout before drafting
 
-Apply the classification and separation triggers above. Use one document for
-low complexity and when a caller explicitly requires one output. For medium or
-high complexity, separate only responsibilities whose independent ownership
+Apply the classification and separation triggers above. Use one backlog document
+for low complexity; a generated discovery prototype is a separate artifact, not
+an additional backlog document or a reason to reclassify complexity. When a
+caller requires exactly one file, apply the single-file rule in
+[UI prototype discovery and handoff](ui-prototypes.md). For medium or high
+complexity, separate only responsibilities whose independent ownership
 improves clarity or maintenance. Explain the choice briefly. Do not split solely
 by length or create empty files.
 
@@ -195,6 +198,7 @@ following paths relative to that directory.
 | details/FN01.md | Item-specific scenarios, artifacts and acceptance criteria |
 | decisions.md | Supporting excerpts, option history and change impact beyond the core Q records |
 | coverage.md | Derived map from material source statements to owners and checks |
+| ui-prototype/{prototype-slug}/README.md | Entry for one generated discovery prototype; records its review scope and links to the artifact and back to `PBB.md` |
 
 Use one authoritative location per fact. Keep required core fields in the
 entry file. A link alone cannot replace an outcome, decision or source.
@@ -209,8 +213,10 @@ Keep the minimal example below as a syntax illustration only.
 Under Product provide a short reading guide and an index of the companion files.
 The index lists every companion file in the package once, as a Markdown link
 with a one-line purpose, and nothing else in the package is left unlinked. Each
-companion file links back to `PBB.md`. Keep index explanations minimal and leave
-the detail in the linked file. Each PBI links directly to its applicable details
+companion file links back to `PBB.md`. For each generated UI prototype, index its
+`README.md` once and use that README to reach its entry artifact and other assets;
+do not list individual assets as document companions. Keep index explanations
+minimal and leave the detail in the linked file. Each PBI links directly to its applicable details
 and each detail names its parent IDs. Use relative
 Markdown links and stable anchors, e.g. `<a id="fl01"></a>` with
 `[FL01](flows/FL01.md#fl01)` from `PBB.md`. Scope all IDs to the package. Reserve
@@ -335,6 +341,11 @@ Do not transfer these example requirements into unrelated products.
   `docs/pbb/{unique-id}/` directory. Report the project-relative entry path.
 - Verify that `PBB.md` links every companion file, that each link resolves, and
   that each companion file links back to `PBB.md`. Remove orphan files or link them.
+- If prototype assessment applied, verify its disposition is recorded. For each
+  generated prototype, check its unique subdirectory under `ui-prototype/`, its
+  indexed README, backlink, affected PBB records, and reachable artifact and
+  assets. Confirm that fidelity, behavior, and verification are recorded, and
+  that unresolved options are not treated as approved by the artifact.
 - Verify headings, marker, required fields, unique IDs, typed references,
   and consistent rank, answer, and refinement states. Resolve each live
   reference or identify the missing ID before publishing.

@@ -133,8 +133,13 @@ describe('RefinementHandler', () => {
     expect(questionsPrompt).toContain('CRITICAL: Do not narrate progress or emit interim status updates.')
 
     const consolidationPrompt = mockContext.invokeAgent.mock.calls[2][0].prompt as string
-    expect(consolidationPrompt).toContain('Create `PBB.md` at the exact path in <output_file>')
-    expect(consolidationPrompt).toContain('reserved for this\nbacklog')
+    const reservedPackage = mockFsm.reservePbbPackage.mock.results[0].value
+    expect(consolidationPrompt).toContain(`<output_directory>\n${reservedPackage.directory}\n</output_directory>`)
+    expect(consolidationPrompt).not.toContain('<output_file>')
+    expect(consolidationPrompt).not.toContain(reservedPackage.entryPath)
+    expect(consolidationPrompt).toContain('Use the reserved directory unchanged')
+    expect(consolidationPrompt).toContain('companion documents')
+    expect(consolidationPrompt).toContain('`ui-prototype/`')
     expect(consolidationPrompt).toContain('<skill_context>')
     expect(consolidationPrompt).toContain('harness-kit:pbb-design')
     expect(consolidationPrompt).toContain('CRITICAL: Do not narrate progress or emit interim status updates.')

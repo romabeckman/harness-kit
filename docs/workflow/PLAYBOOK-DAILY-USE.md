@@ -106,6 +106,8 @@ Use this flow for complex scenarios where business intent, domain boundaries, in
 
 Provide the product or feature scope, business context, intended outcomes, and known constraints. The skill produces a Markdown backlog with `PBB-Contract: 2`, observable outcomes, commercial order, and evidence by Product Backlog Item (PBI).
 
+At the end of discovery, the skill assesses prototypes when frontend scope is identified, a prototype is requested, or a prototype would answer a concrete discovery question. Generated prototypes live under `docs/pbb/{unique-id}/ui-prototype/`, one subdirectory per prototype, and are indexed in `PBB.md`. Frontend scope alone does not require generating one.
+
 Use the traceability index to select PBIs and recover their sources and decisions before handing the scope to technical refinement. In interactive mode, the skill asks about decision-relevant gaps. Autonomous proposals remain provisional. Prior human answers, deferrals, and unknowns retain their original status.
 
 ### 2.2 Technical refinement: Scope Refinement

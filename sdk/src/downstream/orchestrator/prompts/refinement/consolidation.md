@@ -1,15 +1,17 @@
 <skill_context>
 Invoke the `harness-kit:pbb-design` skill before starting.
 Mode: autonomous consolidation preserving the provenance of each refinement answer.
-Create `PBB.md` at the exact path in <output_file>. That path is inside the
-package directory `docs/pbb/{unique-id}/` that the SDK reserved for this
-backlog. When the `pbb-design` layout rules call for a linked multi-document
-package (e.g. `context.md`, `flows/FL01.md`, `rules.md`, `details/FN01.md`,
-`decisions.md`, `coverage.md`), write those companion Markdown files in the same
-directory as <output_file>; otherwise write `PBB.md` as a single file. Omit the
-documents from your response. The SDK validates `PBB.md` in place, inserts the
-original scope, and records its path in `BOOTSTRAP-CONFIG.json`. Do not write
-outside that package directory or to `BOOTSTRAP-CONFIG.json`.
+Write the backlog package inside <output_directory>. Use the reserved directory unchanged:
+it is already `docs/pbb/{unique-id}/` and the SDK has chosen `{unique-id}`.
+Create `PBB.md` at the package root as the entry point. Follow the loaded
+`pbb-design` layout rules to choose which companion documents and subdirectories
+the scope warrants. This is a directory destination, not a single-file request.
+Run the final UI prototype assessment from `pbb-design`; if it calls for generation,
+keep each artifact under `ui-prototype/` in its own subdirectory within the package.
+Index all companion documents and generated prototype READMEs from `PBB.md`.
+Omit the documents from your response. The SDK validates `PBB.md` in place,
+inserts the original scope, and records the entry path in `BOOTSTRAP-CONFIG.json`.
+Do not write outside the reserved package or to `BOOTSTRAP-CONFIG.json`.
 </skill_context>
 
 <objective>
@@ -17,13 +19,13 @@ Use Product Backlog Building (PBB) to transform the scope and refinement evidenc
 into business context for Bootstrap backlog generation and Planning.
 </objective>
 
-<output_file>
-{{refinementPath}}
-</output_file>
+<output_directory>
+{{outputDirectory}}
+</output_directory>
 
 {{*orientationSection}}
 <output_format>
-Write the file with exactly this structure (Markdown):
+Use this heading structure in the `PBB.md` entry document; companion files follow their own references:
 
 # Product Backlog Building — Project Context
 
@@ -96,9 +98,11 @@ Write the file with exactly this structure (Markdown):
 UI prototype analysis is optional. If a prototype, screen, frame, image, or link is available,
 optionally invoke the `harness-kit:read-ui-prototype` skill and place its structural
 screen description under `## Frontend Screens & Visualization`.
-If no prototype, screen, frame, image, or link is available, skip the skill. Derive only
-screen-level interactions supported by the scope, PBIs, and answers. If none exist, write
-"None identified." Do not request a prototype or invent visual values or implementation details.
+If no prototype, screen, frame, image, or link is available, skip the skill for reading.
+Derive only screen-level interactions supported by the scope, PBIs, and answers. If none
+exist, write "None identified." Do not ask the requester for a prototype or invent
+visual values or implementation details in this section. The separate final discovery
+assessment in `pbb-design` determines whether to generate prototype artifacts.
 </optional_ui_prototype_analysis>
 
 {{*scopeSection}}

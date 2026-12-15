@@ -9,7 +9,7 @@ import { FileStateManager } from '../../../../infrastructure/file-state/FileStat
 import type { AgentSession } from '../../../../infrastructure/agent-runner/types'
 import * as pbbContract from '../../utils/PbbContract'
 import { getPlanningSource } from '../../utils/PhaseFileUtils'
-import { refinementForPrompt, writeQuestionsForPrompt, writeRefinementForPrompt } from '../../../../../tests/fixtures/pbb-refinement'
+import { pbbOutputDirectoryForPrompt, refinementForPrompt, writeQuestionsForPrompt, writeRefinementForPrompt } from '../../../../../tests/fixtures/pbb-refinement'
 
 const { input, editor } = vi.hoisted(() => ({ input: vi.fn(), editor: vi.fn() }))
 vi.mock('@inquirer/prompts', () => ({ input, editor }))
@@ -174,6 +174,9 @@ describe('refinement publication', () => {
 
     const consolidation = context.invokeAgent.mock.calls.filter(([args]) => args.phaseKey === 'refinement_consolidation')
     expect(consolidation).toHaveLength(2)
+    expect(pbbOutputDirectoryForPrompt(consolidation[1][0].prompt)).toBe(pbbOutputDirectoryForPrompt(consolidation[0][0].prompt))
+    expect(consolidation[1][0].prompt).toContain('Open `PBB.md` inside <output_directory>')
+    expect(consolidation[1][0].prompt).not.toContain('<output_file>')
     for (const [invocation] of context.invokeAgent.mock.calls.slice(0, -1)) {
       expect(invocation).not.toHaveProperty('session')
     }
@@ -398,9 +401,10 @@ describe('refinement publication', () => {
     let candidate = ''
     let entryPath = ''
     const context = createContext(prompt => {
-      entryPath = prompt.match(/<output_file>\s*([^\r\n]+)\s*<\/output_file>/)![1].trim()
-      expect(entryPath).toMatch(/[\\/]docs[\\/]pbb[\\/][a-f0-9]{20}[\\/]PBB\.md$/)
-      expect(existsSync(dirname(entryPath))).toBe(true)
+      const packageDir = pbbOutputDirectoryForPrompt(prompt)
+      expect(packageDir).toMatch(/[\\/]docs[\\/]pbb[\\/][a-f0-9]{20}$/)
+      expect(existsSync(packageDir)).toBe(true)
+      entryPath = join(packageDir, 'PBB.md')
       expect(readFileSync(join(context.config.productDir, 'QUESTIONS.json'), 'utf8')).toBe('[]')
       candidate = refinementForPrompt(prompt)
       return candidate
@@ -507,17 +511,24 @@ describe('refinement publication', () => {
     expect(context.fsm.loadRefinement()).toContain('## Business answers')
   })
 
-  it('publishes companion PBB documents written in the staging directory and exposes all refinement paths', async () => {
+  it('keeps agent-selected companion documents and multiple prototypes in the published package', async () => {
     vi.mocked(input).mockResolvedValue('')
     const context = createContext()
+    const prototypes = ['catalog-layout', 'catalog-empty-state']
     context.invokeAgent.mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, []))
       .mockImplementationOnce(async ({ prompt }) => {
-        const outputFile = prompt.match(/<output_file>\s*([^\r\n]+)\s*<\/output_file>/)![1].trim()
-        const stagingDir = dirname(outputFile)
-        writeFileSync(outputFile, refinementForPrompt(prompt), 'utf8')
-        writeFileSync(join(stagingDir, 'context.md'), '# Context\nBoundaries here.', 'utf8')
-        mkdirSync(join(stagingDir, 'flows'), { recursive: true })
-        writeFileSync(join(stagingDir, 'flows', 'FL01.md'), '# Flow FL01\nSteps here.', 'utf8')
+        const packageDir = pbbOutputDirectoryForPrompt(prompt)
+        const index = ['- [Context](context.md)', '- [Flow](flows/FL01.md)', ...prototypes.map(slug => `- [${slug}](ui-prototype/${slug}/README.md)`)]
+        writeRefinementForPrompt(prompt, refinementForPrompt(prompt).replace('## 2. Problems', `**Index**\n${index.join('\n')}\n\n## 2. Problems`))
+        writeFileSync(join(packageDir, 'context.md'), '# Context\n[Back to PBB](PBB.md)', 'utf8')
+        mkdirSync(join(packageDir, 'flows'))
+        writeFileSync(join(packageDir, 'flows', 'FL01.md'), '# Flow FL01\n[Back to PBB](../PBB.md)', 'utf8')
+        for (const slug of prototypes) {
+          const prototypeDir = join(packageDir, 'ui-prototype', slug)
+          mkdirSync(prototypeDir, { recursive: true })
+          writeFileSync(join(prototypeDir, 'README.md'), '[Prototype](index.html) · [Back to PBB](../../PBB.md)', 'utf8')
+          writeFileSync(join(prototypeDir, 'index.html'), `<h1>${slug}</h1>`, 'utf8')
+        }
         return undefined
       })
 
@@ -525,9 +536,15 @@ describe('refinement publication', () => {
 
     const pbbPath = context.fsm.loadBootstrapConfig().pbbPath!
     const packageDir = dirname(join(context.workingDir, ...pbbPath.split('/')))
-    expect(readFileSync(join(packageDir, 'context.md'), 'utf8')).toBe('# Context\nBoundaries here.')
-    expect(readFileSync(join(packageDir, 'flows', 'FL01.md'), 'utf8')).toBe('# Flow FL01\nSteps here.')
     expect(context.fsm.getRefinementPath()).toBe(join(packageDir, 'PBB.md'))
+    expect(readFileSync(join(packageDir, 'context.md'), 'utf8')).toContain('# Context')
+    expect(readFileSync(join(packageDir, 'flows', 'FL01.md'), 'utf8')).toContain('# Flow FL01')
+    for (const slug of prototypes) {
+      const path = join(packageDir, 'ui-prototype', slug)
+      expect(context.fsm.loadRefinement()).toContain(`ui-prototype/${slug}/README.md`)
+      expect(readFileSync(join(path, 'README.md'), 'utf8')).toContain('[Back to PBB](../../PBB.md)')
+      expect(readFileSync(join(path, 'index.html'), 'utf8')).toBe(`<h1>${slug}</h1>`)
+    }
   })
 
 })

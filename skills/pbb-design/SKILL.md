@@ -3,7 +3,7 @@ name: pbb-design
 description: >
   Designs a Product Backlog using the Product Backlog Building (PBB)
   methodology from scope, evidence and decision history. Produces a standalone
-  backlog or a linked set of Markdown documents for complex discovery.
+  backlog or a linked package, with UI prototypes when needed for discovery.
 ---
 
 <pbb_design>
@@ -225,10 +225,37 @@ Apply the outcomes of the questions according to the execution mode. Recheck
 the affected outcomes, benefits, relative priorities, refinement states, and
 index links after a decision changes, even if it arrives late. Preserve work
 that is independent of a local gap. A documented question with its impact and
-affected items is a valid discovery result. Finish discovery when material gaps
-are resolved or recorded with their impacts, affected records and next action.
-Use an empty question history when the scope already supplies the necessary
-decisions.
+affected items is a valid discovery result. Resolve or record material gaps
+with their impacts, affected records, and next action before the final UI
+prototype assessment. Use an empty question history when the scope already
+supplies the necessary decisions.
+
+</step>
+
+<step id="9" name="investigate-ui-prototypes">
+
+## 9. Investigate UI Prototypes Before Closing Discovery
+
+At the end of discovery, before final backlog validation and publication,
+assess UI prototypes if frontend scope was identified, the requester asked for
+a prototype, or a discovery finding established a concrete need for one. Read
+[UI prototype discovery and handoff](references/ui-prototypes.md). Frontend
+scope triggers assessment, not automatic creation.
+
+Reuse existing evidence when sufficient. Establish the review goal, relevant
+journeys or PBIs, fidelity, and behavior for each proposed prototype. Apply
+interactive or autonomous decision handling, then generate the supported
+prototypes with `ui-prototype` and save each in its own subdirectory under
+`docs/pbb/{unique-id}/ui-prototype/`. Multiple artifacts can belong to the same
+backlog. Do not create placeholders or dangling links for proposals that are
+not generated. Record how each artifact informs the backlog without treating
+a prototype or a proposed behavior as a confirmed product decision.
+
+If a prototype surfaces a material gap or correction, revisit the affected
+discovery records and repeat traceability checks before publication. Discovery
+is complete when material prototype decisions and findings are resolved or
+recorded with their impact, affected records and next action. This step does
+not add a heading to the nine-section `PBB.md` contract.
 
 </step>
 
@@ -277,6 +304,7 @@ Use the document reference for each type of content you produce.
 | `details/FNxx.md` | [Functionality details](references/functionality-details.md) | When functional detail would make the main backlog hard to read. |
 | `decisions.md` | [Decisions](references/decisions.md) | When decision history needs alternatives, evidence or impact beyond core records. |
 | `coverage.md` | [Coverage](references/coverage.md) | When obligations need an independent coverage map. |
+| `ui-prototype/{prototype-slug}/` | [UI prototype discovery and handoff](references/ui-prototypes.md) | For each prototype generated during discovery; index its README in `PBB.md`. |
 
 Classify the scope and choose the layout using the criteria and triggers in
 `references/output-contract.md`. Reassess the classification as discovery
@@ -313,8 +341,9 @@ Reconstruct a normal journey, a blocked or exceptional path when applicable,
 and the effect of a revised decision. Repair lost conditions and broken links.
 Compare technical blocks and integration details, including commands, models,
 diagrams and asset references, with the supplied material for fidelity.
-Report the entry point, coverage gaps and decisions still needed. Never claim
-complete coverage from section counts or successful parsing alone.
+Report the entry point, generated prototype links or applicable disposition,
+coverage gaps, and decisions still needed. Never claim complete coverage from
+section counts or successful parsing alone.
 
 </validation>
 

@@ -35,7 +35,7 @@ export class RefinementDraftService {
     try {
       const prompt = loadPrompt('refinement/consolidation', {
         orientationSection,
-        refinementPath,
+        outputDirectory: pbbPackage.directory,
         scopeSection: inlineOrReference(
           'scope',
           scope.trim(),
