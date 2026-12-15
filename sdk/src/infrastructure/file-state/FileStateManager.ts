@@ -1,6 +1,6 @@
 import { randomBytes } from 'crypto'
-import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, rmdirSync } from 'fs'
-import { join } from 'path'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'fs'
+import { dirname, isAbsolute, join, relative, resolve } from 'path'
 import { BacklogParser } from './parsers/BacklogParser'
 import { DevStateParser } from './parsers/DevStateParser'
 import { BootstrapConfigParser } from './parsers/BootstrapConfigParser'
@@ -10,9 +10,15 @@ import { OrchestratorConfig, Phase, Complexity } from '../../downstream/orchestr
 import { JsonExtractionProtocol } from '../../shared/json-extraction/JsonExtractionProtocol'
 import { writeFileAtomically } from '../file-system/AtomicFileWriter'
 
+export interface PbbCompanionFile {
+  relativePath: string
+  content: string
+}
+
 interface PbbPublication {
   scope: string
   config: OrchestratorConfig
+  companionFiles?: PbbCompanionFile[]
 }
 
 export interface IFileStateManager {
@@ -26,6 +32,7 @@ export interface IFileStateManager {
   loadRefinement(): string
   existRefinement(): boolean
   getRefinementPath?(): string
+  getRefinementPaths?(): string[]
   saveRefinementEvidence(evidence: RefinementEvidence[]): void
   loadSetupDecisions(): RefinementEvidence[]
 
@@ -125,13 +132,30 @@ export class FileStateManager implements IFileStateManager {
       }
 
       const entry = join(directory, 'PBB.md')
+      const companions = publication.companionFiles ?? []
+      const resolvedDir = resolve(directory)
+      const resolvedCompanions = companions.map(file => {
+        if (!file.relativePath || isAbsolute(file.relativePath)) {
+          throw new Error(`Invalid companion PBB path: ${file.relativePath}`)
+        }
+        const dest = resolve(resolvedDir, file.relativePath)
+        const rel = relative(resolvedDir, dest)
+        if (!rel || rel === 'PBB.md' || rel.startsWith('..') || isAbsolute(rel)) {
+          throw new Error(`Invalid companion PBB path: ${file.relativePath}`)
+        }
+        return { dest, content: file.content }
+      })
+
       try {
         writeFileAtomically(entry, content)
+        for (const file of resolvedCompanions) {
+          mkdirSync(dirname(file.dest), { recursive: true })
+          writeFileAtomically(file.dest, file.content)
+        }
         this.saveBootstrapConfig({ ...config, pbbPath: `docs/pbb/${name}/PBB.md` })
       } catch (error) {
         try {
-          rmSync(entry, { force: true })
-          rmdirSync(directory)
+          rmSync(directory, { recursive: true, force: true })
         } catch {
           // Keep the publication error if cleanup also fails.
         }
@@ -178,6 +202,30 @@ export class FileStateManager implements IFileStateManager {
     const path = this.existBootstrapConfig() ? this.loadBootstrapConfig().pbbPath : undefined
     const pbb = path && join(this.workingDir, path)
     return pbb && existsSync(pbb) ? pbb : join(this.productDir, 'REFINEMENT.md')
+  }
+
+  getRefinementPaths(): string[] {
+    const entry = this.getRefinementPath()
+    if (!existsSync(entry)) return []
+    const pbbPath = this.existBootstrapConfig() ? this.loadBootstrapConfig().pbbPath : undefined
+    const pbbEntry = pbbPath && join(this.workingDir, pbbPath)
+    if (!pbbEntry || !existsSync(pbbEntry)) {
+      return [entry]
+    }
+    const packageDir = dirname(pbbEntry)
+    const collected: string[] = []
+    const walk = (dir: string): void => {
+      for (const item of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        const full = join(dir, item.name)
+        if (item.isDirectory()) {
+          walk(full)
+        } else if (item.isFile() && full !== pbbEntry) {
+          collected.push(full)
+        }
+      }
+    }
+    walk(packageDir)
+    return [pbbEntry, ...collected]
   }
 
   // ─── Bootstrap ────────────────────────────────────────────────────────────

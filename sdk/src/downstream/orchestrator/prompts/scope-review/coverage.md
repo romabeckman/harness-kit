@@ -6,7 +6,7 @@ Use the project paths, operator steering, and round settings in the final `<inpu
 
 ## Phase 1 — Establish the approved scope
 
-1. Read `SCOPE.md`, `QUESTIONS.json`, `DECISIONS.md`, `BACKLOG.md` and available project memory in the product directory. Read the active refinement at the path in `<inputs>` when present. Use backlog domains and any PBI traceability to locate the relevant specifications.
+1. Read `SCOPE.md`, `QUESTIONS.json`, `DECISIONS.md`, `BACKLOG.md` and available project memory in the product directory. Read all active refinement documents listed in `<inputs>` when present. Use backlog domains and any PBI traceability to locate the relevant specifications.
 2. Apply later explicit human decisions first, then the refinement. Recover clear requirements from `SCOPE.md` that the refinement omitted and that remain compatible with approved decisions. Preserve exclusions, deferrals, and changes. Use generated plans and provisional assumptions only to locate requirements.
 3. Build a working coverage matrix with an approved source and an observable acceptance condition for each behavior. If review memory exists, reconcile its evidence and gap IDs with the current scope. Use the official backlog to identify published corrections. Treat unaccepted proposals as review history.
 

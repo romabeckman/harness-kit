@@ -1,6 +1,6 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RefinementHandler } from '../RefinementHandler'
 import { PlanningHandler } from '../PlanningHandler'
@@ -414,5 +414,43 @@ describe('refinement publication', () => {
     await expect(new RefinementHandler().handle(Phase.REFINEMENT, context as never)).rejects.toBe(failure)
 
     expect(context.fsm.loadRefinement()).toContain('## Business answers')
+  })
+
+  it('publishes companion PBB documents written in the staging directory and exposes all refinement paths', async () => {
+    vi.mocked(input).mockResolvedValue('')
+    const context = createContext()
+    context.invokeAgent.mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, []))
+      .mockImplementationOnce(async ({ prompt }) => {
+        const outputFile = prompt.match(/<output_file>\s*([^\r\n]+)\s*<\/output_file>/)![1].trim()
+        const stagingDir = dirname(outputFile)
+        writeFileSync(outputFile, refinementForPrompt(prompt), 'utf8')
+        writeFileSync(join(stagingDir, 'context.md'), '# Context\nBoundaries here.', 'utf8')
+        mkdirSync(join(stagingDir, 'flows'), { recursive: true })
+        writeFileSync(join(stagingDir, 'flows', 'FL01.md'), '# Flow FL01\nSteps here.', 'utf8')
+        return undefined
+      })
+
+    await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
+
+    const pbbPath = context.fsm.loadBootstrapConfig().pbbPath!
+    const packageDir = dirname(join(context.workingDir, ...pbbPath.split('/')))
+    expect(readFileSync(join(packageDir, 'context.md'), 'utf8')).toBe('# Context\nBoundaries here.')
+    expect(readFileSync(join(packageDir, 'flows', 'FL01.md'), 'utf8')).toBe('# Flow FL01\nSteps here.')
+    expect(context.fsm.getRefinementPaths()).toEqual([
+      join(packageDir, 'PBB.md'),
+      join(packageDir, 'context.md'),
+      join(packageDir, 'flows', 'FL01.md'),
+    ])
+  })
+
+  it('rejects companion file path traversal outside the PBB package directory', () => {
+    const workingDir = mkdtempSync(join(tmpdir(), 'pbb-traversal-'))
+    directories.push(workingDir)
+    const state = new FileStateManager({ productDir: join(workingDir, 'product'), workingDir })
+    expect(() => state.saveRefinement('# PBB', {
+      scope: 'Scope',
+      config: { projectPaths: [] } as never,
+      companionFiles: [{ relativePath: '../escape.md', content: 'bad' }],
+    })).toThrow()
   })
 })

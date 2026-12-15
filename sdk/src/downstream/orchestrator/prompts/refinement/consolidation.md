@@ -1,10 +1,14 @@
 <skill_context>
 Invoke the `harness-kit:pbb-design` skill before starting.
 Mode: autonomous consolidation preserving the provenance of each refinement answer.
-Create `PBB.md` at the exact temporary path in <output_file>. Write the complete
-PBB as one file and omit the document from your response. The SDK validates this
-draft and publishes it under `docs/pbb/{unique-id}/`. The SDK assigns the unique
-name and owns all writes to that directory and to `BOOTSTRAP-CONFIG.json`.
+Create `PBB.md` at the exact temporary path in <output_file>. When the
+`pbb-design` layout rules call for a linked multi-document package (e.g.
+`context.md`, `flows/FL01.md`, `rules.md`, `details/FN01.md`, `decisions.md`,
+`coverage.md`), write those companion Markdown files in the same directory as
+<output_file>; otherwise write `PBB.md` as a single file. Omit the documents
+from your response. The SDK validates `PBB.md` and publishes the full package
+under `docs/pbb/{unique-id}/`. The SDK assigns the unique name and owns all
+writes to that directory and to `BOOTSTRAP-CONFIG.json`.
 </skill_context>
 
 <objective>

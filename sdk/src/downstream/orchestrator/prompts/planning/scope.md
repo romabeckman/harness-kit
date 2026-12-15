@@ -13,7 +13,7 @@ Mode: autonomous
 </react_workflow>
 
 <workflow>
-- The `file` attribute of <planning_source> identifies the source by its local path. Resolve relative paths from the workspace root. Use the inline <scope> content when present. If <scope_ref> is present, read the referenced file before refinement.
+- The `file` attribute of <planning_source> identifies the source by its local path. Resolve relative paths from the workspace root. Use the inline <scope> content when present. If <scope_ref> or <pbb_documents> is present, read all referenced documents before refinement.
 - Before writing any specification, run autonomous refinement: focus on remaining technical decisions. Record evidence-based recommendations as provisional answers. Preserve recorded business decisions and keep deferred or unknown business decisions unresolved.
 - Route every refinement question and answer to each applicable `003-${PROJECT_NAME}-tactical-design.md`; use exact project names and include global decisions in every project.
 - Execute only the document phases required by <expected_outputs>; do not create artifacts that are not listed there.

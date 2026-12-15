@@ -13,6 +13,6 @@ For each task object, append a row to docs/product/DEVELOPMENT-STATE.md using th
 where <project path> is the project name corresponding to the project in `project_paths`.
 Do not output anything else.
 
-Planning source: {{planningSourcePath}}
+Planning source (read all listed documents): {{planningSourcePath}}
 Dependencies: {{dependenciesText}}
 {{*objectives}}

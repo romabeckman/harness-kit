@@ -8,7 +8,7 @@ import {
   buildDocsOrientationSection,
   inlineOrReference,
 } from "../utils/PromptHelpers";
-import { getPlanningSource, getProductDir } from "../utils/PhaseFileUtils";
+import { formatPbbDocumentsSection, getPlanningSource, getProductDir } from "../utils/PhaseFileUtils";
 import { BacklogParser } from "../../../infrastructure/file-state/parsers/BacklogParser";
 
 export class BootstrapHandler extends AbstractPhaseHandler {
@@ -52,6 +52,7 @@ export class BootstrapHandler extends AbstractPhaseHandler {
       context,
       planningContent,
       planningSource.path,
+      planningSource.paths,
     );
 
     const existing = context.fsm.loadBacklog();
@@ -86,7 +87,10 @@ export class BootstrapHandler extends AbstractPhaseHandler {
       decisionsPath: join(productDir, "QUESTIONS.json"),
       projectPaths: context.config.projectPaths.join(', '),
       orientationSection: orientationSection,
-      scopeSection: inlineOrReference('scope', planningContent, planningSource.path, 'markdown', 'always', context.config.agentRunner),
+      scopeSection: [
+        ...inlineOrReference('scope', planningContent, planningSource.path, 'markdown', 'always', context.config.agentRunner),
+        ...formatPbbDocumentsSection(planningSource.paths),
+      ],
       lengthSection: rulesList.length > 0 ? loadPrompt('bootstrap/steering-rules', { rules: rulesList.map(r => `- ${r}`) }).split('\n') : [],
     });
 
@@ -114,6 +118,7 @@ export class BootstrapHandler extends AbstractPhaseHandler {
     context: Reviewontext,
     planningContent: string,
     planningSourcePath: string,
+    planningSourcePaths: string[] = [planningSourcePath],
   ): Promise<void> {
     const projectPaths = context.config.projectPaths ?? [];
     const missingDocsPaths = projectPaths.filter((projectPath) => {
@@ -134,14 +139,17 @@ export class BootstrapHandler extends AbstractPhaseHandler {
     );
 
     const prompt = loadPrompt('bootstrap/project-documentation', {
-      scopeSection: inlineOrReference(
-        "scope",
-        planningContent,
-        planningSourcePath,
-        "markdown",
-        "always",
-        context.config.agentRunner,
-      ),
+      scopeSection: [
+        ...inlineOrReference(
+          "scope",
+          planningContent,
+          planningSourcePath,
+          "markdown",
+          "always",
+          context.config.agentRunner,
+        ),
+        ...formatPbbDocumentsSection(planningSourcePaths),
+      ],
       missingDocsPaths: missingDocsPaths.map((projectPath) => `- \`${projectPath}\``),
     });
 

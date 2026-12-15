@@ -54,7 +54,9 @@ export class ScopeReviewHandler extends AbstractPhaseHandler {
         prompt: loadPrompt('scope-review/coverage', {
           projectPaths: JSON.stringify(context.config.projectPaths),
           productDir,
-          refinementPath: fsm.existRefinement() ? fsm.getRefinementPath?.() ?? join(productDir, 'REFINEMENT.md') : 'None',
+          refinementPath: fsm.existRefinement()
+            ? (fsm.getRefinementPaths?.() ?? [fsm.getRefinementPath?.() ?? join(productDir, 'REFINEMENT.md')]).join(', ')
+            : 'None',
           specsDir: join(context.workingDir, 'docs', 'specs'),
           steering: JSON.stringify(config.steeringRules?.user ?? []),
           memoryPath,

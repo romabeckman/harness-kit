@@ -226,8 +226,30 @@ describe('PhaseFileUtils', () => {
         fileName: 'REFINEMENT.md',
         isRefinement: true,
         label: 'Refinement',
+        paths: [join(tmpDir, 'docs', 'product', 'REFINEMENT.md')],
       })
       expect(fsm.loadScope).not.toHaveBeenCalled()
+    })
+
+    it('includes all refinement paths when getRefinementPaths returns multiple documents', () => {
+      const pbbDir = join(tmpDir, 'docs', 'pbb', 'abc')
+      const allPaths = [join(pbbDir, 'PBB.md'), join(pbbDir, 'context.md'), join(pbbDir, 'flows', 'FL01.md')]
+      const fsm = {
+        existRefinement: vi.fn().mockReturnValue(true),
+        loadRefinement: vi.fn().mockReturnValue('# PBB'),
+        getRefinementPath: vi.fn().mockReturnValue(allPaths[0]),
+        getRefinementPaths: vi.fn().mockReturnValue(allPaths),
+        existScope: vi.fn().mockReturnValue(true),
+        loadScope: vi.fn(),
+      }
+
+      const source = getPlanningSource({
+        config: { productDir: join(tmpDir, 'docs', 'product') },
+        workingDir: tmpDir,
+        fsm,
+      } as any)
+
+      expect(source.paths).toEqual(allPaths)
     })
 
     it('selects SCOPE.md when refinement does not exist', () => {
