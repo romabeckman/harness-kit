@@ -113,7 +113,7 @@ following paths relative to that directory.
 | --- | --- |
 | PBB.md | Entry point: nine sections, complete core records, global priorities, and an index linking every companion file |
 | context.md | Boundaries, vocabulary, actors, responsibilities and success signals |
-| flows/FL01.md | One journey with steps, dependencies, states and alternatives |
+| flows/FL01.md | One journey with steps, dependencies, states, alternatives and relevant technical and integration details |
 | rules.md | Shared conditions, exceptions, precedence and consequences |
 | details/FN01.md | Item-specific scenarios, artifacts and acceptance criteria |
 | decisions.md | Supporting excerpts, option history and change impact beyond the core Q records |
@@ -124,17 +124,17 @@ entry file. A link alone cannot replace an outcome, decision or source.
 Group related detail by responsibility. Merge small companion roles when
 appropriate. In standalone mode place context under Product, journey and
 rule tables under Functionalities, item details under each PBI, coverage
-after the traceability table and evidence under its question. Use bold
+after the traceability table and evidence under its question. Include shared
+technical context under Product when no separate context document is warranted. Use bold
 captions and tables so the nine headings and field parser remain intact.
 Keep the minimal example below as a syntax illustration only.
 
 Under Product provide a short reading guide and an index of the companion files.
 The index lists every companion file in the package once, as a Markdown link
 with a one-line purpose, and nothing else in the package is left unlinked. Each
-companion file links back to `PBB.md`. The index is the only place that lists
-file-level navigation; keep the explanations minimal and leave the detail in the
-linked file. Each PBI links directly to
-its applicable details and each detail names its parent IDs. Use relative
+companion file links back to `PBB.md`. Keep index explanations minimal and leave
+the detail in the linked file. Each PBI links directly to its applicable details
+and each detail names its parent IDs. Use relative
 Markdown links and stable anchors, e.g. `<a id="fl01"></a>` with
 `[FL01](flows/FL01.md#fl01)` from `PBB.md`. Scope all IDs to the package. Reserve
 FL for flows, ST for steps, BR for rules, AC for acceptance scenarios and
@@ -160,84 +160,34 @@ Start with the Product Backlog (section 6). Each PBI links to its journey and de
 - [coverage.md](coverage.md) — Map from source statements to owners and checks.
 ```
 
-### Capture evidence before reducing it to backlog items
+### Document references
 
-For each material statement record its source and recoverable passage,
-speaker, status, requirement or exclusion, qualifiers and affected IDs.
-Preserve the requested values, names, units, defaults, allowed alternatives,
-examples and negatives. Inaccessible sources need sufficient excerpts to
-recover the meaning. Redact secrets and unrelated personal data.
-For a short answer such as "D", retain the original option wording and
-the user's exact answer separately. Record additions and exceptions in the
-same turn individually. Preserve the previous answer and its replacement.
-Distinguish user-confirmed behavior, proposals, unknowns, explicit exclusions
-and superseded statements. Never infer approval for a suggested number,
-file layout or example from approval of a broader approach.
+Read the applicable reference before drafting each document. The entry contract
+above remains authoritative for core records and typed fields.
 
-### Functional detail template
+| Output | Reference |
+| --- | --- |
+| `context.md` | [Context](context.md) |
+| `flows/FLxx.md` | [Flows](flows.md) |
+| `rules.md` | [Business rules](rules.md) |
+| `details/FNxx.md` | [Functionality details](functionality-details.md) |
+| `decisions.md` | [Decision history](decisions.md) |
+| `coverage.md` | [Source coverage](coverage.md) |
 
-Apply each relevant block. A missing material value is an explicit gap with
-a Q reference, while an inapplicable block can be omitted. Write in the
-scope language. Keep code design and infrastructure choices in technical
-refinement. Preserve explicitly requested interfaces, artifact names,
-constraints and interaction examples as evidence even when technical.
+Use the technical block in the flow reference for supplied commands, models,
+diagrams, integrations and other technical context related to a journey.
+Preserve shared material in `context.md` when warranted, or under Product
+with a bold caption. Link to it from affected flows. In standalone output,
+embed flow-specific detail under Functionalities. Omit technical blocks when
+no relevant information is available. Preserve verified constraints and mark
+proposals and unknowns. Leave new design decisions to technical refinement.
 
-**Context and boundaries**
-
-| Objective | Actor and current difficulty | Observable success | Included | Excluded or deferred | Basis |
-| --- | --- | --- | --- | --- | --- |
-| … | … | … | … | … | Sxx |
-
-**Journey and dependencies**
-
-| Step | Actor | Trigger and input | Prerequisite IDs and condition | Action | Observable output and next state | Blocked path and recovery | Basis |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| ST01 | … | … | … | … | … | … | … |
-
-Show who may start, decide, approve and resume. Distinguish a suggested
-role from an authorization rule. Document alternate entry paths, defaults
-when a role is absent, reusable results, interruptions and terminal outcomes
-where supported. Describe which changes invalidate prior results and which
-leave them valid. Use a diagram for branching when it clarifies the table.
-Do not derive prerequisites from file numbering or commercial rank.
-
-**Business rules**
-
-| Rule | Applies when | Required behavior | Exception or conflict | Affected steps and PBIs | Basis |
-| --- | --- | --- | --- | --- | --- |
-| BR01 | … | … | … | … | … |
-
-Preserve combinations of conditions, including AND versus OR. Record what
-takes precedence only when established. Link conflicting sources to a Q.
-
-**PBI detail**
-
-For every PBI supply the main observable acceptance scenario and each
-material exception supported by evidence. Include actor, input, expected
-artifact or state, and what must stay unchanged. Prefer concrete examples
-over generic instructions to refine later. Mark proposed scenarios as such.
-A scenario may reference a shared rule instead of repeating its text.
-
-| Check | PBI | Given | When | Then | Rule or step | Basis |
-| --- | --- | --- | --- | --- | --- | --- |
-| AC01 | PBIxx | … | … | … | … | … |
-
-For user-facing interfaces preserve supplied commands, screens, options,
-defaults, validation messages and fallback behavior. For a handoff describe
-the artifact, producer, consumer, required contents, approval conditions
-and lineage. Include illustrations only when supported by scope. Mark
-unconfirmed examples explicitly. Avoid inventing interface contracts.
-
-**Source coverage**
-
-| Evidence | Source and excerpt | Disposition | Owner and affected IDs | Verification or reason excluded |
-| --- | --- | --- | --- | --- |
-| EV01 | Sxx or Qxx and recoverable wording | … | … | … |
-
-Include every material statement, including superseded and rejected options
-that could be mistaken for current scope. A compound decision can require
-several rows. An exclusion needs an observable boundary or explanation,
-not a new delivery item. Derive this map from evidence and live records.
+Capture material statements before reducing them to backlog items. Preserve
+source passages, speakers, qualifications, examples, exclusions and changes.
+Separate confirmed behavior, proposals, unknowns and superseded statements.
+For a short answer, retain both the option text shown and the exact answer.
+Record additions and exceptions individually. Do not infer approval for a
+specific value from approval of a broader approach.
 
 ### Example of preserving a compound decision
 

@@ -45,6 +45,7 @@ Write the file with exactly this structure (Markdown):
 - Keep the exact placeholder `<!-- ORIGINAL_SCOPE -->` on its own line immediately after the title. Do not copy the original scope into the output; the SDK inserts it at this placeholder.
 - Invoke and follow the loaded pbb-design skill.
 - Read the pbb-design references/output-contract.md when producing the final document.
+- Read the applicable document references before writing companion documents.
 - Use PBB-Contract: 2, the required record fields, IDs, typed references, enums,
   traceability, source catalogue, and publication checks in that contract.
 - For `Priority status: proposed`, record the ordering inference as an `Axx`
@@ -76,7 +77,16 @@ Write the file with exactly this structure (Markdown):
 - In Open Questions preserve question, suggested answer, rationale, resolved answer,
   answered-by value, and status from the evidence.
 - Mark any model-derived statement as a Provisional model assumption.
-- Do not include architecture or implementation details.
+- Keep new architecture and implementation decisions in technical refinement.
+  When the scope or refinement evidence supplies relevant technical context,
+  constraints or direction, record it in the related flow's technical block,
+  following the flow reference. Document integrations when supplied, including
+  their contracts and failure behavior where known. Preserve commands, API
+  contracts, data models and diagrams in their original notation when available.
+  Choose sections and formats to fit the input, and redact actual secrets with
+  marked placeholders. Place shared material in `context.md` or under Product
+  in `PBB.md` when no separate context document is warranted. Omit technical
+  blocks when no relevant information is available.
 - Use "No open questions." only if no question history exists.
 - Treat Frontend Screens & Visualization as a complement to PBB, never as a replacement
   for problems, expectations, personas, functionalities, PBIs, or traceability.

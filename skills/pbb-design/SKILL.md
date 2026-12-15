@@ -37,8 +37,9 @@ or contradicts the suggestion. Record which decision it revises.
 # PBB Design
 
 Transform an initial product or feature scope into a traceable Product Backlog
-using Product Backlog Building (PBB). Keep architecture and implementation
-details in technical refinement.
+using Product Backlog Building (PBB). Preserve available technical context in
+the related flows, including integrations when supplied. Leave new architecture
+and implementation decisions to technical refinement.
 
 </objective>
 
@@ -52,6 +53,14 @@ When refining an existing project, read `docs/business/intent.md` if present.
 Read other business documents only when they inform the backlog, such as
 steering for priorities or scope for boundaries. Find them through the project's
 `docs/.graph.json` or directly under `docs/business/`.
+
+When technical context is relevant, consult supplied technical information or
+existing project documentation and code as needed to verify it. Record the
+source and distinguish established constraints from suggestions or unknowns.
+Preserve supplied commands, schemas, data models, diagrams and other technical
+artifacts in their original notation when available. Mark redacted secrets and
+identify unavailable sources or conflicting versions.
+Do not introduce a stack, architecture or implementation plan to fill gaps.
 
 </input>
 
@@ -208,9 +217,28 @@ do not derive another one. Otherwise, apply the naming steps below.
 ## Document layout
 
 Read [the output contract](references/output-contract.md) before drafting.
+Use the document reference for each type of content you produce.
+
+| Output | Reference | When to use |
+| --- | --- | --- |
+| `PBB.md` | [Output contract](references/output-contract.md) | Always, for the entry point and core records. |
+| `context.md` | [Context](references/context.md) | When boundaries, vocabulary or actor context need a separate document. |
+| `flows/FLxx.md` | [Flows](references/flows.md) | For journeys with steps, dependencies, alternatives or technical details that need separate documentation. |
+| `rules.md` | [Rules](references/rules.md) | For business rules shared across steps or PBIs. |
+| `details/FNxx.md` | [Functionality details](references/functionality-details.md) | For acceptance scenarios and exceptions grouped by functionality. |
+| `decisions.md` | [Decisions](references/decisions.md) | When decision history or evidence needs detail beyond the core records. |
+| `coverage.md` | [Coverage](references/coverage.md) | When the source inventory needs a separate verification map. |
+
 Choose the simplest layout that preserves the evidence. Keep one entry point
 with the nine PBB sections and stable IDs. For complex scopes, distribute
 functional detail across linked Markdown files following the extended template.
+Use the flow reference's technical block to preserve supplied technical details
+and integrations with the journeys they support. Choose sections and formats
+from the input. For shared information or material with no established journey,
+use `context.md` when warranted or a bold caption under Product in `PBB.md`.
+In standalone output, embed flow details under Functionalities. Omit technical
+blocks when no relevant information is available. Use the other references to
+embed applicable content when separate documents are unnecessary.
 In a linked package, `PBB.md` is the entry point: it must contain an index that
 links every companion file with a minimal one-line explanation, so a reader can
 reach any document from it. When a caller requires a single file, embed the
@@ -230,6 +258,8 @@ Run the contract checks for every PBI and every material source statement.
 Read back the actual output as a new participant without the conversation.
 Reconstruct a normal journey, a blocked or exceptional path when applicable,
 and the effect of a revised decision. Repair lost conditions and broken links.
+Compare technical blocks and integration details, including commands, models,
+diagrams and asset references, with the supplied material for fidelity.
 Report the entry point, coverage gaps and decisions still needed. Never claim
 complete coverage from section counts or successful parsing alone.
 
