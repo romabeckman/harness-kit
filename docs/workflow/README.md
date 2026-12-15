@@ -36,7 +36,8 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 | Skill | Use when | Primary output |
 | --- | --- | --- |
 | `autonomous-orchestrator` | Drive a backlog through planning, implementation, review, memory, and authorized deployment | Product state under `docs/product/` |
-| `read-ui-prototype` | Translate supplied screens or frames into a frontend implementation specification | Semantic UI specification for `developer-frontend` |
+| `ui-prototype` | Try a feature before implementation, or analyze a supplied mockup | Static, scripted, or explicitly functional local prototype, or a structural frontend specification |
+| `read-ui-prototype` | Use the existing read-only entry point for supplied screens or frames | Semantic UI specification for `developer-frontend` |
 
 ### Quality gates
 

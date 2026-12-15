@@ -7,7 +7,10 @@ This document references the core skills and supporting documentation for the ha
 ### Adversarial QA
 @./skills/adversarial-qa/SKILL.md
 
-### Read UI Prototype
+### UI Prototype
+@./skills/ui-prototype/SKILL.md
+
+### Read UI Prototype (read-only)
 @./skills/read-ui-prototype/SKILL.md
 
 ### Autonomous Orchestrator

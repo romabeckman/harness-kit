@@ -25,7 +25,8 @@ For interactive use, enter these commands in your AI coding tool with the Harnes
 | Update or consolidate durable docs | `project-memory` | `software-architect` |
 | Refine business problems, outcomes, personas, and backlog | `pbb-design` | main agent conducts business refinement |
 | Refine technical scope, domain models, or cross-domain dependencies | `scope-refinement` | `software-architect` |
-| Convert a prototype into UI structure | `read-ui-prototype` | specification targets `developer-frontend` |
+| Review a feature as a local prototype | `ui-prototype` | main agent creates a static, scripted, or explicitly functional artifact |
+| Convert a prototype into UI structure | `ui-prototype` or `read-ui-prototype` | specification targets `developer-frontend` |
 | Implement backend work | `tdd-orchestrator` | `developer-backend` |
 | Implement frontend work | `tdd-orchestrator` | `developer-frontend` |
 | Implement test-focused work | `tdd-orchestrator` | `developer-qa` |
@@ -129,15 +130,20 @@ docs/specs/{domain}/
 
 Once invoked, the skill runs its document phases sequentially. Before proceeding to Flow 3, confirm that tactical tasks and test scenarios cover the selected business outcomes and constraints. Optional use of this flow does not waive the specification inputs required by the autonomous backlog loop.
 
-For a supplied UI prototype, invoke `read-ui-prototype` with the screens or frames and the intended user journey:
+To review a feature before implementing it, describe what you want to learn and optionally choose low (wireframe), medium (styled), or high (polished) visual fidelity. If omitted, the skill asks before generating files. Low defaults to static; medium and high can use a scripted click-through for flow review. Ask explicitly if you want working behavior rather than fixed screens or simulated outcomes.
 
 ```text
-/harness-kit:read-ui-prototype
-Describe the attached checkout screens for frontend implementation.
-Include visible controls, states, and interactions; identify missing information.
+/harness-kit:ui-prototype Generate a low-fidelity wireframe of a Game Boy–style Tetris screen showing the board, score, and controls.
+/harness-kit:ui-prototype Generate a medium-fidelity scripted checkout click-through showing a sample cart, shipping form, and fixed order confirmation.
 ```
 
-It produces a specification for `developer-frontend`; implementation follows in Flow 3.
+To turn supplied screens into a specification for `developer-frontend`, attach them and request reading:
+
+```text
+/harness-kit:ui-prototype Read the attached checkout screens for frontend implementation. Identify missing information.
+```
+
+If you provide both a feature description and a mockup without asking for a specific output, the skill asks whether to generate or read before producing anything. The existing `/harness-kit:read-ui-prototype` command remains read-only and continues to work for existing callers. Production implementation follows in Flow 3.
 
 ## Flow 3: implement with TDD
 
