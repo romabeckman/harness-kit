@@ -22,12 +22,15 @@ describe('RefinementHandler', () => {
 
   beforeEach(() => {
     workspace = mkdtempSync(join(tmpdir(), 'refinement-handler-'))
+    const packages = new FileStateManager({ productDir: join(workspace, 'docs', 'product'), workingDir: workspace })
     mockFsm = {
       existScope: vi.fn().mockReturnValue(true),
       loadScope: vi.fn().mockReturnValue('Test scope text'),
       existRefinement: vi.fn().mockReturnValue(false),
       saveRefinement: vi.fn(),
       saveRefinementEvidence: vi.fn(),
+      reservePbbPackage: vi.fn(() => packages.reservePbbPackage()),
+      discardPbbPackage: vi.fn(pbbPackage => packages.discardPbbPackage(pbbPackage)),
     }
 
     mockContext = {
@@ -130,7 +133,8 @@ describe('RefinementHandler', () => {
     expect(questionsPrompt).toContain('CRITICAL: Do not narrate progress or emit interim status updates.')
 
     const consolidationPrompt = mockContext.invokeAgent.mock.calls[2][0].prompt as string
-    expect(consolidationPrompt).toContain('Create `PBB.md` at the exact temporary path in <output_file>')
+    expect(consolidationPrompt).toContain('Create `PBB.md` at the exact path in <output_file>')
+    expect(consolidationPrompt).toContain('reserved for this\nbacklog')
     expect(consolidationPrompt).toContain('<skill_context>')
     expect(consolidationPrompt).toContain('harness-kit:pbb-design')
     expect(consolidationPrompt).toContain('CRITICAL: Do not narrate progress or emit interim status updates.')

@@ -26,13 +26,14 @@ function setupMultiDocPbb() {
 
   const fsm = new FileStateManager({ productDir, workingDir })
   fsm.ensureProductFiles({ projectPaths: [projectDir], scope: 'Initial scope' } as never)
+  const pbbPackage = fsm.reservePbbPackage()
+  writeFileSync(join(pbbPackage.directory, 'context.md'), '# Context\nCOMPANION_CONTEXT_BODY_DO_NOT_INLINE', 'utf8')
+  mkdirSync(join(pbbPackage.directory, 'flows'))
+  writeFileSync(join(pbbPackage.directory, 'flows', 'FL01.md'), '# Flow\nCOMPANION_FLOW_BODY_DO_NOT_INLINE', 'utf8')
   fsm.saveRefinement('# PBB Entry\n\n## 1. Product\nPBB-Contract: 2\n', {
     scope: 'Initial scope',
     config: { projectPaths: [projectDir] } as never,
-    companionFiles: [
-      { relativePath: 'context.md', content: '# Context\nCOMPANION_CONTEXT_BODY_DO_NOT_INLINE' },
-      { relativePath: 'flows/FL01.md', content: '# Flow\nCOMPANION_FLOW_BODY_DO_NOT_INLINE' },
-    ],
+    pbbPackage,
   })
 
   const entry = fsm.getRefinementPath()

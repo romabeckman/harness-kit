@@ -1,6 +1,6 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
-import type { PbbCompanionFile } from '../../../infrastructure/file-state/FileStateManager'
+import { existsSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import type { PbbPackage } from '../../../infrastructure/file-state/FileStateManager'
 import type { Reviewontext } from '../phases/AbstractPhaseHandler'
 import { validatePbbContract, type RefinementEvidence } from '../utils/PbbContract'
 import { getProductDir } from '../utils/PhaseFileUtils'
@@ -18,11 +18,10 @@ export class RefinementDraftService {
     const productDir = resolve(getProductDir(context))
     const orientationSection = buildDocsOrientationSection(context.config.projectPaths, context.workingDir, undefined, undefined, context.config.agentRunner)
     const businessEvidence = JSON.stringify(evidence.filter(entry => entry.category !== 'setup'), null, 2)
-    const stagingDir = mkdtempSync(join(productDir, '.refinement-draft-'))
-    const refinementPath = join(stagingDir, 'PBB.md')
+    const pbbPackage = context.fsm.reservePbbPackage()
+    const refinementPath = pbbPackage.entryPath
     const fallback = `# Refinement\n\n## Scope\n\n${scope.trim()}\n\n## Business answers\n\n\`\`\`json\n${businessEvidence}\n\`\`\`\n`
     let publication: string | undefined
-    let companionFiles: PbbCompanionFile[] = []
     const invocation = {
       skill: 'harness-kit:pbb-design',
       agent: 'harness-kit:cto',
@@ -50,7 +49,6 @@ export class RefinementDraftService {
       if (!draft) return
       if (draft.issues.length === 0) {
         publication = this.insertScope(draft.content, scope)
-        companionFiles = this.collectCompanionFiles(stagingDir)
         return
       }
 
@@ -68,7 +66,6 @@ export class RefinementDraftService {
         const corrected = this.readDraft(refinementPath, evidence)
         if (corrected && corrected.issues.length === 0) {
           publication = this.insertScope(corrected.content, scope)
-          companionFiles = this.collectCompanionFiles(stagingDir)
           return
         }
       } catch {
@@ -76,41 +73,29 @@ export class RefinementDraftService {
       }
       console.warn('[REFINEMENT] Continuing with the original scope and recorded business answers after draft correction failed.')
     } finally {
-      try {
-        if (!context.fsm.existRefinement()) {
-          if (publication !== undefined) {
-            context.fsm.saveRefinement(publication, {
-              scope,
-              config: context.config,
-              ...(companionFiles.length > 0 ? { companionFiles } : {}),
-            })
-          } else {
-            context.fsm.saveRefinement(fallback)
-          }
-        }
-      } finally {
-        rmSync(stagingDir, { recursive: true, force: true })
-      }
+      this.settle(context, scope, fallback, publication, pbbPackage)
     }
   }
 
-  private collectCompanionFiles(stagingDir: string): PbbCompanionFile[] {
-    const files: PbbCompanionFile[] = []
-    const walk = (dir: string): void => {
-      for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-        const fullPath = join(dir, entry.name)
-        if (entry.isDirectory()) {
-          walk(fullPath)
-        } else if (entry.isFile()) {
-          const relativePath = relative(stagingDir, fullPath).replace(/\\/g, '/')
-          if (relativePath !== 'PBB.md') {
-            files.push({ relativePath, content: readFileSync(fullPath, 'utf8') })
-          }
-        }
+  /** Publishes the reserved package when it validated; otherwise discards it and keeps the scope-only fallback. */
+  private settle(
+    context: Reviewontext,
+    scope: string,
+    fallback: string,
+    publication: string | undefined,
+    pbbPackage: PbbPackage,
+  ): void {
+    if (publication !== undefined && !context.fsm.existRefinement()) {
+      try {
+        context.fsm.saveRefinement(publication, { scope, config: context.config, pbbPackage })
+      } catch (error) {
+        context.fsm.discardPbbPackage(pbbPackage)
+        throw error
       }
+      return
     }
-    walk(stagingDir)
-    return files
+    context.fsm.discardPbbPackage(pbbPackage)
+    if (!context.fsm.existRefinement()) context.fsm.saveRefinement(fallback)
   }
 
   private insertScope(content: string, scope: string): string {

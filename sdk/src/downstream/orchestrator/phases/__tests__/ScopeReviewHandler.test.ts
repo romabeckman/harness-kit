@@ -67,7 +67,7 @@ describe('ScopeReviewHandler', () => {
   it('passes the registered PBB to scope review and preserves its path in bootstrap state', async () => {
     writeMemory = false
     result = { status: 'COMPLETE', features: [] }
-    fsm.saveRefinement('# Approved backlog', { scope: '# Reports', config: context.config })
+    fsm.saveRefinement('# Approved backlog', { scope: '# Reports', config: context.config, pbbPackage: fsm.reservePbbPackage() })
 
     await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.DEPLOY)
 

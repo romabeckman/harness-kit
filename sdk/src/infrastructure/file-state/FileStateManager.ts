@@ -1,5 +1,5 @@
 import { randomBytes } from 'crypto'
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmdirSync, rmSync } from 'fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'path'
 import { BacklogParser } from './parsers/BacklogParser'
 import { DevStateParser } from './parsers/DevStateParser'
@@ -10,15 +10,17 @@ import { OrchestratorConfig, Phase, Complexity } from '../../downstream/orchestr
 import { JsonExtractionProtocol } from '../../shared/json-extraction/JsonExtractionProtocol'
 import { writeFileAtomically } from '../file-system/AtomicFileWriter'
 
-export interface PbbCompanionFile {
-  relativePath: string
-  content: string
+/** A PBB package directory reserved under docs/pbb/ whose documents are written in place. */
+export interface PbbPackage {
+  directory: string
+  entryPath: string
+  relativeEntryPath: string
 }
 
 interface PbbPublication {
   scope: string
   config: OrchestratorConfig
-  companionFiles?: PbbCompanionFile[]
+  pbbPackage: PbbPackage
 }
 
 export interface IFileStateManager {
@@ -29,6 +31,8 @@ export interface IFileStateManager {
 
   // ─── Refinement ──────────────────────────────────────────────────────────
   saveRefinement(content: string, publication?: PbbPublication): void
+  reservePbbPackage(): PbbPackage
+  discardPbbPackage(pbbPackage: PbbPackage): void
   loadRefinement(): string
   existRefinement(): boolean
   getRefinementPath?(): string
@@ -119,6 +123,12 @@ export class FileStateManager implements IFileStateManager {
       : BootstrapConfigParser.parse(this.defaultContent('BOOTSTRAP-CONFIG.json', publication.config))
 
     mkdirSync(this.productDir, { recursive: true })
+    writeFileAtomically(publication.pbbPackage.entryPath, content)
+    this.saveBootstrapConfig({ ...config, pbbPath: publication.pbbPackage.relativeEntryPath })
+  }
+
+  /** Creates a unique docs/pbb/{unique-id}/ directory that the agent writes into directly. */
+  reservePbbPackage(): PbbPackage {
     mkdirSync(join(this.workingDir, 'docs', 'pbb'), { recursive: true })
     while (true) {
       const name = randomBytes(10).toString('hex')
@@ -129,38 +139,21 @@ export class FileStateManager implements IFileStateManager {
         if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue
         throw error
       }
-
-      const entry = join(directory, 'PBB.md')
-      const companions = publication.companionFiles ?? []
-      const resolvedDir = resolve(directory)
-      const resolvedCompanions = companions.map(file => {
-        if (!file.relativePath || isAbsolute(file.relativePath)) {
-          throw new Error(`Invalid companion PBB path: ${file.relativePath}`)
-        }
-        const dest = resolve(resolvedDir, file.relativePath)
-        const rel = relative(resolvedDir, dest)
-        if (!rel || rel === 'PBB.md' || rel.startsWith('..') || isAbsolute(rel)) {
-          throw new Error(`Invalid companion PBB path: ${file.relativePath}`)
-        }
-        return { dest, content: file.content }
-      })
-
-      try {
-        writeFileAtomically(entry, content)
-        for (const file of resolvedCompanions) {
-          mkdirSync(dirname(file.dest), { recursive: true })
-          writeFileAtomically(file.dest, file.content)
-        }
-        this.saveBootstrapConfig({ ...config, pbbPath: `docs/pbb/${name}/PBB.md` })
-      } catch (error) {
-        try {
-          rmSync(directory, { recursive: true, force: true })
-        } catch {
-          // Keep the publication error if cleanup also fails.
-        }
-        throw error
+      return {
+        directory,
+        entryPath: join(directory, 'PBB.md'),
+        relativeEntryPath: `docs/pbb/${name}/PBB.md`,
       }
-      return
+    }
+  }
+
+  /** Removes an unpublished package and the docs/pbb directory when no other package remains. */
+  discardPbbPackage(pbbPackage: PbbPackage): void {
+    rmSync(pbbPackage.directory, { recursive: true, force: true })
+    try {
+      rmdirSync(join(this.workingDir, 'docs', 'pbb'))
+    } catch {
+      // Other published packages remain under docs/pbb.
     }
   }
 

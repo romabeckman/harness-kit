@@ -30,7 +30,7 @@ Collect refinement decisions and publish validated PBB context for subsequent ph
 
 ## PUBLICATION AND VALIDATION
 
-The agent writes a single staged `PBB.md`. The SDK validates the document and its original-scope placeholder, inserts the scope, and publishes the result at `docs/pbb/{unique-id}/PBB.md`. The directory name is a generated 20-character hex ID, retried on directory collision (`EEXIST`).
+The SDK reserves a package directory `docs/pbb/{unique-id}/` before consolidation, and the agent writes `PBB.md` and any companion files directly into it. The directory name is a generated 20-character hex ID, retried on directory collision (`EEXIST`). The SDK validates `PBB.md` in place, inserts the original scope, and records `pbbPath`. If validation fails after correction, the SDK discards the reserved package and keeps the scope-only fallback in `REFINEMENT.md`.
 
 After successful publication, the SDK stores the project-relative path as `pbbPath` in `BOOTSTRAP-CONFIG.json`. Bootstrap and later phases reuse the registered document, including on resume. Skipped refinement leaves the field absent on new runs. An unavailable or invalid draft retains the scope and answers in `REFINEMENT.md` without registering a PBB. Existing runs with a legacy `REFINEMENT.md` can still resume.
 

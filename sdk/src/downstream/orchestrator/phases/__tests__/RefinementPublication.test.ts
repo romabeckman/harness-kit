@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RefinementHandler } from '../RefinementHandler'
 import { PlanningHandler } from '../PlanningHandler'
@@ -71,7 +71,7 @@ describe('refinement publication', () => {
     expect(context.invokeAgent).not.toHaveBeenCalled()
 
     const second = new FileStateManager({ productDir: join(context.workingDir, 'product-2'), workingDir: context.workingDir })
-    second.saveRefinement('Another backlog', { scope: context.config.scope, config: context.config as never })
+    second.saveRefinement('Another backlog', { scope: context.config.scope, config: context.config as never, pbbPackage: second.reservePbbPackage() })
     const secondPbbPath = second.loadBootstrapConfig().pbbPath
     expect(secondPbbPath).toMatch(/^docs\/pbb\/[a-z0-9]+(?:-[a-z0-9]+)*\/PBB\.md$/)
     expect(secondPbbPath!.split('/')[2].length).toBeLessThanOrEqual(20)
@@ -326,24 +326,48 @@ describe('refinement publication', () => {
     expect(context.fsm.loadRefinement()).toBe(refinementForPrompt(prompt).replace('<!-- ORIGINAL_SCOPE -->', '\nOriginal scope:\n\n```\nScope\n```').trim())
   })
 
-  it('publishes a valid draft as written and cleans up its staging file', async () => {
+  it('writes the PBB directly into its reserved package directory and publishes it there', async () => {
     vi.mocked(input).mockResolvedValue('')
     let candidate = ''
-    let draftPath = ''
+    let entryPath = ''
     const context = createContext(prompt => {
-      draftPath = prompt.match(/<output_file>\n([^\n]+)\n<\/output_file>/)![1]
-      expect(existsSync(join(context.workingDir, 'docs', 'pbb'))).toBe(false)
+      entryPath = prompt.match(/<output_file>\s*([^\r\n]+)\s*<\/output_file>/)![1].trim()
+      expect(entryPath).toMatch(/[\\/]docs[\\/]pbb[\\/][a-f0-9]{20}[\\/]PBB\.md$/)
+      expect(existsSync(dirname(entryPath))).toBe(true)
       expect(readFileSync(join(context.config.productDir, 'QUESTIONS.json'), 'utf8')).toBe('[]')
       candidate = refinementForPrompt(prompt)
       return candidate
     })
     await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
-    expect(context.fsm.saveRefinement).toHaveBeenCalledExactlyOnceWith(
-      candidate.replace('<!-- ORIGINAL_SCOPE -->', '\nOriginal scope:\n\n```\nScope\n```'),
-      { scope: 'Scope', config: context.config },
-    )
-    expect(existsSync(draftPath)).toBe(false)
-    expect(readFileSync(context.fsm.getRefinementPath(), 'utf8')).toBe(candidate.replace('<!-- ORIGINAL_SCOPE -->', '\nOriginal scope:\n\n```\nScope\n```'))
+    const expected = candidate.replace('<!-- ORIGINAL_SCOPE -->', '\nOriginal scope:\n\n```\nScope\n```')
+    expect(context.fsm.getRefinementPath()).toBe(entryPath)
+    expect(readFileSync(entryPath, 'utf8')).toBe(expected)
+    expect(readdirSync(context.config.productDir).filter(name => name.startsWith('.refinement-draft-'))).toEqual([])
+  })
+
+  it('reserves a unique package directory and discards it without leaving docs/pbb behind', () => {
+    const workingDir = mkdtempSync(join(tmpdir(), 'pbb-reserve-'))
+    directories.push(workingDir)
+    const state = new FileStateManager({ productDir: join(workingDir, 'product'), workingDir })
+    const pbbPackage = state.reservePbbPackage()
+    expect(pbbPackage.entryPath).toBe(join(pbbPackage.directory, 'PBB.md'))
+    expect(pbbPackage.directory.startsWith(join(workingDir, 'docs', 'pbb') + sep)).toBe(true)
+    expect(existsSync(pbbPackage.directory)).toBe(true)
+    expect(pbbPackage.relativeEntryPath).toMatch(/^docs\/pbb\/[a-f0-9]{20}\/PBB\.md$/)
+    state.discardPbbPackage(pbbPackage)
+    expect(existsSync(join(workingDir, 'docs', 'pbb'))).toBe(false)
+  })
+
+  it('publishes a reserved package by writing its entry and recording the entry path in bootstrap state', () => {
+    const workingDir = mkdtempSync(join(tmpdir(), 'pbb-publish-'))
+    directories.push(workingDir)
+    const state = new FileStateManager({ productDir: join(workingDir, 'product'), workingDir })
+    const pbbPackage = state.reservePbbPackage()
+    writeFileSync(join(pbbPackage.directory, 'context.md'), '# Context', 'utf8')
+    state.saveRefinement('# PBB', { scope: 'Scope', config: { projectPaths: [] } as never, pbbPackage })
+    expect(state.loadBootstrapConfig().pbbPath).toBe(pbbPackage.relativeEntryPath)
+    expect(readFileSync(pbbPackage.entryPath, 'utf8')).toBe('# PBB')
+    expect(readFileSync(join(pbbPackage.directory, 'context.md'), 'utf8')).toBe('# Context')
   })
 
   it('rejects duplicate numeric question IDs instead of conflating decisions', async () => {
@@ -439,14 +463,4 @@ describe('refinement publication', () => {
     expect(context.fsm.getRefinementPath()).toBe(join(packageDir, 'PBB.md'))
   })
 
-  it('rejects companion file path traversal outside the PBB package directory', () => {
-    const workingDir = mkdtempSync(join(tmpdir(), 'pbb-traversal-'))
-    directories.push(workingDir)
-    const state = new FileStateManager({ productDir: join(workingDir, 'product'), workingDir })
-    expect(() => state.saveRefinement('# PBB', {
-      scope: 'Scope',
-      config: { projectPaths: [] } as never,
-      companionFiles: [{ relativePath: '../escape.md', content: 'bad' }],
-    })).toThrow()
-  })
 })
