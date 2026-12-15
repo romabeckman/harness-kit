@@ -229,6 +229,45 @@ describe('refinement publication', () => {
     expect(context.fsm.loadRefinement()).toContain(`Resolved answer: ${serialized}`)
   })
 
+  it('asks for a single follow-up question again when the agent returns several, and keeps the rest pending', async () => {
+    vi.mocked(input).mockResolvedValue('')
+    const context = createContext()
+    const question = (id: number, text: string) => ({ id, question: text, recommendation: `R${id}`, context: `C${id}` })
+    context.invokeAgent
+      .mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, [question(1, 'First?')]))
+      .mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, [question(2, 'Second?'), question(3, 'Third?')]))
+      .mockImplementationOnce(async ({ prompt }) => {
+        expect(prompt).toContain('Write exactly one question')
+        writeQuestionsForPrompt(prompt, [question(2, 'Second?')])
+      })
+      .mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, []))
+
+    await expect(new RefinementHandler().handle(Phase.REFINEMENT, context as never)).resolves.toBe(Phase.BOOTSTRAP)
+
+    const discovery = context.invokeAgent.mock.calls.filter(([args]) => args.phaseKey === 'refinement_questions')
+    expect(discovery).toHaveLength(4)
+    expect(input).toHaveBeenCalledWith(expect.objectContaining({ default: 'R2' }))
+  })
+
+  it('accepts only the first follow-up question when the correction still returns several, and keeps the others pending', async () => {
+    vi.mocked(input).mockResolvedValue('')
+    const context = createContext()
+    const question = (id: number, text: string) => ({ id, question: text, recommendation: `R${id}`, context: `C${id}` })
+    context.invokeAgent
+      .mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, [question(1, 'First?')]))
+      .mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, [question(2, 'Second?'), question(3, 'Third?')]))
+      .mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, [question(2, 'Second?'), question(3, 'Third?')]))
+      .mockImplementationOnce(async ({ prompt }) => {
+        expect(prompt).toContain('"id": 3')
+        writeQuestionsForPrompt(prompt, [])
+      })
+
+    await expect(new RefinementHandler().handle(Phase.REFINEMENT, context as never)).resolves.toBe(Phase.BOOTSTRAP)
+
+    expect(input).toHaveBeenCalledWith(expect.objectContaining({ default: 'R2' }))
+    expect(input).not.toHaveBeenCalledWith(expect.objectContaining({ default: 'R3' }))
+  })
+
   it('publishes a draft whose recorded question fields the agent paraphrased, without a correction pass', async () => {
     vi.mocked(input).mockResolvedValue('')
     const context = createContext(prompt => refinementForPrompt(prompt)

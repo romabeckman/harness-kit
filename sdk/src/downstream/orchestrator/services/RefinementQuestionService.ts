@@ -45,10 +45,11 @@ export class RefinementQuestionService {
       console.log()
       if (evidence.length === 16) break
       pending = pending.filter(candidate => !evidence.some(answered => answered.id === candidate.id))
-      const [next] = await this.requestQuestions(context, scope, evidence, pending)
+      const [next, ...deferred] = await this.requestQuestions(context, scope, evidence, pending)
       if (next && evidence.some(answered => answered.id === next.id)) {
         throw new Error(`Refinement follow-up reused answered question ID ${next.id}`)
       }
+      pending = this.mergePending(evidence, next, deferred, pending)
       question = next
     }
 
@@ -96,24 +97,55 @@ export class RefinementQuestionService {
         remainingBusiness: 12 - evidence.filter(entry => entry.category !== 'setup').length,
       }) : ''
 
-      await context.invokeAgent({
+      const invocation = {
         skill: 'harness-kit:pbb-design',
         agent: 'harness-kit:cto',
         mode: 'autonomous',
-        prompt: `${staticPrompt}\n\n${dynamicPrompt}${followUp ? `\n\n${followUp}` : ''}`,
         phaseKey: 'refinement_questions',
-      })
-      const questions = existsSync(questionsPath) ? this.parseQuestions(readFileSync(questionsPath, 'utf-8')) : undefined
-      if (!questions) throw new Error('Refinement questions must be saved as a JSON array in QUESTIONS.json')
-      if (followUp && questions.length > 1) throw new Error('Expected at most one follow-up refinement question')
-      const setup = [...evidence, ...questions].filter(entry => entry.category === 'setup').length
-      if (setup > 4 || evidence.length + questions.length - setup > 12) {
+      } as const
+      const prompt = `${staticPrompt}\n\n${dynamicPrompt}${followUp ? `\n\n${followUp}` : ''}`
+      const discovery = await context.invokeAgent({ ...invocation, prompt })
+      let questions = this.readQuestions(questionsPath)
+      if (followUp && questions.length > 1) {
+        const correction = loadPrompt('refinement/single-question-correction', {})
+        try {
+          const session = discovery?.session
+          await context.invokeAgent({ ...invocation, prompt: `${prompt}\n\n${correction}`, ...(session ? { session } : {}) })
+          questions = this.readQuestions(questionsPath)
+        } catch {
+          // The first returned question stays usable; the others remain pending.
+        }
+      }
+      const accepted = followUp ? questions.slice(0, 1) : questions
+      const setup = [...evidence, ...accepted].filter(entry => entry.category === 'setup').length
+      if (setup > 4 || evidence.length + accepted.length - setup > 12) {
         throw new Error('Too many refinement questions')
       }
       return questions
     } finally {
       rmSync(stagingDir, { recursive: true, force: true })
     }
+  }
+
+  private readQuestions(path: string): RefinementQuestion[] {
+    const questions = existsSync(path) ? this.parseQuestions(readFileSync(path, 'utf-8')) : undefined
+    if (!questions) throw new Error('Refinement questions must be saved as a JSON array in QUESTIONS.json')
+    return questions
+  }
+
+  /** Keeps every candidate that is still unanswered and not being asked now, without duplicate IDs. */
+  private mergePending(
+    evidence: RefinementEvidence[],
+    next: RefinementQuestion | undefined,
+    deferred: RefinementQuestion[],
+    pending: RefinementQuestion[],
+  ): RefinementQuestion[] {
+    const seen = new Set<number>([...evidence.map(entry => entry.id), ...(next ? [next.id] : [])])
+    return [...deferred, ...pending].filter(candidate => {
+      if (seen.has(candidate.id)) return false
+      seen.add(candidate.id)
+      return true
+    })
   }
 
   private parseQuestions(contents: string): RefinementQuestion[] | undefined {
