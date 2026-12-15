@@ -78,9 +78,19 @@ shown in that turn. Distinguish accepted behavior from incidental examples,
 proposed defaults and implementation suggestions. Never reconstruct a quote.
 
 Extract the product name or temporary name, intention, included scope, and known
-boundaries. Catalogue the source sections or identifiable excerpts that support
-the records. A requested capability can be confirmed while its cause or benefit
-remains uncertain.
+boundaries. Investigate the motivation, current situation (AS-IS), desired
+situation (TO-BE), objectives and material constraints. Catalogue the source
+sections or identifiable excerpts that support the records. A requested
+capability can be confirmed while its cause or benefit remains uncertain.
+After this initial understanding, classify complexity using
+`references/output-contract.md`. Reassess it when discovery reveals a critical
+integration, dependency, uncertainty or cross-cutting concern. Unknown
+information is not evidence that a dimension is simple. Keep the classification
+and a short rationale in the Product section's supplemental block.
+
+Consult the relevant reference for each responsibility even when its content
+will be incorporated into `PBB.md`. Separate only when the responsibility needs
+an independent source of truth.
 
 </step>
 
@@ -89,9 +99,9 @@ remains uncertain.
 ## 2. Identify Problems
 
 Describe the concrete difficulty people encounter today and record its basis.
-For example, describe how users struggle to determine their account status.
-Use a grounded assumption or preserve the gap if the scope supplies only a
-solution.
+Distinguish the difficulty from its cause, impact and any proposed solution;
+keep each at the confidence level supported by evidence. Use a grounded
+assumption or preserve the gap if the scope supplies only a solution.
 
 </step>
 
@@ -100,7 +110,8 @@ solution.
 ## 3. Identify Expectations
 
 Link each expectation to the problem it addresses and record the observable
-change a person or the business expects. Use metrics only when supplied.
+change a user, the business or operations expects. Use metrics only when
+supplied; do not invent targets.
 
 </step>
 
@@ -109,10 +120,13 @@ change a person or the business expects. Use metrics only when supplied.
 ## 4. Identify Personas
 
 Include personas that interact with or are directly affected by the product.
-Identify their role, what they do today, the difficulty they face, and what
-they want to do with the product. Link the associated problems and expectations.
-Ask about a missing activity when it changes a decision. Record grounded
-inferences as provisional and preserve other missing details as unknown.
+Identify their role, responsibilities, authority to act or decide, what they do
+today, the difficulty they face, and what they want to do with the product.
+Include other participants who materially affect a result or handoff. Do not
+infer permission from a role title. Link the associated problems and
+expectations. Ask about a missing activity or authority only when it can change
+scope, behavior, value, constraints or priority. Record grounded inferences as
+provisional and preserve other missing details as unknown.
 
 </step>
 
@@ -120,10 +134,11 @@ inferences as provisional and preserve other missing details as unknown.
 
 ## 5. Identify Functionalities
 
-Start from the persona's activity. Name each functionality as an action, such
-as “Browse courses.” Link the personas, problems, and expectations it addresses.
-State the specific benefit and its basis. Group PBIs that support the activity
-and identify which benefit each PBI enables if the functionality has several.
+Start from the persona's activity and a coherent objective. Name each
+functionality as an action, such as “Browse courses.” Link the personas,
+problems, and expectations it addresses. State the specific benefit and its
+basis. Group PBIs that support the activity and identify which benefit each
+PBI enables if the functionality has several.
 
 </step>
 
@@ -131,10 +146,34 @@ and identify which benefit each PBI enables if the functionality has several.
 
 ## 6. Generate PBIs
 
-Walk through each functionality in the order the persona uses it. Split it into
-independently understandable actions with observable outcomes and benefits.
-Use a concise description or a user story. Record journey order where it
-matters. Parallel or alternative actions can have no journey position.
+Discover behavior before and during decomposition: investigate the main and
+alternate journeys, rules, states and transitions, exceptions, integrations,
+permissions, handoffs and recovery behavior that materially affect outcomes.
+Walk through each functionality in the order the persona uses it. Split it
+into independently understandable results with observable outcomes and
+benefits. Use a concise description or a user story. Record journey order where
+it matters. Parallel or alternative actions can have no journey position.
+
+Split PBIs when they have independent observable results, separately verifiable
+acceptance, distinct commercial priorities, or when a decision blocks only one
+independent result. Keep them together when the result is indivisible, a split
+would have no observable value, or the proposed split is only by technical
+layer. Make a cross-cutting obligation a PBI only when it is itself an
+independent, verifiable capability; otherwise record it as a rule, constraint
+or acceptance criterion. Write verifiable acceptance criteria for every
+known behavior, using `references/functionality-details.md` where useful.
+
+Investigate material quality attributes, such as security, privacy,
+performance, availability, accessibility, reliability, auditability,
+compliance, compatibility and recovery. Record supplied constraints without
+inventing metrics, SLAs, architecture or implementation choices. Place each
+constraint in Product context, a journey or a PBI detail according to its scope.
+
+Distinguish journey sequence (what is used first), functional dependency (what
+must exist for another outcome), and commercial priority (what should be
+delivered first). A sequence alone does not establish a dependency or rank.
+Record prerequisites and affected outcomes in the applicable flow or PBI
+detail, and keep delivery ranking grounded in its own evidence.
 
 After decomposition, compare PBIs in the same scope for commercial delivery.
 Use the declared objective and available evidence of impact, frequency, or
@@ -146,10 +185,14 @@ In interactive mode, show the proposed order when a material choice remains.
 Prefer a comparative question that can settle multiple ranks. Use explicit
 ordering evidence already supplied.
 
-Identify what can be refined now and what requires a decision. A priority gap
-alone can coexist with known behavior ready for refinement. When a behavior
-gap leaves an independent outcome with its own value, give that outcome its
-own PBI.
+Identify what can be refined now and what requires a decision. A PBI is ready
+when its central behavior, result, boundaries, known acceptance criteria,
+applicable rules and dependencies are understood well enough for refinement. A
+decision controlling the central behavior blocks that PBI; a complementary
+uncertainty or missing commercial priority does not automatically block it. A
+priority gap alone can coexist with known behavior ready for refinement. When
+a behavior gap leaves an independent outcome with its own value, give that
+outcome its own PBI.
 
 </step>
 
@@ -160,7 +203,10 @@ own PBI.
 Verify each PBI's links to its functionality, persona, main problem, and main
 expectation. Check the source or decision behind each material claim and link
 any assumptions or questions that affect the PBI, including inherited ones.
-Derive the index from the PBI blocks and verify agreement in both directions.
+Check behavior, exceptions, rules, acceptance, dependencies and quality
+constraints as well as structural links. Distinguish evidence coverage from
+whether discovered behavior is complete. Derive the index from the PBI blocks
+and verify agreement in both directions.
 
 </step>
 
@@ -169,17 +215,20 @@ Derive the index from the PBI blocks and verify agreement in both directions.
 ## 8. Review Gaps and Apply Decisions
 
 Raise gaps during discovery before consolidating the affected decisions. Ask
-when the answer changes scope, behavior, benefit, or delivery order. Describe
-the affected behavior and records and ground each recommendation in the
-available evidence. If sources disagree, cite both and preserve the
-disagreement until a decision resolves it.
+only when the answer can change behavior, scope, value, constraints or delivery
+priority. Describe the affected behavior and records and ground each
+recommendation in available evidence. If sources disagree, cite both and
+preserve the disagreement until a decision resolves it. Revisit affected
+discovery steps when new information changes an earlier result.
 
 Apply the outcomes of the questions according to the execution mode. Recheck
 the affected outcomes, benefits, relative priorities, refinement states, and
 index links after a decision changes, even if it arrives late. Preserve work
 that is independent of a local gap. A documented question with its impact and
-affected items is a valid discovery result. Use an empty question history
-when the scope already supplies the necessary decisions.
+affected items is a valid discovery result. Finish discovery when material gaps
+are resolved or recorded with their impacts, affected records and next action.
+Use an empty question history when the scope already supplies the necessary
+decisions.
 
 </step>
 
@@ -222,16 +271,20 @@ Use the document reference for each type of content you produce.
 | Output | Reference | When to use |
 | --- | --- | --- |
 | `PBB.md` | [Output contract](references/output-contract.md) | Always, for the entry point and core records. |
-| `context.md` | [Context](references/context.md) | When boundaries, vocabulary or actor context need a separate document. |
-| `flows/FLxx.md` | [Flows](references/flows.md) | For journeys with steps, dependencies, alternatives or technical details that need separate documentation. |
-| `rules.md` | [Rules](references/rules.md) | For business rules shared across steps or PBIs. |
-| `details/FNxx.md` | [Functionality details](references/functionality-details.md) | For acceptance scenarios and exceptions grouped by functionality. |
-| `decisions.md` | [Decisions](references/decisions.md) | When decision history or evidence needs detail beyond the core records. |
-| `coverage.md` | [Coverage](references/coverage.md) | When the source inventory needs a separate verification map. |
+| `context.md` | [Context](references/context.md) | When context, constraints or responsibilities are cross-cutting. |
+| `flows/FLxx.md` | [Flows](references/flows.md) | When a journey has material branches, states, handoffs, integrations or dependencies. |
+| `rules.md` | [Rules](references/rules.md) | When rules are shared or need complex representation. |
+| `details/FNxx.md` | [Functionality details](references/functionality-details.md) | When functional detail would make the main backlog hard to read. |
+| `decisions.md` | [Decisions](references/decisions.md) | When decision history needs alternatives, evidence or impact beyond core records. |
+| `coverage.md` | [Coverage](references/coverage.md) | When obligations need an independent coverage map. |
 
-Choose the simplest layout that preserves the evidence. Keep one entry point
-with the nine PBB sections and stable IDs. For complex scopes, distribute
-functional detail across linked Markdown files following the extended template.
+Classify the scope and choose the layout using the criteria and triggers in
+`references/output-contract.md`. Reassess the classification as discovery
+progresses; move detail between the entry and companion documents when the
+classification changes, preserving IDs and history. Choose the simplest
+layout that preserves evidence and behavior. Keep one entry point with the
+nine PBB sections and stable IDs. For complex scopes, distribute functional
+detail across linked Markdown files following the extended template.
 Use the flow reference's technical block to preserve supplied technical details
 and integrations with the journeys they support. Choose sections and formats
 from the input. For shared information or material with no established journey,

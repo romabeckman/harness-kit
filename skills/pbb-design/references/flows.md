@@ -1,8 +1,10 @@
 # Flow documents
 
-Use one `flows/FLxx.md` per distinct journey that needs separate detail.
-Keep the journey linked to its functionality and PBIs in `PBB.md`. Use stable
-`FLxx` and `STxx` IDs within the package. Start with a link to `../PBB.md`.
+Use one `flows/FLxx.md` per distinct journey that needs separate detail. A
+journey may cross several functionalities; link every relevant functionality
+and PBI in `PBB.md`. Use stable `FLxx` and `STxx` IDs, unique across the package.
+Include only sections that clarify known or explicitly unresolved behavior.
+Start with a link to `../PBB.md`.
 
 ## Template
 
@@ -11,7 +13,7 @@ Keep the journey linked to its functionality and PBIs in `PBB.md`. Use stable
 
 [Back to PBB](../PBB.md)
 
-Functionality: [FN ID]
+Functionalities: [FN IDs]
 Personas: [PE IDs]
 PBIs: [PBI IDs]
 
@@ -29,13 +31,51 @@ PBIs: [PBI IDs]
 | From step | Condition | Behavior | Next step or end state | Basis |
 | --- | --- | --- | --- | --- |
 | [ST ID] | [Condition] | [Behavior] | [Destination] | [IDs] |
+
+## States and transitions
+| Current state | Event or condition | Next state | Guard or rule | Affected steps and PBIs | Basis |
+| --- | --- | --- | --- | --- | --- |
+| [State] | [Event] | [State] | [Known condition or none] | [IDs] | [IDs] |
+
+## Handoffs
+| Producer | Consumer | Information or artifact transferred | Continuation condition | Failure or partial result | Basis |
+| --- | --- | --- | --- | --- | --- |
+| [Actor or step] | [Actor or system] | [Known contents] | [Condition] | [Known behavior or unknown] | [IDs] |
+
+## Dependencies
+| Prerequisite journey or PBI | Required outcome | Dependent steps or PBIs | Basis |
+| --- | --- | --- | --- |
+| [FLxx or PBIxx] | [Outcome that must exist] | [IDs] | [IDs] |
+
+## Invariants
+| Condition that must remain true | Applies to | Basis |
+| --- | --- | --- |
+| [Invariant] | [States, steps or PBIs] | [IDs] |
+
+## Journey-specific quality constraints
+| Attribute | Constraint | Affected steps or outcomes | Basis |
+| --- | --- | --- | --- |
+| [Quality attribute] | [Known constraint or unknown] | [IDs] | [IDs] |
 ```
 
-Document supported alternate entry paths, interruptions, resumption and
-blocked outcomes. Show who can start, decide and approve when established.
-State which changes invalidate earlier results and which leave them valid.
-Use a diagram if branching is easier to follow visually. Journey order does
-not establish commercial rank or prerequisites by itself.
+Document supported alternate entry paths, interruptions, resumption, blocked
+outcomes, partial results and recovery. Show who can start, decide and approve
+when established. Identify lifecycle states and transitions when meaningful,
+conditions that must remain true, and what changes invalidate earlier results
+versus leave them valid. For each handoff, identify producer, consumer,
+transferred information or artifact, and the condition for continuation. Link
+functional dependencies to prerequisite outcomes and affected `FLxx` or
+`PBIxx` IDs. A sequence in the steps is not itself a dependency or commercial
+rank. Use a diagram if branching or state transitions are easier to follow
+visually; preserve its source format when supplied.
+
+Before publication, check that every documented path is reachable from an
+entry or is explicitly blocked, that each path reaches a known completion,
+blocked or unresolved end state, and that failures have a supported recovery
+or a recorded unknown. Check state transitions against guards and rules,
+handoffs against producer and consumer responsibilities, and dependent
+journeys for cycles or missing prerequisites. Do not invent states,
+permissions, recovery policies or quality targets.
 
 ## Technical context for the flow
 

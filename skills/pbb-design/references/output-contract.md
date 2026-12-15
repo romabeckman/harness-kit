@@ -94,14 +94,91 @@ When a new decision replaces an earlier recorded decision, use
 
 ## Extended template and document ownership
 
+### Classify complexity and choose document depth
+
+Assess complexity after the initial understanding of the product and revisit it
+as discovery reveals dependencies, evidence or material unknowns. Rate each
+dimension qualitatively; a single critical factor may raise the overall
+classification. Do not use PBI count, file count or character count as the sole
+measure. Unknown information is not evidence of low complexity.
+
+| Dimension | Low | Medium | High |
+| --- | --- | --- | --- |
+| Scope | One localized capability | Related capabilities | Multiple processes or domains |
+| Personas | Simple responsibilities | Different roles | Interdependent authorities |
+| Journeys | Linear | Branches and alternatives | Interdependent journeys |
+| Rules | Local | Shared | Combinations and precedence |
+| States | Simple | Defined lifecycle | Interdependent lifecycles |
+| Integrations | None or incidental | Material functional impact | Critical dependencies |
+| Quality | Local constraints | Specific constraints | Cross-cutting constraints |
+| Decisions | Local impact | Multi-function impact | Cross-cutting impact |
+| Evidence | Concise | Multiple sources | Extensive or conflicting sources |
+
+Use the highest level justified by a critical dimension and the overall
+interdependence. Reclassify when new information changes that assessment and
+move content to the appropriate owner while preserving IDs, decision history
+and source links.
+
+| Document | Low | Medium | High |
+| --- | --- | --- | --- |
+| `PBB.md` | Required | Required | Required |
+| `context.md` | Incorporated | Conditional | Expected when shared context exists |
+| `flows/FLxx.md` | Incorporated | Conditional | Expected for distinct material journeys |
+| `rules.md` | Incorporated | Conditional | Expected for shared or complex rules |
+| `details/FNxx.md` | Incorporated | Conditional | Expected when functional detail warrants independent ownership |
+| `decisions.md` | Incorporated | Conditional | As warranted by decision history |
+| `coverage.md` | Incorporated | Conditional | Expected when an independent cross-check helps verify the package |
+
+Low complexity means behavior can be understood, documented and validated in
+`PBB.md` without harming readability. Medium complexity means at least one
+responsibility benefits from separate documentation to avoid duplication,
+ambiguity or maintenance difficulty. High complexity means multiple
+interdependent responsibilities require modular documentation and cross-checks.
+“Expected” does not mean create an empty file: create a companion only when its
+content has a distinct responsibility. A critical integration can justify high
+complexity even for a small scope.
+
+For low complexity, use only `PBB.md`; place context under Product, journeys,
+rules and acceptance detail under their relevant functionality or PBI, and
+evidence and decision support under the related core records. For medium
+complexity, separate only the responsibilities that meet a trigger below. For
+high complexity, use the modular package where applicable, linking each module
+from the entry point. The references remain applicable when their templates are
+incorporated into `PBB.md`.
+
+| Companion | Separate it when |
+| --- | --- |
+| `context.md` | Context, constraints or responsibilities apply across the product. |
+| `flows/FLxx.md` | A journey has material branches, states, integrations or dependencies. |
+| `rules.md` | Rules are shared or need a complex representation. |
+| `details/FNxx.md` | Functional detail would make the main backlog difficult to read. |
+| `decisions.md` | Decision history needs more alternatives, evidence or impact detail. |
+| `coverage.md` | Obligation checks need an independent map. |
+
+Examples: a localized list filter with known behavior is low complexity and
+uses `PBB.md` alone; shared eligibility rules and one branching approval journey
+are medium complexity and justify only `rules.md` and one flow; several roles,
+interdependent lifecycles and a critical external integration are high
+complexity and call for linked context, flow, rule, detail and coverage modules
+as applicable. These examples illustrate layout selection, not product
+requirements.
+
+Record the result under Product after its required typed fields, using a
+supplemental caption explicitly identified as not a typed field. Keep the
+marker, required fields and nine-section structure unchanged. For example:
+
+```md
+**Complexity assessment (supplemental, not a typed field):** Medium — shared
+eligibility rules and a branching approval journey need independent detail.
+```
+
 ### Choose a layout before drafting
 
-Use a single document when the behavior, decisions and evidence remain easy
-to follow together or the caller explicitly requires one output. Use linked
-documents when independent journeys, multiple roles with prerequisites,
-shared rules, substantial decision history or multiple delivery targets
-would otherwise force omission or repetition. Explain the choice briefly.
-Do not split solely by length or create empty files.
+Apply the classification and separation triggers above. Use one document for
+low complexity and when a caller explicitly requires one output. For medium or
+high complexity, separate only responsibilities whose independent ownership
+improves clarity or maintenance. Explain the choice briefly. Do not split solely
+by length or create empty files.
 
 Save every package under `docs/pbb/{unique-id}/` relative to the project root.
 Use the [directory naming rules in the skill](../SKILL.md#output-location) to
@@ -138,9 +215,21 @@ and each detail names its parent IDs. Use relative
 Markdown links and stable anchors, e.g. `<a id="fl01"></a>` with
 `[FL01](flows/FL01.md#fl01)` from `PBB.md`. Scope all IDs to the package. Reserve
 FL for flows, ST for steps, BR for rules, AC for acceptance scenarios and
-EV for evidence fragments. Keep these IDs outside typed core fields such
-as Basis and Decision refs. Use the original S, Q and A IDs there.
-Never renumber unrelated records when moving or splitting content.
+EV for evidence fragments. Keep each companion ID unique across the package and
+outside typed core fields such as Basis and Decision refs. Use the original S,
+Q and A IDs there. Preserve IDs when reclassifying or moving content; retire
+IDs rather than reusing them when content is removed. Never renumber unrelated
+records when moving or splitting content.
+
+Represent a PBI's functional prerequisite using a supplemental bold caption
+within its block, such as `**Functional dependencies:** [PBI02] — approval
+requires a submitted request.` Do not add it to typed core fields. Use full
+`PBIxx` IDs and state the prerequisite outcome; use `[]` when there is none if
+the caption is present. In a journey, cite prerequisite journeys as `FLxx` and
+prerequisite outcomes as `PBIxx`. Distinguish these functional dependencies
+from journey sequence and commercial delivery rank. A flow may list multiple
+`FNxx` functionalities and their related `PBIxx` items when one journey crosses
+functionalities.
 
 ### Example of the entry index
 
@@ -224,6 +313,21 @@ Do not transfer these example requirements into unrelated products.
 6. If a material gap controls behavior, mark the affected item
    `needs_clarification`. Missing commercial order alone does not block
    refinement. Report unresolved coverage or unavailable validation explicitly.
+7. Check semantic completeness separately from source coverage: consider the
+   discovered functionality, conditions and outcomes, relevant exceptions,
+   rules, observable acceptance, dependencies, quality constraints, decision
+   impacts and supplied technical context. Source coverage alone does not prove
+   that behavior is sufficiently understood.
+8. A PBI is `ready_for_refinement` when its central behavior, result, boundaries,
+   known acceptance criteria, applicable rules and dependencies are understood
+   well enough for refinement. A decision controlling its central behavior
+   requires `needs_clarification`; complementary unknowns and missing
+   commercial priority do not block it automatically. Keep independent
+   supported outcomes refinable.
+9. Recheck the complexity assessment and document selection after material
+   discoveries or decisions. When content moves, preserve IDs, sources, links,
+   decision history and unaffected behavior; update both the entry index and
+   affected references.
 
 ## Publication checks
 
@@ -241,6 +345,12 @@ Do not transfer these example requirements into unrelated products.
 - Verify the provenance of each material behavior or ordering claim. Treat
   an explicit human decision as authoritative for the affected behavior.
   Preserve conflicting source references and unresolved parts.
+- Verify the Product section records the qualitative complexity level and a
+  concise rationale without changing the marker, typed fields or nine sections.
+- Verify that companion files have a distinct responsibility, package IDs are
+  unique, and the document layout matches the current classification. Confirm
+  that dependencies identify prerequisite PBIs or journeys rather than
+  implying them from sequence or commercial rank.
 
 ## Reading a feature
 
