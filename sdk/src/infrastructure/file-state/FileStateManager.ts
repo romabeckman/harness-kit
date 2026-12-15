@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs'
+import { randomBytes } from 'crypto'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, rmdirSync } from 'fs'
 import { join } from 'path'
 import { BacklogParser } from './parsers/BacklogParser'
 import { DevStateParser } from './parsers/DevStateParser'
@@ -9,6 +10,11 @@ import { OrchestratorConfig, Phase, Complexity } from '../../downstream/orchestr
 import { JsonExtractionProtocol } from '../../shared/json-extraction/JsonExtractionProtocol'
 import { writeFileAtomically } from '../file-system/AtomicFileWriter'
 
+interface PbbPublication {
+  scope: string
+  config: OrchestratorConfig
+}
+
 export interface IFileStateManager {
   // ─── Scope ───────────────────────────────────────────────────────────────
   saveScope(scope: string): void
@@ -16,9 +22,10 @@ export interface IFileStateManager {
   existScope(): boolean
 
   // ─── Refinement ──────────────────────────────────────────────────────────
-  saveRefinement(content: string): void
+  saveRefinement(content: string, publication?: PbbPublication): void
   loadRefinement(): string
   existRefinement(): boolean
+  getRefinementPath?(): string
   saveRefinementEvidence(evidence: RefinementEvidence[]): void
   loadSetupDecisions(): RefinementEvidence[]
 
@@ -95,8 +102,43 @@ export class FileStateManager implements IFileStateManager {
 
   // ─── Refinement ──────────────────────────────────────────────────────────
 
-  saveRefinement(content: string): void {
-    this.writeProductFile('REFINEMENT.md', content)
+  saveRefinement(content: string, publication?: PbbPublication): void {
+    if (!publication) {
+      this.writeProductFile('REFINEMENT.md', content)
+      return
+    }
+
+    const config = this.existBootstrapConfig()
+      ? this.loadBootstrapConfig()
+      : BootstrapConfigParser.parse(this.defaultContent('BOOTSTRAP-CONFIG.json', publication.config))
+
+    mkdirSync(this.productDir, { recursive: true })
+    mkdirSync(join(this.workingDir, 'docs', 'pbb'), { recursive: true })
+    while (true) {
+      const name = randomBytes(10).toString('hex')
+      const directory = join(this.workingDir, 'docs', 'pbb', name)
+      try {
+        mkdirSync(directory)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue
+        throw error
+      }
+
+      const entry = join(directory, 'PBB.md')
+      try {
+        writeFileAtomically(entry, content)
+        this.saveBootstrapConfig({ ...config, pbbPath: `docs/pbb/${name}/PBB.md` })
+      } catch (error) {
+        try {
+          rmSync(entry, { force: true })
+          rmdirSync(directory)
+        } catch {
+          // Keep the publication error if cleanup also fails.
+        }
+        throw error
+      }
+      return
+    }
   }
 
   saveRefinementEvidence(evidence: RefinementEvidence[]): void {
@@ -123,13 +165,19 @@ export class FileStateManager implements IFileStateManager {
   }
 
   loadRefinement(): string {
-    const path = join(this.productDir, 'REFINEMENT.md')
+    const path = this.getRefinementPath()
     if (!existsSync(path)) return ''
     return readFileSync(path, 'utf-8').trim()
   }
 
   existRefinement(): boolean {
-    return existsSync(join(this.productDir, 'REFINEMENT.md'))
+    return existsSync(this.getRefinementPath())
+  }
+
+  getRefinementPath(): string {
+    const path = this.existBootstrapConfig() ? this.loadBootstrapConfig().pbbPath : undefined
+    const pbb = path && join(this.workingDir, path)
+    return pbb && existsSync(pbb) ? pbb : join(this.productDir, 'REFINEMENT.md')
   }
 
   // ─── Bootstrap ────────────────────────────────────────────────────────────

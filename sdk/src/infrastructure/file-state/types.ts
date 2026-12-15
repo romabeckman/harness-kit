@@ -49,6 +49,7 @@ export interface DecisionEntry {
 }
 
 export interface BootstrapConfig {
+  pbbPath?: string
   scopeReview?: { appliedReworks: number; limit: number; incompleteAtLimit?: number }
   projectPaths?: string[]
   scoreThresholdTL: number

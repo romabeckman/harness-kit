@@ -18,8 +18,9 @@ export class RefinementDraftService {
     const orientationSection = buildDocsOrientationSection(context.config.projectPaths, context.workingDir, undefined, undefined, context.config.agentRunner)
     const businessEvidence = JSON.stringify(evidence.filter(entry => entry.category !== 'setup'), null, 2)
     const stagingDir = mkdtempSync(join(productDir, '.refinement-draft-'))
-    const refinementPath = join(stagingDir, 'REFINEMENT.md')
-    let publication = `# Refinement\n\n## Scope\n\n${scope.trim()}\n\n## Business answers\n\n\`\`\`json\n${businessEvidence}\n\`\`\`\n`
+    const refinementPath = join(stagingDir, 'PBB.md')
+    const fallback = `# Refinement\n\n## Scope\n\n${scope.trim()}\n\n## Business answers\n\n\`\`\`json\n${businessEvidence}\n\`\`\`\n`
+    let publication: string | undefined
     const invocation = {
       skill: 'harness-kit:pbb-design',
       agent: 'harness-kit:cto',
@@ -72,7 +73,13 @@ export class RefinementDraftService {
       console.warn('[REFINEMENT] Continuing with the original scope and recorded business answers after draft correction failed.')
     } finally {
       try {
-        if (!context.fsm.existRefinement()) context.fsm.saveRefinement(publication)
+        if (!context.fsm.existRefinement()) {
+          if (publication !== undefined) {
+            context.fsm.saveRefinement(publication, { scope, config: context.config })
+          } else {
+            context.fsm.saveRefinement(fallback)
+          }
+        }
       } finally {
         rmSync(stagingDir, { recursive: true, force: true })
       }

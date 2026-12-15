@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import type { DomainSpecs } from '../../context-assembler/types'
 import type { IFileStateManager } from '../../../infrastructure/file-state/FileStateManager'
 import { stripUtf8Bom } from '../../../shared/text'
@@ -221,7 +221,7 @@ export function getProductDir(context: { config?: { productDir?: string }; worki
 export interface PlanningSource {
   content: string
   exists: boolean
-  fileName: 'SCOPE.md' | 'REFINEMENT.md'
+  fileName: string
   isRefinement: boolean
   label: 'Scope' | 'Refinement'
   path: string
@@ -231,11 +231,12 @@ export interface PlanningSource {
 export function getPlanningSource(context: {
   config?: { productDir?: string }
   workingDir?: string
-  fsm: Pick<IFileStateManager, 'existRefinement' | 'loadRefinement' | 'existScope' | 'loadScope'>
+  fsm: Pick<IFileStateManager, 'existRefinement' | 'loadRefinement' | 'getRefinementPath' | 'existScope' | 'loadScope'>
 }): PlanningSource {
   const isRefinement = context.fsm.existRefinement()
   const exists = isRefinement || context.fsm.existScope()
-  const fileName = isRefinement ? 'REFINEMENT.md' : 'SCOPE.md'
+  const path = (isRefinement ? context.fsm.getRefinementPath?.() : undefined)
+    ?? join(getProductDir(context), isRefinement ? 'REFINEMENT.md' : 'SCOPE.md')
 
   return {
     content: isRefinement
@@ -244,10 +245,10 @@ export function getPlanningSource(context: {
         ? context.fsm.loadScope()
         : '',
     exists,
-    fileName,
+    fileName: basename(path),
     isRefinement,
     label: isRefinement ? 'Refinement' : 'Scope',
-    path: join(getProductDir(context), fileName),
+    path,
   }
 }
 

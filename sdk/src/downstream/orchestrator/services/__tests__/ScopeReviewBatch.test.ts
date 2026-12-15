@@ -10,7 +10,7 @@ const fix = {
 describe('scope review gap tracking', () => {
   it('keeps all three prompt examples valid for their review rounds', () => {
     const prompt = loadPrompt('scope-review/coverage', {
-      projectPaths: '[]', productDir: '.', specsDir: '.', steering: '[]', memoryPath: 'SCOPE_REVIEW.md',
+      projectPaths: '[]', productDir: '.', refinementPath: 'None', specsDir: '.', steering: '[]', memoryPath: 'SCOPE_REVIEW.md',
       incremental: false, used: 0, limit: 2, canPropose: true, outputPath: 'result.json',
     })
     const examples = [...prompt.matchAll(/```json\n([\s\S]+?)\n```/g)]

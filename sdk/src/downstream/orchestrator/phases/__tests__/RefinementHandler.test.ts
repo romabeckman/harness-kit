@@ -1,4 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { RefinementHandler } from '../RefinementHandler'
 import { Phase } from '../../types'
 import { ChainBuilder } from '../../ChainBuilder'
@@ -15,8 +18,10 @@ describe('RefinementHandler', () => {
   let handler: RefinementHandler
   let mockContext: any
   let mockFsm: any
+  let workspace: string
 
   beforeEach(() => {
+    workspace = mkdtempSync(join(tmpdir(), 'refinement-handler-'))
     mockFsm = {
       existScope: vi.fn().mockReturnValue(true),
       loadScope: vi.fn().mockReturnValue('Test scope text'),
@@ -26,13 +31,13 @@ describe('RefinementHandler', () => {
     }
 
     mockContext = {
-      workingDir: '/test/dir',
+      workingDir: workspace,
       fsm: mockFsm,
       config: {
         enableRefinement: true,
         projectPaths: ['/test/project'],
         scope: 'Test scope text',
-        productDir: '/test/dir/docs/product',
+        productDir: join(workspace, 'docs', 'product'),
       },
       invokeAgent: vi.fn().mockImplementation(async ({ phaseKey, prompt }) => {
         if (phaseKey === 'refinement_questions') {
@@ -49,6 +54,8 @@ describe('RefinementHandler', () => {
 
     handler = new RefinementHandler()
   })
+
+  afterEach(() => rmSync(workspace, { recursive: true, force: true }))
 
   it('passes through to Phase.BOOTSTRAP when enableRefinement is false', async () => {
     mockContext.config.enableRefinement = false
@@ -123,7 +130,7 @@ describe('RefinementHandler', () => {
     expect(questionsPrompt).toContain('CRITICAL: Do not narrate progress or emit interim status updates.')
 
     const consolidationPrompt = mockContext.invokeAgent.mock.calls[2][0].prompt as string
-    expect(consolidationPrompt).toContain('Create `REFINEMENT.md` at the exact path in <output_file>')
+    expect(consolidationPrompt).toContain('Create `PBB.md` at the exact temporary path in <output_file>')
     expect(consolidationPrompt).toContain('<skill_context>')
     expect(consolidationPrompt).toContain('harness-kit:pbb-design')
     expect(consolidationPrompt).toContain('CRITICAL: Do not narrate progress or emit interim status updates.')

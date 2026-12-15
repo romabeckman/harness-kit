@@ -237,7 +237,7 @@ export function formatRulesSection(rules?: string[]): string {
 }
 
 /**
- * Formats persisted setup decisions (from QUESTIONS.json) when REFINEMENT.md is active,
+ * Formats persisted setup decisions (from QUESTIONS.json) when refinement is active,
  * so Planning and Development share identical architectural constraints.
  */
 export function buildSetupDecisionsSection(

@@ -8,6 +8,7 @@ import { Phase } from '../../types'
 import { FileStateManager } from '../../../../infrastructure/file-state/FileStateManager'
 import type { AgentSession } from '../../../../infrastructure/agent-runner/types'
 import * as pbbContract from '../../utils/PbbContract'
+import { getPlanningSource } from '../../utils/PhaseFileUtils'
 import { refinementForPrompt, writeQuestionsForPrompt, writeRefinementForPrompt } from '../../../../../tests/fixtures/pbb-refinement'
 
 const { input, editor } = vi.hoisted(() => ({ input: vi.fn(), editor: vi.fn() }))
@@ -26,7 +27,7 @@ function createContext(refinement: (prompt: string) => string = refinementForPro
   const workingDir = mkdtempSync(join(tmpdir(), 'pbb-refinement-'))
   directories.push(workingDir)
   const productDir = join(workingDir, 'product')
-  const state = new FileStateManager({ productDir })
+  const state = new FileStateManager({ productDir, workingDir })
   vi.spyOn(state, 'saveRefinement')
   const invokeAgent = vi.fn().mockImplementation(async ({ phaseKey, prompt }) => {
     if (phaseKey === 'refinement_questions') {
@@ -45,6 +46,54 @@ function createContext(refinement: (prompt: string) => string = refinementForPro
 }
 
 describe('refinement publication', () => {
+  it('publishes the PBB at a generated unique-id path (max 20 chars) and resolves it from persisted bootstrap state on resume', async () => {
+    vi.mocked(input).mockResolvedValue('')
+    const context = createContext()
+    context.config.scope = '# Crie um jogo de tetris com html, css e js\n\nBuild a Tetris game.'
+
+    await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
+
+    const resumed = new FileStateManager({ productDir: context.config.productDir, workingDir: context.workingDir })
+    const pbbPath = resumed.loadBootstrapConfig().pbbPath
+    expect(pbbPath).toMatch(/^docs\/pbb\/[a-z0-9]+(?:-[a-z0-9]+)*\/PBB\.md$/)
+    const uniqueId = pbbPath!.split('/')[2]
+    expect(uniqueId.length).toBeLessThanOrEqual(20)
+    expect(uniqueId).not.toContain('tetris')
+    expect(resumed.loadRefinement()).toContain('PBB-Contract: 2')
+    expect(getPlanningSource({ ...context, fsm: resumed })).toMatchObject({
+      path: join(context.workingDir, ...pbbPath!.split('/')),
+      fileName: 'PBB.md',
+      isRefinement: true,
+    })
+    expect(existsSync(join(context.config.productDir, 'REFINEMENT.md'))).toBe(false)
+    context.invokeAgent.mockClear()
+    await expect(new RefinementHandler().handle(Phase.REFINEMENT, { ...context, fsm: resumed } as never)).resolves.toBe(Phase.BOOTSTRAP)
+    expect(context.invokeAgent).not.toHaveBeenCalled()
+
+    const second = new FileStateManager({ productDir: join(context.workingDir, 'product-2'), workingDir: context.workingDir })
+    second.saveRefinement('Another backlog', { scope: context.config.scope, config: context.config as never })
+    const secondPbbPath = second.loadBootstrapConfig().pbbPath
+    expect(secondPbbPath).toMatch(/^docs\/pbb\/[a-z0-9]+(?:-[a-z0-9]+)*\/PBB\.md$/)
+    expect(secondPbbPath!.split('/')[2].length).toBeLessThanOrEqual(20)
+    expect(secondPbbPath).not.toBe(pbbPath)
+    expect(resumed.loadRefinement()).toContain('PBB-Contract: 2')
+    expect(second.loadRefinement()).toBe('Another backlog')
+  })
+
+  it('omits the PBB path when refinement is disabled or the draft cannot be published', async () => {
+    vi.mocked(input).mockResolvedValue('')
+    for (const enabled of [false, true]) {
+      const context = createContext(() => '# Invalid draft')
+      context.config.enableRefinement = enabled
+      await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
+      context.fsm.ensureProductFiles()
+
+      const config = readFileSync(join(context.config.productDir, 'BOOTSTRAP-CONFIG.json'), 'utf-8')
+      expect(JSON.parse(config)).not.toHaveProperty('pbbPath')
+      expect(existsSync(join(context.workingDir, 'docs', 'pbb'))).toBe(false)
+    }
+  })
+
   it('injects the original scope into the agent placeholder when publishing', async () => {
     vi.mocked(input).mockResolvedValue('')
     const context = createContext(prompt => {
@@ -209,7 +258,7 @@ describe('refinement publication', () => {
     expect(input).toHaveBeenCalledTimes(2)
     expect(log.mock.calls.map(args => args.join(' ')).join('\n')).not.toContain(questions[1].question)
     expect(context.invokeAgent.mock.calls.filter(([args]) => args.phaseKey === 'refinement_consolidation')).toHaveLength(1)
-    const refinement = readFileSync(join(context.config.productDir, 'REFINEMENT.md'), 'utf8')
+    const refinement = context.fsm.loadRefinement()
     expect(refinement).toContain('Resolved answer: Remove filtering')
     expect(refinement).not.toContain('### PBI02')
   })
@@ -223,10 +272,9 @@ describe('refinement publication', () => {
     await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
     expect(context.fsm.loadRefinement()).not.toContain('Use Fastify')
 
-    const resumedState = new FileStateManager({ productDir: context.config.productDir })
+    const resumedState = new FileStateManager({ productDir: context.config.productDir, workingDir: context.workingDir })
     const feature = { id: 'F001', title: 'Levels', domain: 'courses', dependencies: [], status: 'IN_PROGRESS' }
     vi.spyOn(resumedState, 'loadBacklog').mockReturnValue([feature] as never)
-    vi.spyOn(resumedState, 'loadBootstrapConfig').mockReturnValue({ steeringRules: [] } as never)
     vi.spyOn(resumedState, 'saveBootstrapConfig').mockImplementation(() => {})
     vi.spyOn(resumedState, 'loadDevelopmentState').mockReturnValue([])
     vi.spyOn(resumedState, 'appendTasks').mockImplementation(() => {})
@@ -243,6 +291,10 @@ describe('refinement publication', () => {
       getDeveloperSession: () => reuseSession ? { id: 'session' } : undefined,
     } as never)
     const prompt = invokeAgent.mock.calls[0][0].prompt as string
+    const pbbPath = resumedState.loadBootstrapConfig().pbbPath!
+    expect(pbbPath).toMatch(/^docs\/pbb\/[a-z0-9]+(?:-[a-z0-9]+)*\/PBB\.md$/)
+    expect(pbbPath.split('/')[2].length).toBeLessThanOrEqual(20)
+    expect(prompt).toContain(join(...pbbPath.split('/')))
     const decisions = JSON.parse(prompt.match(/^<setup_decisions>\s*([\s\S]*?)\s*<\/setup_decisions>/m)![1])
     expect(decisions).toMatchObject([{
       id: 5, recommendation: 'Express', answer: 'Use Fastify', answeredBy: 'human', status: 'Human validated',
@@ -279,18 +331,19 @@ describe('refinement publication', () => {
     let candidate = ''
     let draftPath = ''
     const context = createContext(prompt => {
-      const path = join(context.config.productDir, 'REFINEMENT.md')
       draftPath = prompt.match(/<output_file>\n([^\n]+)\n<\/output_file>/)![1]
-      expect(draftPath).not.toBe(path)
-      expect(existsSync(path)).toBe(false)
+      expect(existsSync(join(context.workingDir, 'docs', 'pbb'))).toBe(false)
       expect(readFileSync(join(context.config.productDir, 'QUESTIONS.json'), 'utf8')).toBe('[]')
       candidate = refinementForPrompt(prompt)
       return candidate
     })
     await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
-    expect(context.fsm.saveRefinement).toHaveBeenCalledExactlyOnceWith(candidate.replace('<!-- ORIGINAL_SCOPE -->', '\nOriginal scope:\n\n```\nScope\n```'))
+    expect(context.fsm.saveRefinement).toHaveBeenCalledExactlyOnceWith(
+      candidate.replace('<!-- ORIGINAL_SCOPE -->', '\nOriginal scope:\n\n```\nScope\n```'),
+      { scope: 'Scope', config: context.config },
+    )
     expect(existsSync(draftPath)).toBe(false)
-    expect(readFileSync(join(context.config.productDir, 'REFINEMENT.md'), 'utf8')).toBe(candidate.replace('<!-- ORIGINAL_SCOPE -->', '\nOriginal scope:\n\n```\nScope\n```'))
+    expect(readFileSync(context.fsm.getRefinementPath(), 'utf8')).toBe(candidate.replace('<!-- ORIGINAL_SCOPE -->', '\nOriginal scope:\n\n```\nScope\n```'))
   })
 
   it('rejects duplicate numeric question IDs instead of conflating decisions', async () => {
@@ -339,7 +392,7 @@ describe('refinement publication', () => {
     },
   )
 
-  it('ignores returned Markdown when the agent does not write REFINEMENT.md', async () => {
+  it('ignores returned Markdown when the agent does not write the staged PBB', async () => {
     vi.mocked(input).mockResolvedValue('')
     const context = createContext()
     context.invokeAgent.mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, []))

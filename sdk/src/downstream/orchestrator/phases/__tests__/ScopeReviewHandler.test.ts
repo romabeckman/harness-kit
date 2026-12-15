@@ -32,7 +32,7 @@ describe('ScopeReviewHandler', () => {
 
   beforeEach(() => {
     productDir = mkdtempSync(join(tmpdir(), 'scope-review-'))
-    fsm = new FileStateManager({ productDir })
+    fsm = new FileStateManager({ productDir, workingDir: productDir })
     fsm.ensureProductFiles()
     const config = fsm.loadBootstrapConfig()
     config.currentPhase = Phase.SCOPE_REVIEW
@@ -62,6 +62,19 @@ describe('ScopeReviewHandler', () => {
 
     expect(fsm.readBacklogMarkdown()).toBe(starting)
     expect(readdirSync(productDir)).not.toContain('SCOPE_REVIEW.md')
+  })
+
+  it('passes the registered PBB to scope review and preserves its path in bootstrap state', async () => {
+    writeMemory = false
+    result = { status: 'COMPLETE', features: [] }
+    fsm.saveRefinement('# Approved backlog', { scope: '# Reports', config: context.config })
+
+    await expect(handler.handle(Phase.SCOPE_REVIEW, context)).resolves.toBe(Phase.DEPLOY)
+
+    const pbbPath = fsm.loadBootstrapConfig().pbbPath
+    expect(pbbPath).toMatch(/^docs\/pbb\/[a-z0-9]+(?:-[a-z0-9]+)*\/PBB\.md$/)
+    expect(pbbPath!.split('/')[2].length).toBeLessThanOrEqual(20)
+    expect(invokeAgent.mock.calls[0][0].prompt).toContain(`Active refinement: ${join(productDir, ...pbbPath!.split('/'))}`)
   })
 
   it('requires review memory to record a proven gap before publishing corrections', async () => {

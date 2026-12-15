@@ -1,8 +1,10 @@
 <skill_context>
 Invoke the `harness-kit:pbb-design` skill before starting.
 Mode: autonomous consolidation preserving the provenance of each refinement answer.
-Create `REFINEMENT.md` at the exact path in <output_file>. Write the complete
-PBB document to that file and omit the document from your response.
+Create `PBB.md` at the exact temporary path in <output_file>. Write the complete
+PBB as one file and omit the document from your response. The SDK validates this
+draft and publishes it under `docs/pbb/{unique-id}/`. The SDK assigns the unique
+name and owns all writes to that directory and to `BOOTSTRAP-CONFIG.json`.
 </skill_context>
 
 <objective>

@@ -29,6 +29,9 @@ export class BootstrapConfigParser {
         completedCycles: raw.cycleCounter.completedCycles,
       },
     }
+    if (typeof raw.pbbPath === 'string' && /^docs\/pbb\/[a-z0-9]+(?:-[a-z0-9]+)*\/PBB\.md$/.test(raw.pbbPath)) {
+      result.pbbPath = raw.pbbPath
+    }
     const review = raw.scopeReview
     if (Number.isSafeInteger(review?.appliedReworks) && review.appliedReworks >= 0 &&
         Number.isSafeInteger(review.limit) && review.limit >= 0) {

@@ -31,7 +31,7 @@ describe('RefinementHandler', () => {
     mockContext = {
       workingDir,
       config: { enableRefinement: true, scope: 'Test scope' },
-      fsm: new FileStateManager({ productDir: join(workingDir, 'docs', 'product') }),
+      fsm: new FileStateManager({ productDir: join(workingDir, 'docs', 'product'), workingDir }),
       invokeAgent: vi.fn().mockImplementation(async ({ phaseKey, prompt }) => {
         if (phaseKey === 'refinement_questions') {
           writeQuestionsForPrompt(prompt, prompt.includes('<follow_up>') ? [] : questions)
