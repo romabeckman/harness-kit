@@ -229,6 +229,19 @@ describe('refinement publication', () => {
     expect(context.fsm.loadRefinement()).toContain(`Resolved answer: ${serialized}`)
   })
 
+  it('records a question without a category as business evidence', async () => {
+    vi.mocked(input).mockResolvedValue('')
+    const context = createContext()
+    context.invokeAgent.mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, [
+      { id: 1, question: 'What applies?', recommendation: 'Default', context: 'Scope' },
+    ]))
+
+    await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
+
+    const evidence = JSON.parse(readFileSync(join(context.config.productDir, 'QUESTIONS.json'), 'utf8'))
+    expect(evidence).toEqual([expect.objectContaining({ id: 1, category: 'business' })])
+  })
+
   it('asks for a single follow-up question again when the agent returns several, and keeps the rest pending', async () => {
     vi.mocked(input).mockResolvedValue('')
     const context = createContext()
@@ -236,16 +249,15 @@ describe('refinement publication', () => {
     context.invokeAgent
       .mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, [question(1, 'First?')]))
       .mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, [question(2, 'Second?'), question(3, 'Third?')]))
-      .mockImplementationOnce(async ({ prompt }) => {
-        expect(prompt).toContain('Write exactly one question')
-        writeQuestionsForPrompt(prompt, [question(2, 'Second?')])
-      })
+      .mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, [question(2, 'Second?')]))
       .mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, []))
 
     await expect(new RefinementHandler().handle(Phase.REFINEMENT, context as never)).resolves.toBe(Phase.BOOTSTRAP)
 
     const discovery = context.invokeAgent.mock.calls.filter(([args]) => args.phaseKey === 'refinement_questions')
     expect(discovery).toHaveLength(4)
+    expect(discovery[2][0].prompt).toContain('with exactly one question')
+    expect(discovery[2][0].prompt).toContain(discovery[1][0].prompt)
     expect(input).toHaveBeenCalledWith(expect.objectContaining({ default: 'R2' }))
   })
 

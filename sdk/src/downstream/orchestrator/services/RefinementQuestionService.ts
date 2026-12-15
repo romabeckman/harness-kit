@@ -36,7 +36,7 @@ export class RefinementQuestionService {
         question: question.question,
         recommendation: question.recommendation,
         ...(question.context.trim() ? { context: question.context } : {}),
-        ...(question.category ? { category: question.category } : {}),
+        category: question.category ?? 'business',
         answer: command ? 'Unresolved' : (answer.trim() ? answer : question.recommendation),
         ...(command?.[2]?.trim() ? { humanStatement: command[2] } : {}),
         answeredBy: command ? 'unresolved' : 'human',
