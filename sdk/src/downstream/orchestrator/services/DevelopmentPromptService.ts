@@ -36,8 +36,7 @@ export class DevelopmentPromptService {
     const planningSourceRef = planningSource.exists
       ? [
           `<planning_source_ref label="${planningSource.label}">`,
-          ...(planningSource.paths.length > 1 ? ['Read all files:'] : []),
-          ...planningSource.paths.map(p => `Read file: \`${p}\``),
+          `Read file: \`${planningSource.path}\``,
           `</planning_source_ref>`,
         ]
       : []
@@ -77,7 +76,7 @@ export class DevelopmentPromptService {
       featureId: payload.featureId,
       featureTitle: payload.featureTitle,
       label: planningSource.label,
-      path: planningSource.paths.length > 0 ? planningSource.paths.join(', ') : planningSource.path,
+      path: planningSource.path,
       workingDir,
       specFilesAnchor,
       projectPathsList: formatProjectPathsList(payload.projectPaths),

@@ -226,19 +226,16 @@ describe('PhaseFileUtils', () => {
         fileName: 'REFINEMENT.md',
         isRefinement: true,
         label: 'Refinement',
-        paths: [join(tmpDir, 'docs', 'product', 'REFINEMENT.md')],
       })
       expect(fsm.loadScope).not.toHaveBeenCalled()
     })
 
-    it('includes all refinement paths when getRefinementPaths returns multiple documents', () => {
-      const pbbDir = join(tmpDir, 'docs', 'pbb', 'abc')
-      const allPaths = [join(pbbDir, 'PBB.md'), join(pbbDir, 'context.md'), join(pbbDir, 'flows', 'FL01.md')]
+    it('exposes only the PBB entry when the refinement is a multi-document package', () => {
+      const entry = join(tmpDir, 'docs', 'pbb', 'abc', 'PBB.md')
       const fsm = {
         existRefinement: vi.fn().mockReturnValue(true),
         loadRefinement: vi.fn().mockReturnValue('# PBB'),
-        getRefinementPath: vi.fn().mockReturnValue(allPaths[0]),
-        getRefinementPaths: vi.fn().mockReturnValue(allPaths),
+        getRefinementPath: vi.fn().mockReturnValue(entry),
         existScope: vi.fn().mockReturnValue(true),
         loadScope: vi.fn(),
       }
@@ -249,7 +246,9 @@ describe('PhaseFileUtils', () => {
         fsm,
       } as any)
 
-      expect(source.paths).toEqual(allPaths)
+      expect(source.path).toBe(entry)
+      expect(source.fileName).toBe('PBB.md')
+      expect(source).not.toHaveProperty('paths')
     })
 
     it('selects SCOPE.md when refinement does not exist', () => {

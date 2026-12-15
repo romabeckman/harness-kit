@@ -225,25 +225,18 @@ export interface PlanningSource {
   isRefinement: boolean
   label: 'Scope' | 'Refinement'
   path: string
-  paths: string[]
 }
 
-/** Resolves the only business context document that a phase may consume. */
+/** Resolves the only business context document that a phase may consume. The PBB entry point indexes any linked documents. */
 export function getPlanningSource(context: {
   config?: { productDir?: string }
   workingDir?: string
-  fsm: Pick<IFileStateManager, 'existRefinement' | 'loadRefinement' | 'getRefinementPath' | 'getRefinementPaths' | 'existScope' | 'loadScope'>
+  fsm: Pick<IFileStateManager, 'existRefinement' | 'loadRefinement' | 'getRefinementPath' | 'existScope' | 'loadScope'>
 }): PlanningSource {
   const isRefinement = context.fsm.existRefinement()
   const exists = isRefinement || context.fsm.existScope()
   const path = (isRefinement ? context.fsm.getRefinementPath?.() : undefined)
     ?? join(getProductDir(context), isRefinement ? 'REFINEMENT.md' : 'SCOPE.md')
-  const refinementPaths = isRefinement ? context.fsm.getRefinementPaths?.() : undefined
-  const paths = isRefinement
-    ? (refinementPaths && refinementPaths.length > 0 ? refinementPaths : [path])
-    : exists
-      ? [path]
-      : []
 
   return {
     content: isRefinement
@@ -256,19 +249,7 @@ export function getPlanningSource(context: {
     isRefinement,
     label: isRefinement ? 'Refinement' : 'Scope',
     path,
-    paths,
   }
-}
-
-/** Formats companion-aware PBB document references when multiple PBB files exist. */
-export function formatPbbDocumentsSection(paths: string[]): string[] {
-  if (paths.length <= 1) return []
-  return [
-    '<pbb_documents>',
-    'Read all PBB documents in this package:',
-    ...paths.map(p => `- \`${p}\``),
-    '</pbb_documents>',
-  ]
 }
 
 /** Resolves the domain specs directory under a working directory. */

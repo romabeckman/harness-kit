@@ -203,10 +203,7 @@ export class PlanningHandler extends AbstractPhaseHandler {
       id: feature.id,
       domain: feature.domain,
       objectives: feature.objectives ? ['Objectives: ' + feature.objectives] : [],
-      planningSourcePath: (() => {
-        const source = getPlanningSource(context)
-        return source.paths.length > 1 ? source.paths.join(', ') : source.path
-      })(),
+      planningSourcePath: getPlanningSource(context).path,
       dependenciesText: formatFeatureDependencies(context.fsm.loadBacklog(), feature),
     }),
     });

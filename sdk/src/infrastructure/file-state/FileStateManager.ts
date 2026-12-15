@@ -32,7 +32,6 @@ export interface IFileStateManager {
   loadRefinement(): string
   existRefinement(): boolean
   getRefinementPath?(): string
-  getRefinementPaths?(): string[]
   saveRefinementEvidence(evidence: RefinementEvidence[]): void
   loadSetupDecisions(): RefinementEvidence[]
 
@@ -202,30 +201,6 @@ export class FileStateManager implements IFileStateManager {
     const path = this.existBootstrapConfig() ? this.loadBootstrapConfig().pbbPath : undefined
     const pbb = path && join(this.workingDir, path)
     return pbb && existsSync(pbb) ? pbb : join(this.productDir, 'REFINEMENT.md')
-  }
-
-  getRefinementPaths(): string[] {
-    const entry = this.getRefinementPath()
-    if (!existsSync(entry)) return []
-    const pbbPath = this.existBootstrapConfig() ? this.loadBootstrapConfig().pbbPath : undefined
-    const pbbEntry = pbbPath && join(this.workingDir, pbbPath)
-    if (!pbbEntry || !existsSync(pbbEntry)) {
-      return [entry]
-    }
-    const packageDir = dirname(pbbEntry)
-    const collected: string[] = []
-    const walk = (dir: string): void => {
-      for (const item of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-        const full = join(dir, item.name)
-        if (item.isDirectory()) {
-          walk(full)
-        } else if (item.isFile() && full !== pbbEntry) {
-          collected.push(full)
-        }
-      }
-    }
-    walk(packageDir)
-    return [pbbEntry, ...collected]
   }
 
   // ─── Bootstrap ────────────────────────────────────────────────────────────

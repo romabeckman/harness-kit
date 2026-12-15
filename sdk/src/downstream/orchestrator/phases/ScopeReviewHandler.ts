@@ -55,7 +55,7 @@ export class ScopeReviewHandler extends AbstractPhaseHandler {
           projectPaths: JSON.stringify(context.config.projectPaths),
           productDir,
           refinementPath: fsm.existRefinement()
-            ? (fsm.getRefinementPaths?.() ?? [fsm.getRefinementPath?.() ?? join(productDir, 'REFINEMENT.md')]).join(', ')
+            ? (fsm.getRefinementPath?.() ?? join(productDir, 'REFINEMENT.md'))
             : 'None',
           specsDir: join(context.workingDir, 'docs', 'specs'),
           steering: JSON.stringify(config.steeringRules?.user ?? []),

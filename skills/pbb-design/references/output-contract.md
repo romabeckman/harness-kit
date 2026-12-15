@@ -147,7 +147,7 @@ Never renumber unrelated records when moving or splitting content.
 Under `## 1. Product`, the index lists each companion file once with a one-line
 purpose. Keep the explanations short and do not repeat the file's content.
 
-```markdown
+```md
 **Reading guide**
 Start with the Product Backlog (section 6). Each PBI links to its journey and details.
 

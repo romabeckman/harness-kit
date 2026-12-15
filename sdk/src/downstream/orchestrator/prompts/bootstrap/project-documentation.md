@@ -10,8 +10,8 @@ Use the implementation scope as planning context and distinguish planned
 work from behavior supported by current evidence.
 
 Proceed without approval prompts and return the skill's final outcome,
-including blockers or remaining coverage gaps per project. Read all referenced
-files when `<scope_ref>` or `<pbb_documents>` is present.
+including blockers or remaining coverage gaps per project. When `<scope_ref>`
+is present, read the referenced PBB.md and follow its index to any linked document you need.
 {{*scopeSection}}
 
 <projects_missing_docs>

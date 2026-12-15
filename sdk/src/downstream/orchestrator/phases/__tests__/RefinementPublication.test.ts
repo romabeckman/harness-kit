@@ -436,11 +436,7 @@ describe('refinement publication', () => {
     const packageDir = dirname(join(context.workingDir, ...pbbPath.split('/')))
     expect(readFileSync(join(packageDir, 'context.md'), 'utf8')).toBe('# Context\nBoundaries here.')
     expect(readFileSync(join(packageDir, 'flows', 'FL01.md'), 'utf8')).toBe('# Flow FL01\nSteps here.')
-    expect(context.fsm.getRefinementPaths()).toEqual([
-      join(packageDir, 'PBB.md'),
-      join(packageDir, 'context.md'),
-      join(packageDir, 'flows', 'FL01.md'),
-    ])
+    expect(context.fsm.getRefinementPath()).toBe(join(packageDir, 'PBB.md'))
   })
 
   it('rejects companion file path traversal outside the PBB package directory', () => {

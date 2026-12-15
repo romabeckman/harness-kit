@@ -1,6 +1,6 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FileStateManager } from '../../../../infrastructure/file-state/FileStateManager'
 import { Phase } from '../../types'
@@ -35,13 +35,23 @@ function setupMultiDocPbb() {
     ],
   })
 
-  const paths = fsm.getRefinementPaths()
-  return { workingDir, productDir, projectDir, fsm, paths }
+  const entry = fsm.getRefinementPath()
+  const packageDir = dirname(entry)
+  const companions = [join(packageDir, 'context.md'), join(packageDir, 'flows', 'FL01.md')]
+  return { workingDir, productDir, projectDir, fsm, entry, companions }
 }
 
-describe('multi-document PBB paths in prompts', () => {
-  it('passes all PBB document paths without inlining companion contents in BootstrapHandler prompts', async () => {
-    const { workingDir, productDir, projectDir, fsm, paths } = setupMultiDocPbb()
+/** The prompt must carry or indicate the PBB entry only; companion paths and bodies stay out. */
+function expectEntryOnly(prompt: string, entry: string, companions: string[]) {
+  expect(prompt.includes(entry) || prompt.includes('# PBB Entry')).toBe(true)
+  for (const companion of companions) expect(prompt).not.toContain(companion)
+  expect(prompt).not.toContain('COMPANION_CONTEXT_BODY_DO_NOT_INLINE')
+  expect(prompt).not.toContain('COMPANION_FLOW_BODY_DO_NOT_INLINE')
+}
+
+describe('PBB entry point in prompts', () => {
+  it('passes only the PBB entry to BootstrapHandler prompts', async () => {
+    const { workingDir, productDir, projectDir, fsm, entry, companions } = setupMultiDocPbb()
     const prompts: string[] = []
     const context = {
       workingDir,
@@ -63,15 +73,11 @@ describe('multi-document PBB paths in prompts', () => {
     await new BootstrapHandler().handle(Phase.BOOTSTRAP, context as never)
 
     expect(prompts).toHaveLength(2)
-    for (const prompt of prompts) {
-      for (const p of paths) expect(prompt).toContain(p)
-      expect(prompt).not.toContain('COMPANION_CONTEXT_BODY_DO_NOT_INLINE')
-      expect(prompt).not.toContain('COMPANION_FLOW_BODY_DO_NOT_INLINE')
-    }
+    for (const prompt of prompts) expectEntryOnly(prompt, entry, companions)
   })
 
-  it('passes all PBB document paths without inlining companion contents in PlanningPromptService and PlanningHandler', async () => {
-    const { workingDir, productDir, projectDir, fsm, paths } = setupMultiDocPbb()
+  it('passes only the PBB entry to PlanningPromptService and PlanningHandler', async () => {
+    const { workingDir, productDir, projectDir, fsm, entry, companions } = setupMultiDocPbb()
     const feature = {
       id: 'F001',
       title: 'Feature',
@@ -100,9 +106,7 @@ describe('multi-document PBB paths in prompts', () => {
       getPlanningSource(planningContext),
     )
 
-    for (const p of paths) expect(planningPrompt).toContain(p)
-    expect(planningPrompt).not.toContain('COMPANION_CONTEXT_BODY_DO_NOT_INLINE')
-    expect(planningPrompt).not.toContain('COMPANION_FLOW_BODY_DO_NOT_INLINE')
+    expectEntryOnly(planningPrompt, entry, companions)
 
     const invokeAgent = vi.fn().mockResolvedValue({ success: true })
     await (new PlanningHandler() as any).recoverTasksViaAgent(feature, {
@@ -112,11 +116,12 @@ describe('multi-document PBB paths in prompts', () => {
       invokeAgent,
     })
     const recoverPrompt = invokeAgent.mock.calls[0][0].prompt as string
-    for (const p of paths) expect(recoverPrompt).toContain(p)
+    expect(recoverPrompt).toContain(entry)
+    for (const companion of companions) expect(recoverPrompt).not.toContain(companion)
   })
 
-  it('passes all PBB document paths in ScopeReviewHandler prompt', async () => {
-    const { workingDir, productDir, projectDir, fsm, paths } = setupMultiDocPbb()
+  it('passes only the PBB entry to the ScopeReviewHandler prompt', async () => {
+    const { workingDir, productDir, projectDir, fsm, entry, companions } = setupMultiDocPbb()
     writeFileSync(
       join(productDir, 'BACKLOG.md'),
       '| ID | Title | Objectives | Domain | Agent | Priority | Dependencies | Reworks | Score (TL) | Score (Adv) | Status |\n|---|---|---|---|---|---|---|---|---|---|---|\n| F001 | Feature | Obj | core | backend | HIGH | None | 0 | 90 | 90 | COMPLETED |\n',
@@ -138,13 +143,14 @@ describe('multi-document PBB paths in prompts', () => {
 
     await new ScopeReviewHandler().handle(Phase.SCOPE_REVIEW, context as never)
 
-    for (const p of paths) expect(capturedPrompt).toContain(p)
+    expect(capturedPrompt).toContain(entry)
+    for (const companion of companions) expect(capturedPrompt).not.toContain(companion)
     expect(capturedPrompt).not.toContain('COMPANION_CONTEXT_BODY_DO_NOT_INLINE')
     expect(capturedPrompt).not.toContain('COMPANION_FLOW_BODY_DO_NOT_INLINE')
   })
 
-  it('passes all PBB document paths in DevelopmentPromptService prompts', () => {
-    const { workingDir, productDir, projectDir, fsm, paths } = setupMultiDocPbb()
+  it('passes only the PBB entry to DevelopmentPromptService prompts', () => {
+    const { workingDir, productDir, projectDir, fsm, entry, companions } = setupMultiDocPbb()
     const service = new DevelopmentPromptService()
     const payload = {
       featureId: 'F001',
@@ -166,7 +172,8 @@ describe('multi-document PBB paths in prompts', () => {
       service.buildStandaloneReworkPrompt(payload, context),
       service.buildContinuationReworkPrompt(payload, context),
     ]) {
-      for (const p of paths) expect(prompt).toContain(p)
+      expect(prompt).toContain(entry)
+      for (const companion of companions) expect(prompt).not.toContain(companion)
       expect(prompt).not.toContain('COMPANION_CONTEXT_BODY_DO_NOT_INLINE')
       expect(prompt).not.toContain('COMPANION_FLOW_BODY_DO_NOT_INLINE')
     }

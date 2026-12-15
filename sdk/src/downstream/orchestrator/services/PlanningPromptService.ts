@@ -3,7 +3,7 @@ import type { PlanningPayload } from '../../context-assembler/types'
 import type { Feature } from '../../../infrastructure/file-state/types'
 import type { Reviewontext } from '../phases/AbstractPhaseHandler'
 import { Complexity } from '../types'
-import { formatPbbDocumentsSection, type PlanningSource } from '../utils/PhaseFileUtils'
+import type { PlanningSource } from '../utils/PhaseFileUtils'
 import {
   buildComplexityRules,
   buildDocsOrientationSection,
@@ -57,17 +57,14 @@ export class PlanningPromptService {
         : [],
       setupDecisionsSection: buildSetupDecisionsSection(planningSource.isRefinement, () => context.fsm.loadSetupDecisions?.() ?? []),
       scopeFilePath,
-      scopeSection: [
-        ...inlineOrReference(
-          'scope',
-          payload.scope.trim(),
-          planningSource.path,
-          'markdown',
-          'always',
-          context.config.agentRunner,
-        ),
-        ...formatPbbDocumentsSection(planningSource.paths),
-      ],
+      scopeSection: inlineOrReference(
+        'scope',
+        payload.scope.trim(),
+        planningSource.path,
+        'markdown',
+        'always',
+        context.config.agentRunner,
+      ),
       id: feature.id,
       featureTitle: payload.featureTitle,
       objectives: feature.objectives ? ['Objectives: ' + feature.objectives, 'Use these objectives in the tactical design and test scenarios.'] : [],
