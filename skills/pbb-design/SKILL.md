@@ -182,7 +182,8 @@ when the scope already supplies the necessary decisions.
 
 In both modes, save all PBB documents under `docs/pbb/{unique-id}/` relative
 to the project root. `{unique-id}` is a unique, descriptive directory name
-derived from the backlog's scope. Save the entry document as
+derived from the backlog's scope. It must not exceed 20 characters, counting
+hyphens. Save the entry document as
 `docs/pbb/{unique-id}/PBB.md` and keep any companion files in that directory.
 
 1. Check existing packages under `docs/pbb/`. When revising the same backlog,
@@ -192,11 +193,14 @@ derived from the backlog's scope. Save the entry document as
    ASCII, remove accents, and replace runs of spaces or punctuation with a
    single hyphen. Keep only letters `a-z`, digits `0-9`, and hyphens, and trim
    leading and trailing hyphens. For example, `Course Catalog` becomes
-   `course-catalog`.
+   `course-catalog`. Truncate the name at a word boundary so the result is at
+   most 20 characters, and trim any trailing hyphen left by the truncation.
 3. If the name is taken by a different backlog, add a meaningful scope
-   qualifier, such as `course-catalog-mobile`. If that name is also taken,
-   append the first available numeric suffix starting at `-2`. Confirm the
-   chosen name is unused under `docs/pbb/` before creating the directory.
+   qualifier, such as `course-catalog-app`. If that name is also taken,
+   append the first available numeric suffix starting at `-2`. Shorten the base
+   name as needed so the final `{unique-id}`, including the qualifier or
+   suffix, stays within 20 characters. Confirm the chosen name is unused under
+   `docs/pbb/` before creating the directory.
 
 ## Document layout
 
