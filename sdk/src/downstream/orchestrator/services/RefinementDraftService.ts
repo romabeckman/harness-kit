@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { PbbPackage } from '../../../infrastructure/file-state/FileStateManager'
 import type { Reviewontext } from '../phases/AbstractPhaseHandler'
+import { PbbEvidenceAligner } from '../utils/PbbEvidenceAligner'
 import { validatePbbContract, type RefinementEvidence } from '../utils/PbbContract'
 import { getProductDir } from '../utils/PhaseFileUtils'
 import { buildDocsOrientationSection, inlineOrReference } from '../utils/PromptHelpers'
@@ -10,6 +11,8 @@ import { loadPrompt } from '../utils/PromptTemplate'
 const SCOPE_PLACEHOLDER = '<!-- ORIGINAL_SCOPE -->'
 
 export class RefinementDraftService {
+  private readonly aligner = new PbbEvidenceAligner()
+
   async publishRefinementDraft(
     context: Reviewontext,
     scope: string,
@@ -107,7 +110,7 @@ export class RefinementDraftService {
   private readDraft(path: string, evidence: RefinementEvidence[]): { content: string; issues: string[] } | undefined {
     if (!existsSync(path)) return undefined
     try {
-      const content = readFileSync(path, 'utf8')
+      const content = this.aligner.align(readFileSync(path, 'utf8'), evidence)
       const issues = validatePbbContract(content, evidence)
       const placeholders = content.match(new RegExp(SCOPE_PLACEHOLDER, 'g')) ?? []
       if (placeholders.length !== 1 || !new RegExp(`^# [^\\r\\n]+\\r?\\n\\s*${SCOPE_PLACEHOLDER}\\s*\\r?\\n`, 'm').test(content)) {

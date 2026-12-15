@@ -149,19 +149,19 @@ describe('refinement publication', () => {
   it.each([
     { session: { id: 'consolidation-session' } },
     { session: undefined },
-  ])('repairs a divergent draft and preserves decisions with consolidation session $session', async ({ session }) => {
+  ])('repairs an incomplete draft and preserves decisions with consolidation session $session', async ({ session }) => {
     vi.mocked(input).mockResolvedValue('').mockResolvedValueOnce('Keep both views')
     let corrected = ''
     const context = createContext(prompt => {
       expect(context.fsm.existRefinement()).toBe(false)
       const candidate = refinementForPrompt(prompt)
       if (prompt.includes('<validation_issues>')) {
-        expect(prompt).toContain('Q01: Resolved answer differs from refinement evidence')
+        expect(prompt).toContain('Q01: missing Impact')
         expect(prompt).toContain('"answer": "Keep both views"')
         corrected = candidate
         return candidate
       }
-      return candidate.replace('Resolved answer: Keep both views', 'Resolved answer: Use one view')
+      return candidate.replace(/^Impact: .*\n/m, '')
     }, session)
     context.invokeAgent.mockImplementationOnce(async ({ prompt }) => {
       writeQuestionsForPrompt(prompt, [
@@ -227,6 +227,22 @@ describe('refinement publication', () => {
     await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
     expect(editor).toHaveBeenCalledTimes(multiline ? 1 : 0)
     expect(context.fsm.loadRefinement()).toContain(`Resolved answer: ${serialized}`)
+  })
+
+  it('publishes a draft whose recorded question fields the agent paraphrased, without a correction pass', async () => {
+    vi.mocked(input).mockResolvedValue('')
+    const context = createContext(prompt => refinementForPrompt(prompt)
+      .replace(/^Rationale: .*$/m, 'Rationale: Paraphrased by the agent.'))
+    context.invokeAgent.mockImplementationOnce(async ({ prompt }) => writeQuestionsForPrompt(prompt, [
+      { id: 1, question: 'What applies?', recommendation: 'Default', context: 'Scope' },
+    ]))
+
+    await expect(new RefinementHandler().handle(Phase.REFINEMENT, context as never)).resolves.toBe(Phase.BOOTSTRAP)
+
+    expect(context.fsm.loadBootstrapConfig().pbbPath).toMatch(/^docs\/pbb\/[a-f0-9]{20}\/PBB\.md$/)
+    expect(context.fsm.loadRefinement()).toContain('Rationale: Scope')
+    expect(context.fsm.loadRefinement()).not.toContain('Paraphrased by the agent.')
+    expect(context.invokeAgent.mock.calls.filter(([args]) => args.phaseKey === 'refinement_consolidation')).toHaveLength(1)
   })
 
   it('recomputes pending questions and publishes the refinement before advancing directly to Bootstrap', async () => {
