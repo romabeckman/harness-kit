@@ -2,7 +2,8 @@
 
 ## Structure
 
-Produce one Markdown document with the nine headings below in order.
+Produce one entry document with the nine headings below in order. Apply the
+extended template below in both standalone and multi-document layouts.
 
 1. `## 1. Product`
 2. `## 2. Problems`
@@ -90,6 +91,164 @@ The mode of a new invocation has no effect on existing answer provenance.
 When a new decision replaces an earlier recorded decision, use
 `Supersedes` with the earlier `Qxx` IDs, preserve their history, and update
 `Affects` and `Decision refs` to reflect the current effects.
+
+## Extended template and document ownership
+
+### Choose a layout before drafting
+
+Use a single document when the behavior, decisions and evidence remain easy
+to follow together or the caller explicitly requires one output. Use linked
+documents when independent journeys, multiple roles with prerequisites,
+shared rules, substantial decision history or multiple delivery targets
+would otherwise force omission or repetition. Explain the choice briefly.
+Do not split solely by length or create empty files.
+
+Keep the requested filename as the entry point. For a new package use
+`PBB.md`. Put companions in a sibling directory named after the entry stem,
+for example `PBB/flows/`. Reuse existing paths on revision. Suggested roles:
+
+| Owner | Content |
+| --- | --- |
+| PBB.md | Nine sections, complete core records, navigation and global priorities |
+| PBB/context.md | Boundaries, vocabulary, actors, responsibilities and success signals |
+| PBB/flows/FL01.md | One journey with steps, dependencies, states and alternatives |
+| PBB/rules.md | Shared conditions, exceptions, precedence and consequences |
+| PBB/details/FN01.md | Item-specific scenarios, artifacts and acceptance criteria |
+| PBB/decisions.md | Supporting excerpts, option history and change impact beyond the core Q records |
+| PBB/coverage.md | Derived map from material source statements to owners and checks |
+
+Use one authoritative location per fact. Keep required core fields in the
+entry file. A link alone cannot replace an outcome, decision or source.
+Group related detail by responsibility. Merge small companion roles when
+appropriate. In standalone mode place context under Product, journey and
+rule tables under Functionalities, item details under each PBI, coverage
+after the traceability table and evidence under its question. Use bold
+captions and tables so the nine headings and field parser remain intact.
+Keep the minimal example below as a syntax illustration only.
+
+Under Product provide a short reading guide. Each PBI links directly to
+its applicable details and each detail names its parent IDs. Use relative
+Markdown links and stable anchors, e.g. `<a id="fl01"></a>` with
+`[FL01](PBB/flows/FL01.md#fl01)`. Scope all IDs to the package. Reserve
+FL for flows, ST for steps, BR for rules, AC for acceptance scenarios and
+EV for evidence fragments. Keep these IDs outside typed core fields such
+as Basis and Decision refs. Use the original S, Q and A IDs there.
+Never renumber unrelated records when moving or splitting content.
+
+### Capture evidence before reducing it to backlog items
+
+For each material statement record its source and recoverable passage,
+speaker, status, requirement or exclusion, qualifiers and affected IDs.
+Preserve the requested values, names, units, defaults, allowed alternatives,
+examples and negatives. Inaccessible sources need sufficient excerpts to
+recover the meaning. Redact secrets and unrelated personal data.
+For a short answer such as "D", retain the original option wording and
+the user's exact answer separately. Record additions and exceptions in the
+same turn individually. Preserve the previous answer and its replacement.
+Distinguish user-confirmed behavior, proposals, unknowns, explicit exclusions
+and superseded statements. Never infer approval for a suggested number,
+file layout or example from approval of a broader approach.
+
+### Functional detail template
+
+Apply each relevant block. A missing material value is an explicit gap with
+a Q reference, while an inapplicable block can be omitted. Write in the
+scope language. Keep code design and infrastructure choices in technical
+refinement. Preserve explicitly requested interfaces, artifact names,
+constraints and interaction examples as evidence even when technical.
+
+**Context and boundaries**
+
+| Objective | Actor and current difficulty | Observable success | Included | Excluded or deferred | Basis |
+| --- | --- | --- | --- | --- | --- |
+| … | … | … | … | … | Sxx |
+
+**Journey and dependencies**
+
+| Step | Actor | Trigger and input | Prerequisite IDs and condition | Action | Observable output and next state | Blocked path and recovery | Basis |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ST01 | … | … | … | … | … | … | … |
+
+Show who may start, decide, approve and resume. Distinguish a suggested
+role from an authorization rule. Document alternate entry paths, defaults
+when a role is absent, reusable results, interruptions and terminal outcomes
+where supported. Describe which changes invalidate prior results and which
+leave them valid. Use a diagram for branching when it clarifies the table.
+Do not derive prerequisites from file numbering or commercial rank.
+
+**Business rules**
+
+| Rule | Applies when | Required behavior | Exception or conflict | Affected steps and PBIs | Basis |
+| --- | --- | --- | --- | --- | --- |
+| BR01 | … | … | … | … | … |
+
+Preserve combinations of conditions, including AND versus OR. Record what
+takes precedence only when established. Link conflicting sources to a Q.
+
+**PBI detail**
+
+For every PBI supply the main observable acceptance scenario and each
+material exception supported by evidence. Include actor, input, expected
+artifact or state, and what must stay unchanged. Prefer concrete examples
+over generic instructions to refine later. Mark proposed scenarios as such.
+A scenario may reference a shared rule instead of repeating its text.
+
+| Check | PBI | Given | When | Then | Rule or step | Basis |
+| --- | --- | --- | --- | --- | --- | --- |
+| AC01 | PBIxx | … | … | … | … | … |
+
+For user-facing interfaces preserve supplied commands, screens, options,
+defaults, validation messages and fallback behavior. For a handoff describe
+the artifact, producer, consumer, required contents, approval conditions
+and lineage. Include illustrations only when supported by scope. Mark
+unconfirmed examples explicitly. Avoid inventing interface contracts.
+
+**Source coverage**
+
+| Evidence | Source and excerpt | Disposition | Owner and affected IDs | Verification or reason excluded |
+| --- | --- | --- | --- | --- |
+| EV01 | Sxx or Qxx and recoverable wording | … | … | … |
+
+Include every material statement, including superseded and rejected options
+that could be mistaken for current scope. A compound decision can require
+several rows. An exclusion needs an observable boundary or explanation,
+not a new delivery item. Derive this map from evidence and live records.
+
+### Example of preserving a compound decision
+
+Illustrative input: "Design requires completed discovery. With no role
+selected, continue sequentially." Preserve both obligations separately.
+
+| Check | Given | When | Then |
+| --- | --- | --- | --- |
+| AC01 | Discovery incomplete | Designer requests design | Design remains blocked pending discovery |
+| AC02 | No role selected and next step eligible | Participant continues | The next eligible step runs in sequence |
+
+A summary such as "support role-based collaboration" loses both checks.
+Do not transfer these example requirements into unrelated products.
+
+### Completeness checks for both layouts
+
+1. Compare the original evidence inventory to the coverage map in both
+   directions. Every active obligation has an owner and check or an explicit
+   unresolved decision. Every proposed behavior is identified. Distinguish
+   an inaccessible source from a verified fact.
+2. Walk every PBI from purpose through behavior, acceptance and exceptions
+   to supporting evidence. Verify the reverse route from every decision.
+   Confirm each next action names a specific scenario or missing decision.
+3. Resolve links from their containing files, check anchor uniqueness,
+   dangling IDs and inaccessible prerequisites. Check that every required
+   step is reachable or has an explained blocker. Review cycles for an exit.
+4. Recheck corrections against every affected document, including negative
+   constraints and unaffected results. Remove obsolete requirements from
+   active routes while retaining the history. Do not overwrite unrelated work.
+5. For a portable single-file handoff, include the relevant detail, evidence,
+   exclusions and dependencies directly. Do not rely on unavailable links.
+   Preserve the source IDs and identify the revision. Validate the handoff
+   independently against any additional requirements supplied by its caller.
+6. If a material gap controls behavior, mark the affected item
+   `needs_clarification`. Missing commercial order alone does not block
+   refinement. Report unresolved coverage or unavailable validation explicitly.
 
 ## Publication checks
 

@@ -2,7 +2,8 @@
 name: pbb-design
 description: >
   Designs a Product Backlog using the Product Backlog Building (PBB)
-  methodology from an initial product or feature scope.
+  methodology from scope, evidence and decision history. Produces a standalone
+  backlog or a linked set of Markdown documents for complex discovery.
 ---
 
 <pbb_design>
@@ -59,6 +60,13 @@ steering for priorities or scope for boundaries. Find them through the project's
 <step id="1" name="understand-product">
 
 ## 1. Understand the Product
+
+Before summarizing, inventory material statements from the initial scope,
+attachments, conversation and later corrections. Split compound answers into
+individual obligations. Keep source locators, exact qualifications, examples,
+exclusions and changes of direction. Link a letter answer to the option text
+shown in that turn. Distinguish accepted behavior from incidental examples,
+proposed defaults and implementation suggestions. Never reconstruct a quote.
 
 Extract the product name or temporary name, intention, included scope, and known
 boundaries. Catalogue the source sections or identifiable excerpts that support
@@ -170,11 +178,12 @@ when the scope already supplies the necessary decisions.
 
 <output_format>
 
-When preparing the final backlog, read the normative
-[PBB Markdown output contract](references/output-contract.md). Produce one
-canonical Markdown document using its nine sections, stable record IDs, and
-the `PBB-Contract: 2` marker. Discovery of questions can run without loading
-the reference example.
+Read [the output contract](references/output-contract.md) before drafting.
+Choose the simplest layout that preserves the evidence. Keep one entry point
+with the nine PBB sections and stable IDs. For complex scopes, distribute
+functional detail across linked Markdown files following the extended template.
+When a caller requires a single file, embed the applicable detail in that file.
+Do not create companion files outside the caller's permitted output location.
 
 When reviewing an existing backlog, keep its IDs and decision history. Reuse
 legacy backlogs by their section headings. Convert a legacy document only
@@ -185,9 +194,12 @@ Validate the revised document before replacing the original.
 
 <validation>
 
-Before returning the document, run the checks in the output contract. Verify
-that a reader can recover the supported outcome, commercial order, and pending
-decisions for one PBI from its links.
+Run the contract checks for every PBI and every material source statement.
+Read back the actual output as a new participant without the conversation.
+Reconstruct a normal journey, a blocked or exceptional path when applicable,
+and the effect of a revised decision. Repair lost conditions and broken links.
+Report the entry point, coverage gaps and decisions still needed. Never claim
+complete coverage from section counts or successful parsing alone.
 
 </validation>
 

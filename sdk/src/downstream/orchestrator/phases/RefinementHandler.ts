@@ -3,7 +3,7 @@ import { RefinementQuestionService } from '../services/RefinementQuestionService
 import { Phase } from '../types'
 import { AbstractPhaseHandler, type Reviewontext } from './AbstractPhaseHandler'
 
-const PBB_SCOPE_PATTERN = /^## 1\. Product[ \t]*\r?$[\s\S]*?^PBB-Contract: 2\r?$[\s\S]*?^## 6\. Product Backlog[ \t]*\r?$[\s\S]*?^## 7\. Traceability[ \t]*\r?$/m
+const PBB_SCOPE_PATTERN = /^## 1\. Product[ \t]*\r?$[\s\S]*?^PBB-Contract: [0-9]+\r?$[\s\S]*?^## 6\. Product Backlog[ \t]*\r?$[\s\S]*?^## 7\. Traceability[ \t]*\r?$/m
 
 export type { RefinementQuestion } from '../services/RefinementQuestionService'
 
