@@ -186,6 +186,9 @@ derived from the backlog's scope. It must not exceed 20 characters, counting
 hyphens. Save the entry document as
 `docs/pbb/{unique-id}/PBB.md` and keep any companion files in that directory.
 
+If the request provides a `{unique-id}`, use it exactly as the directory name and
+do not derive another one. Otherwise, apply the naming steps below.
+
 1. Check existing packages under `docs/pbb/`. When revising the same backlog,
    reuse its directory name, even if the backlog title changed.
 2. For a new backlog, use a short name from the feature or objective. Use the
@@ -208,7 +211,10 @@ Read [the output contract](references/output-contract.md) before drafting.
 Choose the simplest layout that preserves the evidence. Keep one entry point
 with the nine PBB sections and stable IDs. For complex scopes, distribute
 functional detail across linked Markdown files following the extended template.
-When a caller requires a single file, embed the applicable detail in that file.
+In a linked package, `PBB.md` is the entry point: it must contain an index that
+links every companion file with a minimal one-line explanation, so a reader can
+reach any document from it. When a caller requires a single file, embed the
+applicable detail in that file.
 
 When reviewing an existing backlog, keep its IDs and decision history. Reuse
 legacy backlogs by their section headings. Convert a legacy document only

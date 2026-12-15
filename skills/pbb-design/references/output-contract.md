@@ -111,7 +111,7 @@ following paths relative to that directory.
 
 | Owner | Content |
 | --- | --- |
-| PBB.md | Nine sections, complete core records, navigation and global priorities |
+| PBB.md | Entry point: nine sections, complete core records, global priorities, and an index linking every companion file |
 | context.md | Boundaries, vocabulary, actors, responsibilities and success signals |
 | flows/FL01.md | One journey with steps, dependencies, states and alternatives |
 | rules.md | Shared conditions, exceptions, precedence and consequences |
@@ -128,7 +128,12 @@ after the traceability table and evidence under its question. Use bold
 captions and tables so the nine headings and field parser remain intact.
 Keep the minimal example below as a syntax illustration only.
 
-Under Product provide a short reading guide. Each PBI links directly to
+Under Product provide a short reading guide and an index of the companion files.
+The index lists every companion file in the package once, as a Markdown link
+with a one-line purpose, and nothing else in the package is left unlinked. Each
+companion file links back to `PBB.md`. The index is the only place that lists
+file-level navigation; keep the explanations minimal and leave the detail in the
+linked file. Each PBI links directly to
 its applicable details and each detail names its parent IDs. Use relative
 Markdown links and stable anchors, e.g. `<a id="fl01"></a>` with
 `[FL01](flows/FL01.md#fl01)` from `PBB.md`. Scope all IDs to the package. Reserve
@@ -136,6 +141,24 @@ FL for flows, ST for steps, BR for rules, AC for acceptance scenarios and
 EV for evidence fragments. Keep these IDs outside typed core fields such
 as Basis and Decision refs. Use the original S, Q and A IDs there.
 Never renumber unrelated records when moving or splitting content.
+
+### Example of the entry index
+
+Under `## 1. Product`, the index lists each companion file once with a one-line
+purpose. Keep the explanations short and do not repeat the file's content.
+
+```markdown
+**Reading guide**
+Start with the Product Backlog (section 6). Each PBI links to its journey and details.
+
+**Index**
+- [context.md](context.md) — Boundaries, vocabulary, actors and success signals.
+- [flows/FL01.md](flows/FL01.md) — Browse-by-level journey, steps and alternatives.
+- [rules.md](rules.md) — Shared level conditions and precedence.
+- [details/FN01.md](details/FN01.md) — Acceptance scenarios for browsing by level.
+- [decisions.md](decisions.md) — Option history and change impact for open filter questions.
+- [coverage.md](coverage.md) — Map from source statements to owners and checks.
+```
 
 ### Capture evidence before reducing it to backlog items
 
@@ -256,6 +279,8 @@ Do not transfer these example requirements into unrelated products.
 
 - Verify that the entry document and all companion files are under the same
   `docs/pbb/{unique-id}/` directory. Report the project-relative entry path.
+- Verify that `PBB.md` links every companion file, that each link resolves, and
+  that each companion file links back to `PBB.md`. Remove orphan files or link them.
 - Verify headings, marker, required fields, unique IDs, typed references,
   and consistent rank, answer, and refinement states. Resolve each live
   reference or identify the missing ID before publishing.
