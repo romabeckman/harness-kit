@@ -103,19 +103,21 @@ shared rules, substantial decision history or multiple delivery targets
 would otherwise force omission or repetition. Explain the choice briefly.
 Do not split solely by length or create empty files.
 
-Keep the requested filename as the entry point. For a new package use
-`PBB.md`. Put companions in a sibling directory named after the entry stem,
-for example `PBB/flows/`. Reuse existing paths on revision. Suggested roles:
+Save every package under `docs/pbb/{unique-id}/` relative to the project root.
+Use the [directory naming rules in the skill](../SKILL.md#output-location) to
+choose a unique name based on the backlog's scope and reuse it on revision.
+Save the entry as `PBB.md` in the package directory in both layouts. Use the
+following paths relative to that directory.
 
 | Owner | Content |
 | --- | --- |
 | PBB.md | Nine sections, complete core records, navigation and global priorities |
-| PBB/context.md | Boundaries, vocabulary, actors, responsibilities and success signals |
-| PBB/flows/FL01.md | One journey with steps, dependencies, states and alternatives |
-| PBB/rules.md | Shared conditions, exceptions, precedence and consequences |
-| PBB/details/FN01.md | Item-specific scenarios, artifacts and acceptance criteria |
-| PBB/decisions.md | Supporting excerpts, option history and change impact beyond the core Q records |
-| PBB/coverage.md | Derived map from material source statements to owners and checks |
+| context.md | Boundaries, vocabulary, actors, responsibilities and success signals |
+| flows/FL01.md | One journey with steps, dependencies, states and alternatives |
+| rules.md | Shared conditions, exceptions, precedence and consequences |
+| details/FN01.md | Item-specific scenarios, artifacts and acceptance criteria |
+| decisions.md | Supporting excerpts, option history and change impact beyond the core Q records |
+| coverage.md | Derived map from material source statements to owners and checks |
 
 Use one authoritative location per fact. Keep required core fields in the
 entry file. A link alone cannot replace an outcome, decision or source.
@@ -129,7 +131,7 @@ Keep the minimal example below as a syntax illustration only.
 Under Product provide a short reading guide. Each PBI links directly to
 its applicable details and each detail names its parent IDs. Use relative
 Markdown links and stable anchors, e.g. `<a id="fl01"></a>` with
-`[FL01](PBB/flows/FL01.md#fl01)`. Scope all IDs to the package. Reserve
+`[FL01](flows/FL01.md#fl01)` from `PBB.md`. Scope all IDs to the package. Reserve
 FL for flows, ST for steps, BR for rules, AC for acceptance scenarios and
 EV for evidence fragments. Keep these IDs outside typed core fields such
 as Basis and Decision refs. Use the original S, Q and A IDs there.
@@ -252,6 +254,8 @@ Do not transfer these example requirements into unrelated products.
 
 ## Publication checks
 
+- Verify that the entry document and all companion files are under the same
+  `docs/pbb/{unique-id}/` directory. Report the project-relative entry path.
 - Verify headings, marker, required fields, unique IDs, typed references,
   and consistent rank, answer, and refinement states. Resolve each live
   reference or identify the missing ID before publishing.

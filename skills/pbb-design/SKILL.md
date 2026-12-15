@@ -178,17 +178,39 @@ when the scope already supplies the necessary decisions.
 
 <output_format>
 
+## Output location
+
+In both modes, save all PBB documents under `docs/pbb/{unique-id}/` relative
+to the project root. `{unique-id}` is a unique, descriptive directory name
+derived from the backlog's scope. Save the entry document as
+`docs/pbb/{unique-id}/PBB.md` and keep any companion files in that directory.
+
+1. Check existing packages under `docs/pbb/`. When revising the same backlog,
+   reuse its directory name, even if the backlog title changed.
+2. For a new backlog, use a short name from the feature or objective. Use the
+   product name for a product-wide backlog. Convert the name to lowercase
+   ASCII, remove accents, and replace runs of spaces or punctuation with a
+   single hyphen. Keep only letters `a-z`, digits `0-9`, and hyphens, and trim
+   leading and trailing hyphens. For example, `Course Catalog` becomes
+   `course-catalog`.
+3. If the name is taken by a different backlog, add a meaningful scope
+   qualifier, such as `course-catalog-mobile`. If that name is also taken,
+   append the first available numeric suffix starting at `-2`. Confirm the
+   chosen name is unused under `docs/pbb/` before creating the directory.
+
+## Document layout
+
 Read [the output contract](references/output-contract.md) before drafting.
 Choose the simplest layout that preserves the evidence. Keep one entry point
 with the nine PBB sections and stable IDs. For complex scopes, distribute
 functional detail across linked Markdown files following the extended template.
 When a caller requires a single file, embed the applicable detail in that file.
-Do not create companion files outside the caller's permitted output location.
 
 When reviewing an existing backlog, keep its IDs and decision history. Reuse
 legacy backlogs by their section headings. Convert a legacy document only
 when requested, using the available evidence and preserving unknowns.
-Validate the revised document before replacing the original.
+Use legacy documents outside the package as input and save the revised backlog
+under `docs/pbb/{unique-id}/`. Validate it before publication.
 
 </output_format>
 
