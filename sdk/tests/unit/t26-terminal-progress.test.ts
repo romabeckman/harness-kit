@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { TerminalProgress } from '../../src/ui/TerminalProgress'
+import { TerminalProgress } from '../../src/frontend/ui/TerminalProgress'
 
 describe('T26 — TerminalProgress', () => {
   let stderrSpy: any

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { ContextAssembler } from '../../src/context-assembler/ContextAssembler'
-import type { Feature, Task, SteeringRulesConfig } from '../../src/file-state/types'
+import { ContextAssembler } from '../../src/downstream/context-assembler/ContextAssembler'
+import type { Feature, Task, SteeringRulesConfig } from '../../src/infrastructure/file-state/types'
 
 const feature: Feature = {
   id: 'F001',

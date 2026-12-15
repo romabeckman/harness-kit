@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { IAgentRunner } from '../../src/agent-runner/IAgentRunner'
-import type { AgentInvocation, AgentOutput } from '../../src/agent-runner/types'
+import type { IAgentRunner } from '../../src/infrastructure/agent-runner/IAgentRunner'
+import type { AgentInvocation, AgentOutput } from '../../src/infrastructure/agent-runner/types'
 
 export interface FakeInvocationRecord {
   skill?: string

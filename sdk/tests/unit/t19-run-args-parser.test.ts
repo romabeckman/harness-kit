@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseRunArgs } from '../../src/cli/utils/run-args-parser'
+import { parseRunArgs } from '../../src/frontend/cli/utils/run-args-parser'
 
 describe('T19 — parseRunArgs', () => {
   // ── agent / model (existing RunOptions) ──────────────────────────────────

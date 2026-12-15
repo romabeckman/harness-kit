@@ -7,12 +7,12 @@ import { describe, it, expect } from 'vitest'
 // TS-U-05: BootstrapConfig default thresholds
 // TS-U-06: OrchestratorConfig.agentRunner is optional (compile-time — verified via tsc)
 
-import { createDefaultSteeringRules } from '../../src/file-state/types'
-import type { FeatureStatus, Feature, Task, BootstrapConfig } from '../../src/file-state/types'
-import type { AgentOutput, AgentInvocation, TokenUsage } from '../../src/agent-runner/types'
-import type { ExtractionResult, ExtractionError } from '../../src/json-extraction/types'
-import { Phase } from '../../src/orchestrator/types'
-import { Verdict } from '../../src/validation-gate/types'
+import { createDefaultSteeringRules } from '../../src/infrastructure/file-state/types'
+import type { FeatureStatus, Feature, Task, BootstrapConfig } from '../../src/infrastructure/file-state/types'
+import type { AgentOutput, AgentInvocation, TokenUsage } from '../../src/infrastructure/agent-runner/types'
+import type { ExtractionResult, ExtractionError } from '../../src/shared/json-extraction/types'
+import { Phase } from '../../src/downstream/orchestrator/types'
+import { Verdict } from '../../src/downstream/validation-gate/types'
 
 describe('T02 — Shared type definitions', () => {
   describe('TS-U-01: FeatureStatus exhaustiveness', () => {

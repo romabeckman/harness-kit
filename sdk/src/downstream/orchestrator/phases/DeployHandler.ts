@@ -1,0 +1,216 @@
+import { loadPrompt } from '../utils/PromptTemplate'
+import { execFileSync } from 'node:child_process'
+import { Phase } from '../types'
+import { AbstractPhaseHandler, Reviewontext } from './AbstractPhaseHandler'
+import { AnsiHelpers } from '../../../frontend/ui/AnsiHelpers'
+import { buildDocsOrientationSection } from '../utils/PromptHelpers'
+import { findSensitiveGitPaths } from '../utils/GitSensitiveFiles'
+
+export class DeployHandler extends AbstractPhaseHandler {
+  async handle(phase: Phase, context: Reviewontext): Promise<Phase | null> {
+    if (phase !== Phase.DEPLOY) {
+      return super.handle(phase, context)
+    }
+
+    // --skip-deploy: bypass git operations entirely
+    if (context.config.skipDeploy) {
+      process.stdout.write(`[DEPLOY] --skip-deploy active — skipping git deployment\n`)
+      this.finalizeDeployPhase(context)
+      return Phase.HALTED
+    }
+
+    const projectPaths = context.config.projectPaths
+    if (!projectPaths || projectPaths.length === 0) {
+      process.stdout.write(`[DEPLOY] No project paths configured — skipping deploy\n`)
+      this.finalizeDeployPhase(context)
+      return Phase.HALTED
+    }
+
+    if (context.fsm.loadBootstrapConfig().reviewPolicyBlockedFeatures?.length) {
+      process.stderr.write('[DEPLOY] Deployment skipped because a review policy block is unresolved.\n')
+      this.finalizeDeployPhase(context)
+      return Phase.HALTED
+    }
+
+    const results: Array<{ path: string; status: 'ok' | 'error'; message: string }> = []
+
+    for (const projectPath of projectPaths) {
+      process.stdout.write(
+        `\n${AnsiHelpers.blue('⟶')} ${AnsiHelpers.dim('Deploying:')} ${AnsiHelpers.cyan(projectPath)}\n`
+      )
+
+      try {
+        // Stage all changes (respects .gitignore)
+        this.runGit(projectPath, ['add', '--all'])
+        process.stdout.write(`  ${AnsiHelpers.dim('git add --all')} ${AnsiHelpers.green('✔')}\n`)
+
+        // Safety check: verify if any sensitive files/patterns were accidentally staged
+        const sensitiveFiles = this.detectStagedSensitiveFiles(projectPath)
+        if (sensitiveFiles.length > 0) {
+          this.runGit(projectPath, ['reset'])
+          throw new Error(
+            `Security pre-check blocked commit: sensitive file(s) staged [${sensitiveFiles.join(', ')}]. Please add them to .gitignore.`
+          )
+        }
+
+        // Check if there is anything to commit
+        if (!this.hasUncommittedChanges(projectPath)) {
+          process.stdout.write(
+            `  ${AnsiHelpers.dim('Nothing to commit — skipping commit/push for')} ${projectPath}\n`
+          )
+          results.push({ path: projectPath, status: 'ok', message: 'nothing to commit' })
+          continue
+        }
+
+        // Generate commit message via its dedicated phase key.
+        const commitMessage = await this.generateCommitMessage(projectPath, context)
+        process.stdout.write(
+          `  ${AnsiHelpers.dim('commit message:')} ${AnsiHelpers.cyan(commitMessage)}\n`
+        )
+
+        // Commit
+        this.runGit(projectPath, ['commit', '-m', commitMessage])
+        process.stdout.write(`  ${AnsiHelpers.dim('git commit')} ${AnsiHelpers.green('✔')}\n`)
+
+        // Push — no rebase, no conflict resolution; fail fast on errors
+        this.runGit(projectPath, ['push'])
+        process.stdout.write(`  ${AnsiHelpers.dim('git push')} ${AnsiHelpers.green('✔')}\n`)
+
+        results.push({ path: projectPath, status: 'ok', message: commitMessage })
+      } catch (err: any) {
+        const message = err?.message ?? String(err)
+        process.stderr.write(
+          `\n${AnsiHelpers.red('✗')} Deploy failed for ${projectPath}: ${message}\n`
+        )
+        results.push({ path: projectPath, status: 'error', message })
+      }
+    }
+
+    const failed = results.filter(r => r.status === 'error')
+    const deployed = results.filter(r => r.status === 'ok')
+    const commitMessages = results
+      .filter(r => r.status === 'ok' && r.message !== 'nothing to commit')
+      .map(r => r.message)
+      .join(' | ')
+
+    context.fsm.appendDecision({
+      featureId: null,
+      decision: `Deploy: ${deployed.length}/${projectPaths.length} projects deployed`,
+      rationale: failed.length > 0
+        ? `Failed paths: ${failed.map(r => r.path).join(', ')}`
+        : commitMessages
+          ? `Commits: ${commitMessages}`
+          : `All paths had nothing to commit.`,
+    })
+
+    if (failed.length > 0) {
+      process.stderr.write(
+        `\n${AnsiHelpers.yellow('⚠')} ${AnsiHelpers.dim(`Deploy completed with ${failed.length} error(s). See above for details.`)}\n`
+      )
+    }
+
+    this.finalizeDeployPhase(context)
+    return Phase.HALTED
+  }
+
+  private finalizeDeployPhase(context: Reviewontext): void {
+    const features = context.fsm.loadBacklog()
+    const hasBlocked = features.some(f => f.status === 'BLOCKED')
+    const config = context.fsm.loadBootstrapConfig()
+    config.currentPhase = hasBlocked ? Phase.TRANSITION : Phase.HALTED
+    if ('activeFeatureId' in config) {
+      delete config.activeFeatureId
+    }
+    context.fsm.saveBootstrapConfig(config)
+  }
+
+  /**
+   * Calls the LLM to generate a Conventional
+   * Commit message based on the staged diff stat for the given project path.
+   * Falls back to a deterministic message if the agent returns nothing usable.
+   */
+  private async generateCommitMessage(projectPath: string, context: Reviewontext): Promise<string> {
+    let diffOutput = ''
+    try {
+      diffOutput = execFileSync('git', ['diff', '--staged'], {
+        cwd: projectPath,
+        stdio: 'pipe',
+        encoding: 'utf8',
+      }).trim()
+
+      if (diffOutput.length > 8000) {
+        diffOutput = diffOutput.slice(0, 8000) + '\n... (diff truncated)'
+      }
+    } catch {
+      // ignore — diffOutput stays empty
+    }
+
+    const orientationSection = buildDocsOrientationSection(context.config.projectPaths, context.workingDir, undefined, undefined, context.config.agentRunner)
+
+    const prompt = loadPrompt('deploy/commit-message', {
+      orientationSection: orientationSection,
+      diffOutput: diffOutput || '(no diff available)',
+    })
+
+    try {
+      const output = await context.invokeAgent({
+        agent: 'harness-kit:developer-devops',
+        mode: 'autonomous',
+        phaseKey: 'deploy_message',
+        prompt,
+      })
+
+      const raw = (output.raw ?? '').trim()
+      // Clean up markdown fences if present
+      const cleanMessage = raw.replace(/^```[a-z]*\n?/i, '').replace(/\n?```$/i, '').trim()
+
+      if (cleanMessage) return cleanMessage
+    } catch {
+      // fall through to fallback
+    }
+
+    // Deterministic fallback
+    const config = context.fsm.loadBootstrapConfig()
+    return `chore: deploy cycle ${config.cycleCounter.completedCycles}`
+  }
+
+  private runGit(cwd: string, args: string[]): void {
+    execFileSync('git', args, {
+      cwd,
+      stdio: 'pipe',
+      encoding: 'utf8',
+    })
+  }
+
+  private hasUncommittedChanges(cwd: string): boolean {
+    try {
+      const output = execFileSync('git', ['status', '--porcelain'], {
+        cwd,
+        stdio: 'pipe',
+        encoding: 'utf8',
+      })
+      return output.trim().length > 0
+    } catch {
+      return false
+    }
+  }
+
+  /**
+   * Checks staged files against a list of sensitive patterns (.env, *.pem, *.key, etc.)
+   * to prevent accidental credential leakage in automated commits.
+   */
+  private detectStagedSensitiveFiles(cwd: string): string[] {
+    try {
+      const output = execFileSync('git', ['diff', '--cached', '--name-only'], {
+        cwd,
+        stdio: 'pipe',
+        encoding: 'utf8',
+      })
+      const stagedFiles = output.split('\n').map(f => f.trim()).filter(Boolean)
+
+      return findSensitiveGitPaths(stagedFiles)
+    } catch {
+      return []
+    }
+  }
+}

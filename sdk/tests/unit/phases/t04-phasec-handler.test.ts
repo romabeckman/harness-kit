@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { existsSync, rmSync, readFileSync } from 'node:fs'
-import { ReviewHandler } from '../../../src/orchestrator/phases/ReviewHandler'
-import { ValidationGate } from '../../../src/validation-gate/ValidationGate'
-import { Phase } from '../../../src/orchestrator/types'
-import { Verdict } from '../../../src/validation-gate/types'
+import { ReviewHandler } from '../../../src/downstream/orchestrator/phases/ReviewHandler'
+import { ValidationGate } from '../../../src/downstream/validation-gate/ValidationGate'
+import { Phase } from '../../../src/downstream/orchestrator/types'
+import { Verdict } from '../../../src/downstream/validation-gate/types'
 
 const actualReadFileSync: typeof readFileSync = require('node:fs').readFileSync
 
 vi.mock('node:fs')
-vi.mock('../../../src/validation-gate/ValidationGate')
+vi.mock('../../../src/downstream/validation-gate/ValidationGate')
 
 describe('ReviewHandler', () => {
   let handler: ReviewHandler

@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import type { RefinementQuestion } from '../../src/orchestrator/phases/RefinementHandler'
+import type { RefinementQuestion } from '../../src/downstream/orchestrator/phases/RefinementHandler'
 
 export function writeQuestionsForPrompt(prompt: string, questions: RefinementQuestion[]): void {
   const path = prompt.match(/<output_path>([^\r\n]+)<\/output_path>/)![1].trim()

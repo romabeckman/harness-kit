@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { DebugContext } from '../../src/cli/DebugContext'
+import { DebugContext } from '../../src/shared/DebugContext'
 
 describe('T20 — DebugContext', () => {
   beforeEach(() => {

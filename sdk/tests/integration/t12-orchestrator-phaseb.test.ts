@@ -2,9 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { HarnessOrchestrator } from '../../src/orchestrator/HarnessOrchestrator'
+import { HarnessOrchestrator } from '../../src/downstream/orchestrator/HarnessOrchestrator'
 import { FakeAgentRunner } from '../helpers/FakeAgentRunner'
-import { Complexity } from '../../src/orchestrator/types'
+import { Complexity } from '../../src/downstream/orchestrator/types'
 
 let tmpDir: string
 let productDir: string
@@ -245,13 +245,13 @@ describe('T12 — HarnessOrchestrator DEVELOPMENT', () => {
       }, { workingDir: tmpDir })
 
       // Re-entry: spec files present, tasks not all completed → DEVELOPMENT
-      const { Phase } = await import('../../src/orchestrator/types.js')
+      const { Phase } = await import('../../src/downstream/orchestrator/types.js')
       expect(orchestrator.getState().currentPhase).toBe(Phase.DEVELOPMENT)
 
       await orchestrator.run()
 
       // Verify no duplicate task rows
-      const { FileStateManager } = await import('../../src/file-state/FileStateManager.js')
+      const { FileStateManager } = await import('../../src/infrastructure/file-state/FileStateManager.js')
       const fsm = new FileStateManager({ productDir, workingDir: tmpDir })
       const tasks = fsm.loadDevelopmentState()
       const t01Tasks = tasks.filter((t: any) => t.taskId === 'T01')

@@ -7,7 +7,7 @@ tags: [architecture, ports-and-adapters, state-machine, orchestrator]
 edges:
   - relation: references
     target: "adr:tests"
-updated: "2026-12-13"
+updated: "2026-12-14"
 ---
 # Project Architecture
 
@@ -20,9 +20,15 @@ Keep source under `src/`, test suites under `tests/`, and documentation under `d
 ### SOURCE LAYERS
 
 ```text
-├── src/       # CLI, orchestration, state, runners, server, and UI
-├── tests/     # Unit, integration, and isolated E2E suites
-└── docker/    # Container workspace bootstrap
+src/
++-- frontend/        # CLI and terminal UI
++-- downstream/      # Orchestration, QA, diagnose, telemetry, and HTTP adapters
++-- infrastructure/  # Agent runners, file state, settings, and filesystem adapters
++-- shared/          # JSON extraction, path/text helpers, and shared context
++-- index.ts         # Stable public facade
+
+tests/               # Unit, integration, and isolated E2E suites
+docker/              # Container workspace bootstrap
 ```
 
 ## LAYERS
@@ -63,6 +69,8 @@ REQUIRED: Inject ports through constructors or orchestrator options.
 REQUIRED: Register runner strategies with `AgentRunnerRegistry`; instantiate them with `AgentRunnerFactory`.
 REQUIRED: Propagate `AbortSignal` into child processes and SDK requests.
 REQUIRED: Mutate persistent state through `IFileStateManager` using atomic temporary-file replacement.
+REQUIRED: Keep product state, telemetry, and TDD report replacement on the shared atomic writer; enable the Windows copy fallback only for file-state operations that already require it.
+REQUIRED: Keep `dist/cli/run.js` and `dist/server/index.js` as generated compatibility entries for the CLI and HTTP server.
 REQUIRED: Read and write all JSON files as UTF-8 without a byte order mark (BOM); strip a leading `\uFEFF` when reading agent-written or external files (`PhaseFileUtils.readTddOutput`, `TddOutputService`, `ScopeReviewBatch`) because `JSON.parse` fails on `\uFEFF` and line-prefix checks miss line 1 when a UTF-8 BOM precedes it.
 REQUIRED: Validate changes in order: `npm install`, lint, build, typecheck, then tests.
 REQUIRED: Track agent sessions across phases as described in [AGENT-SESSIONS.md](./AGENT-SESSIONS.md).

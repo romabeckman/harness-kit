@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, readFileSync, existsSync, writeFileSync, mkdirSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { FileStateManager } from '../../src/file-state/FileStateManager'
-import type { Task } from '../../src/file-state/types'
+import { FileStateManager } from '../../src/infrastructure/file-state/FileStateManager'
+import type { Task } from '../../src/infrastructure/file-state/types'
 
 let tmpDir: string
 let productDir: string

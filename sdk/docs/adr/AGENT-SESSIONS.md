@@ -40,7 +40,7 @@ The orchestrator's session collection is in memory. A newly constructed orchestr
 
 `AgentInvocation.session` carries the native identifier to the selected runner, and `AgentOutput.session` returns it when the adapter provides one. Support differs across adapters. CLI runners translate identifiers into their native resume arguments. The Kiro adapter forwards an existing identifier with `--resume-id` but its current output parser returns a session only when one was supplied. Copilot SDK creates and disconnects a session without returning it to the orchestrator.
 
-Sources: `src/orchestrator/HarnessOrchestrator.ts` (`getDeveloperSession`, `setDeveloperSession`), `src/orchestrator/utils/SessionHelpers.ts`, the Refinement, Planning, Development, Review and Transition implementations, and `src/agent-runner/` adapters.
+Sources include `src/downstream/orchestrator/HarnessOrchestrator.ts` (`getDeveloperSession`, `setDeveloperSession`), `src/downstream/orchestrator/utils/SessionHelpers.ts`, the Refinement, Planning, Development, Review and Transition implementations, and `src/infrastructure/agent-runner/` adapters.
 
 ## REFERENCES
 

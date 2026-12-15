@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { MemoryHandler } from '../../../src/orchestrator/phases/MemoryHandler'
-import { Phase } from '../../../src/orchestrator/types'
+import { MemoryHandler } from '../../../src/downstream/orchestrator/phases/MemoryHandler'
+import { Phase } from '../../../src/downstream/orchestrator/types'
 import { join } from 'node:path'
 
-vi.mock('../../../src/context-assembler/ContextAssembler', () => ({
+vi.mock('../../../src/downstream/context-assembler/ContextAssembler', () => ({
   ContextAssembler: {
     buildMemoryPayload: vi.fn().mockReturnValue({
       domain: 'cli',
@@ -16,7 +16,7 @@ vi.mock('../../../src/context-assembler/ContextAssembler', () => ({
   },
 }))
 
-vi.mock('../../../src/orchestrator/services/PhaseDecisionLogger', () => ({
+vi.mock('../../../src/downstream/orchestrator/services/PhaseDecisionLogger', () => ({
   PhaseDecisionLogger: {
     logMemory: vi.fn(),
   },

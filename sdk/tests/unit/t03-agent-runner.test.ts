@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { EventEmitter } from 'node:events'
 import { Readable, Writable } from 'node:stream'
-import { NullAgentRunner } from '../../src/agent-runner/NullAgentRunner'
-import type { IAgentRunner } from '../../src/agent-runner/IAgentRunner'
-import { ClaudeCLIRunner } from '../../src/agent-runner/claude-cli/ClaudeCLIRunner'
-import { AgentRunnerErrorCode } from '../../src/agent-runner/AgentRunnerError'
-import { DebugContext } from '../../src/cli/DebugContext'
+import { NullAgentRunner } from '../../src/infrastructure/agent-runner/NullAgentRunner'
+import type { IAgentRunner } from '../../src/infrastructure/agent-runner/IAgentRunner'
+import { ClaudeCLIRunner } from '../../src/infrastructure/agent-runner/claude-cli/ClaudeCLIRunner'
+import { AgentRunnerErrorCode } from '../../src/infrastructure/agent-runner/AgentRunnerError'
+import { DebugContext } from '../../src/shared/DebugContext'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 

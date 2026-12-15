@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { SteeringAnalyzer, type SteeringAction } from '../../src/orchestrator/SteeringAnalyzer';
-import type { IAgentRunner } from '../../src/agent-runner/IAgentRunner';
+import { SteeringAnalyzer, type SteeringAction } from '../../src/downstream/orchestrator/SteeringAnalyzer';
+import type { IAgentRunner } from '../../src/infrastructure/agent-runner/IAgentRunner';
 
 // Value Object pattern representation for Steering Directives as per 004 spec
 export interface SteeringDirective {

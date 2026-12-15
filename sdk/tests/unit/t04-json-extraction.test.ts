@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { JsonExtractionProtocol } from '../../src/json-extraction/JsonExtractionProtocol'
-import { isExtractionError, isExtractionResult } from '../../src/json-extraction/types'
+import { JsonExtractionProtocol } from '../../src/shared/json-extraction/JsonExtractionProtocol'
+import { isExtractionError, isExtractionResult } from '../../src/shared/json-extraction/types'
 
 describe('T04 — JsonExtractionProtocol', () => {
   describe('TS-U-27: Extract JSON from Markdown fences', () => {

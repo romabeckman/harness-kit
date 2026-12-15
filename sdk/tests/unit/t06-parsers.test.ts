@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { BacklogParser } from '../../src/file-state/parsers/BacklogParser'
-import { DevStateParser } from '../../src/file-state/parsers/DevStateParser'
-import { BootstrapConfigParser } from '../../src/file-state/parsers/BootstrapConfigParser'
+import { BacklogParser } from '../../src/infrastructure/file-state/parsers/BacklogParser'
+import { DevStateParser } from '../../src/infrastructure/file-state/parsers/DevStateParser'
+import { BootstrapConfigParser } from '../../src/infrastructure/file-state/parsers/BootstrapConfigParser'
 
 describe('T06 — FileStateManager parsers', () => {
   describe('BacklogParser', () => {

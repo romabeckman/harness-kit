@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { HarnessOrchestrator } from '../../src/orchestrator/HarnessOrchestrator'
-import { Phase, CliCommand, Complexity } from '../../src/orchestrator/types'
+import { HarnessOrchestrator } from '../../src/downstream/orchestrator/HarnessOrchestrator'
+import { Phase, CliCommand, Complexity } from '../../src/downstream/orchestrator/types'
 import { FakeAgentRunner } from '../helpers/FakeAgentRunner'
 
 let tmpDir: string
@@ -248,7 +248,7 @@ describe('T11 — HarnessOrchestrator BOOTSTRAP + PLANNING', () => {
 
     await orchestrator.run()
 
-    const { FileStateManager } = await import('../../src/file-state/FileStateManager.js')
+    const { FileStateManager } = await import('../../src/infrastructure/file-state/FileStateManager.js')
     const fsm = new FileStateManager({ productDir, workingDir: tmpDir })
     const cfg = fsm.loadBootstrapConfig()
     // After run() completes, last persisted phase should be set
@@ -462,7 +462,7 @@ describe('T11 — HarnessOrchestrator BOOTSTRAP + PLANNING', () => {
     await orchestrator.runBootstrapOnly()
 
     // Verify it is saved in SCOPE.md
-    const { FileStateManager } = await import('../../src/file-state/FileStateManager.js')
+    const { FileStateManager } = await import('../../src/infrastructure/file-state/FileStateManager.js')
     const fsm = new FileStateManager({ productDir, workingDir: tmpDir })
     expect(fsm.loadScope()).toBe('my-custom-original-project-scope')
 
@@ -593,7 +593,7 @@ describe('T11 — HarnessOrchestrator BOOTSTRAP + PLANNING', () => {
     // Read the saved config and verify fields were merged
     const { readFileSync } = await import('fs')
     const savedConfig = JSON.parse(readFileSync(join(productDir, 'BOOTSTRAP-CONFIG.json'), 'utf-8'))
-    const { FileStateManager } = await import('../../src/file-state/FileStateManager.js')
+    const { FileStateManager } = await import('../../src/infrastructure/file-state/FileStateManager.js')
     const fsm = new FileStateManager({ productDir, workingDir: tmpDir })
 
     expect(fsm.loadScope()).toBe('my new scope')
@@ -627,7 +627,7 @@ describe('T11 — HarnessOrchestrator BOOTSTRAP + PLANNING', () => {
 
     await orchestrator.runBootstrapOnly()
 
-    const { FileStateManager } = await import('../../src/file-state/FileStateManager.js')
+    const { FileStateManager } = await import('../../src/infrastructure/file-state/FileStateManager.js')
     const fsm = new FileStateManager({ productDir, workingDir: tmpDir })
     const backlog = fsm.loadBacklog()
 

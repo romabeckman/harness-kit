@@ -2,10 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { HarnessOrchestrator } from '../../src/orchestrator/HarnessOrchestrator'
+import { HarnessOrchestrator } from '../../src/downstream/orchestrator/HarnessOrchestrator'
 import { FakeAgentRunner } from '../helpers/FakeAgentRunner'
-import { FileStateManager } from '../../src/file-state/FileStateManager'
-import { Complexity } from '../../src/orchestrator/types'
+import { FileStateManager } from '../../src/infrastructure/file-state/FileStateManager'
+import { Complexity } from '../../src/downstream/orchestrator/types'
 
 let tmpDir: string
 let productDir: string

@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { AgentInvocationService } from '../../src/orchestrator/services/AgentInvocationService'
+import { AgentInvocationService } from '../../src/downstream/orchestrator/services/AgentInvocationService'
 import { FakeAgentRunner } from '../helpers/FakeAgentRunner'
-import { TokenLedger } from '../../src/telemetry/TokenLedger'
-import { HarnessSettings } from '../../src/settings/HarnessSettings'
-import { Complexity, Phase } from '../../src/orchestrator/types'
-import { DebugContext } from '../../src/cli/DebugContext'
+import { TokenLedger } from '../../src/downstream/telemetry/TokenLedger'
+import { HarnessSettings } from '../../src/infrastructure/settings/HarnessSettings'
+import { Complexity, Phase } from '../../src/downstream/orchestrator/types'
+import { DebugContext } from '../../src/shared/DebugContext'
 
-vi.mock('../../src/telemetry/TokenLedger', () => {
+vi.mock('../../src/downstream/telemetry/TokenLedger', () => {
   return {
     TokenLedger: class {
       record = vi.fn()

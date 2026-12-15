@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { printVersion, expandPath, resolveDirs, validateDirs, validateScope } from '../../src/cli/utils/cli-utils'
+import { printVersion, expandPath, resolveDirs, validateDirs, validateScope } from '../../src/frontend/cli/utils/cli-utils'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 

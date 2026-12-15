@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { RefinementHandler } from '../../../src/orchestrator/phases/RefinementHandler'
-import { Phase } from '../../../src/orchestrator/types'
-import { FileStateManager } from '../../../src/file-state/FileStateManager'
+import { RefinementHandler } from '../../../src/downstream/orchestrator/phases/RefinementHandler'
+import { Phase } from '../../../src/downstream/orchestrator/types'
+import { FileStateManager } from '../../../src/infrastructure/file-state/FileStateManager'
 // @ts-ignore
 import { input } from '@inquirer/prompts'
 

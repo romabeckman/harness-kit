@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { ValidationGate } from '../../src/validation-gate/ValidationGate'
-import { Verdict } from '../../src/validation-gate/types'
-import type { BootstrapConfig } from '../../src/file-state/types'
+import { ValidationGate } from '../../src/downstream/validation-gate/ValidationGate'
+import { Verdict } from '../../src/downstream/validation-gate/types'
+import type { BootstrapConfig } from '../../src/infrastructure/file-state/types'
 
 const defaultConfig: BootstrapConfig = {
   scoreThresholdTL: 0.70,

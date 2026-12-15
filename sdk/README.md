@@ -409,7 +409,7 @@ The global file is created automatically on first run. You can also set `HARNESS
 }
 ```
 
-This compact example shows the settings shape. See [src/settings/DefaultSettings.ts](./src/settings/DefaultSettings.ts) for every built-in runner, phase, model, effort, and timeout default.
+This compact example shows the settings shape. See [src/infrastructure/settings/DefaultSettings.ts](./src/infrastructure/settings/DefaultSettings.ts) for every built-in runner, phase, model, effort, and timeout default.
 
 ### Example — override Phase B for a project
 

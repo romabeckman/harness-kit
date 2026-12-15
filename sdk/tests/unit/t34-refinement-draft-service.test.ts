@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RefinementDraftService } from '../../src/orchestrator/services/RefinementDraftService'
+import { RefinementDraftService } from '../../src/downstream/orchestrator/services/RefinementDraftService'
 
 describe('RefinementDraftService.insertScope', () => {
   const service = new RefinementDraftService()

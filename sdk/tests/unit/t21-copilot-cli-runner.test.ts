@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { CopilotCLIRunner } from '../../src/agent-runner/copilot-cli/CopilotCLIRunner'
-import { AgentRunnerErrorCode } from '../../src/agent-runner/AgentRunnerError'
-import { defaultProgress } from '../../src/agent-runner/CliRunnerProgress'
+import { CopilotCLIRunner } from '../../src/infrastructure/agent-runner/copilot-cli/CopilotCLIRunner'
+import { AgentRunnerErrorCode } from '../../src/infrastructure/agent-runner/AgentRunnerError'
+import { defaultProgress } from '../../src/infrastructure/agent-runner/CliRunnerProgress'
 
-vi.mock('../../src/agent-runner/CliRunnerProgress', async () => {
-  const actual = await vi.importActual<typeof import('../../src/agent-runner/CliRunnerProgress')>('../../src/agent-runner/CliRunnerProgress')
+vi.mock('../../src/infrastructure/agent-runner/CliRunnerProgress', async () => {
+  const actual = await vi.importActual<typeof import('../../src/infrastructure/agent-runner/CliRunnerProgress')>('../../src/infrastructure/agent-runner/CliRunnerProgress')
   return {
     ...actual,
     defaultProgress: vi.fn(),

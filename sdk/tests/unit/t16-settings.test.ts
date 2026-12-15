@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { join } from 'path'
 import { existsSync, rmSync, writeFileSync, mkdirSync } from 'fs'
 import { tmpdir } from 'os'
-import { HarnessSettings } from '../../src/settings/HarnessSettings'
-import { DEFAULT_SETTINGS } from '../../src/settings/DefaultSettings'
+import { HarnessSettings } from '../../src/infrastructure/settings/HarnessSettings'
+import { DEFAULT_SETTINGS } from '../../src/infrastructure/settings/DefaultSettings'
 
 describe('T16 — HarnessSettings', () => {
   let tmpDir: string

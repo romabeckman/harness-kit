@@ -9,11 +9,11 @@ edges:
     target: "adr:architecture"
   - relation: tested_by
     target: "adr:tests"
-updated: 2026-11-28
+updated: "2026-12-14"
 ---
 
 ```graph
-{"node_id":"feature:sdk_terminal_ui","domain":"terminal_ui","implements":["adr:architecture"],"tested_by":["adr:tests"],"entrypoints":["src/ui/TerminalProgress.ts"],"registration_files":[],"reference_files":["src/ui/AnsiHelpers.ts"],"code_files":["src/ui/StartupBanner.ts"],"test_files":["src/ui/__tests__/StartupBanner.test.ts","tests/unit/t26-terminal-progress.test.ts"],"knowledge":{"schema_version":1,"entities":[{"id":"capability:terminal-progress-rendering","type":"capability","label":"Terminal progress rendering","definition":"Render orchestration progress and animated status in the terminal.","aliases":[]}],"claims":[{"id":"claim:spinner-stream-and-cleanup","subject":"capability:terminal-progress-rendering","relation":null,"object":null,"statement":"TerminalProgress writes spinner frames to stderr, stops an existing spinner before starting another, and stopSpinner clears its interval and restores the cursor.","kind":"observation","status":"supported","evidence":[{"kind":"code","source":"src/ui/TerminalProgress.ts","locator":"startSpinner and stopSpinner","snapshot":null}],"derived_from":[],"gap":null}]}}
+{"node_id":"feature:sdk_terminal_ui","domain":"terminal_ui","implements":["adr:architecture"],"tested_by":["adr:tests"],"entrypoints":["src/frontend/ui/TerminalProgress.ts"],"registration_files":[],"reference_files":["src/frontend/ui/AnsiHelpers.ts"],"code_files":["src/frontend/ui/StartupBanner.ts"],"test_files":["src/frontend/ui/__tests__/StartupBanner.test.ts","tests/unit/t26-terminal-progress.test.ts"],"knowledge":{"schema_version":1,"entities":[{"id":"capability:terminal-progress-rendering","type":"capability","label":"Terminal progress rendering","definition":"Render orchestration progress and animated status in the terminal.","aliases":[]}],"claims":[{"id":"claim:spinner-stream-and-cleanup","subject":"capability:terminal-progress-rendering","relation":null,"object":null,"statement":"TerminalProgress writes spinner frames to stderr, stops an existing spinner before starting another, and stopSpinner clears its interval and restores the cursor.","kind":"observation","status":"supported","evidence":[{"kind":"code","source":"src/frontend/ui/TerminalProgress.ts","locator":"startSpinner and stopSpinner","snapshot":null}],"derived_from":[],"gap":null}]}}
 ```
 
 # SDK TERMINAL UI
@@ -28,7 +28,7 @@ The shared token report renders usage by skill and cumulative totals for input, 
 ## FOLDER STRUCTURE
 <folder_structure>
 ```
-sdk/src/ui/
+sdk/src/frontend/ui/
 ├── StartupBanner.ts      # ASCII welcome banner
 ├── AnsiHelpers.ts        # Low-level ANSI escape sequences
 └── TerminalProgress.ts   # Animated spinner and progress bar
