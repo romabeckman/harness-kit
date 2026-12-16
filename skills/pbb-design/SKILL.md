@@ -49,6 +49,8 @@ Use the supplied product or feature scope as the primary input. Use additional
 project context and decision history when relevant. Keep each material claim
 tied to evidence or marked as unknown or provisional.
 
+If the caller supplies a `business-memory retrieve` packet, use the relevant canonical rules, decisions, qualified sources, and evidence gaps before asking discovery questions. If only an authorized domain-repository root is supplied, use `business-memory retrieve` read-only for the selected scope. Do not infer a domain root or edit it. Keep business authority distinct from project implementation evidence; surface material contradictions.
+
 When refining an existing project, read `docs/business/intent.md` if present.
 Read other business documents only when they inform the backlog, such as
 steering for priorities or scope for boundaries. Find them through the project's

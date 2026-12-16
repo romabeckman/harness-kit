@@ -237,6 +237,7 @@ hrns run
 | Category | Skill | Core Function |
 | --- | --- | --- |
 | **Foundation** | **[Project Memory](skills/project-memory/SKILL.md)** (`project-memory`) | Creates and maintains persistent technical documentation (`docs/adr/`, `.digest.md`, `.graph.json`). The agent's long-term memory. |
+| **Foundation** | **[Business Memory](skills/business-memory/SKILL.md)** (`business-memory`) | Maintains a separate domain repository for business knowledge, scoped retrieval, and evidence-backed product development state. |
 | **Foundation** | **[Memory Setup](skills/memory-setup/SKILL.md)** (`memory-setup`) | Inspects a repository, proposes its memory structure, and builds it through Project Memory after approval or in autonomous mode. |
 | **Foundation** | **[PBB Design](skills/pbb-design/SKILL.md)** (`pbb-design`) | Turns initial scope into a `PBB-Contract: 2` Markdown backlog with evidence, commercial order, and decisions by PBI. |
 | **Foundation** | **[Scope Refinement](skills/scope-refinement/SKILL.md)** (`scope-refinement`) | DDD orchestrator. Maps Bounded Contexts, Aggregates, and Given-When-Then test scenarios before implementation. |

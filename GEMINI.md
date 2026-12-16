@@ -37,6 +37,9 @@ This document references the core skills and supporting documentation for the ha
 @./skills/project-memory/references/README-RULES.md
 @./skills/project-memory/references/TESTS-RULES.md
 
+### Business Memory
+@./skills/business-memory/SKILL.md
+
 ### Scope Refinement
 @./skills/scope-refinement/SKILL.md
 @./skills/scope-refinement/agents/01-problem-space.md

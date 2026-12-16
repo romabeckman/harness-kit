@@ -1,0 +1,426 @@
+#!/usr/bin/env python3
+"""Build/check derived AMMM M3 memory indexes; no external writes or network."""
+import argparse
+import errno
+import json
+import os
+import re
+import stat
+import sys
+from contextlib import contextmanager
+from pathlib import Path
+from uuid import uuid4
+
+AREAS = ('00-project-status', '01-business', '02-processes', '03-product', '04-architecture', '05-knowledge')
+STATES = {'proposed', 'discovery', 'ready_for_refinement', 'refining', 'ready_for_implementation', 'in_development', 'validated', 'delivered', 'deferred', 'cancelled'}
+SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*\Z')
+ID = re.compile(r'[a-z0-9][a-z0-9._-]*(?::[a-z0-9][a-z0-9._-]*)+\Z')
+BLOCK = re.compile(r'\A# ([^\n]+)\n\s*```memory\n(.*?)\n```(?:\n|\Z)', re.S)
+FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})(.*)$')
+HEADING = re.compile(r'^ {0,3}##[ \t]+(.+?)[ \t]*$')
+ASSET_DIRS = {'wireframes', 'mockups', 'prototypes', 'design-system'}
+MARKDOWN_LIMIT = 20_000
+DIGEST_LIMIT = 5_000
+DIGEST_LINE_LIMIT = 60
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def slug(value):
+    return isinstance(value, str) and bool(SLUG.fullmatch(value))
+
+
+def identifier(value):
+    return isinstance(value, str) and bool(ID.fullmatch(value))
+
+
+def unique_strings(value, predicate):
+    return isinstance(value, list) and all(predicate(x) for x in value) and len(value) == len(set(value))
+
+
+def reading_policy(policy):
+    if not isinstance(policy, dict):
+        return False
+    if policy.get('read') == 'must':
+        return set(policy) == {'read'}
+    when = policy.get('when')
+    return (set(policy) == {'read', 'when'} and policy.get('read') == 'optional'
+            and isinstance(when, str) and bool(when.strip()) and len(when) <= 300)
+
+
+def safe(root, path):
+    """Reject traversal and all symlinks along a managed path."""
+    root = root.resolve()
+    p = root / path
+    require(not Path(path).is_absolute() and '..' not in Path(path).parts, f'Unsafe path: {path}')
+    for part in (p, *p.parents):
+        if part == root:
+            break
+        require(not part.is_symlink(), f'Symlink not supported: {part}')
+    require(p.resolve().is_relative_to(root), f'Path escapes root: {path}')
+    return p
+
+
+def no_duplicate_keys(pairs):
+    out = {}
+    for k, v in pairs:
+        require(k not in out, f'Duplicate JSON key: {k}')
+        out[k] = v
+    return out
+
+
+def read_markdown(root, rel, snapshot=None):
+    raw = safe(root, rel).read_bytes()
+    if snapshot is not None:
+        snapshot[rel] = raw
+    text = raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
+    limit = DIGEST_LIMIT if rel == '.digest.md' else MARKDOWN_LIMIT
+    require(len(text) <= limit, f'{rel}: {len(text):,} characters exceeds {limit:,} whole-file limit')
+    if rel == '.digest.md':
+        require(len(text.splitlines()) < DIGEST_LINE_LIMIT, f'{rel}: must have fewer than {DIGEST_LINE_LIMIT} lines')
+    return text
+
+
+def markdown_structure(text):
+    """Return top-level memory fence count and H2 labels outside examples/comments."""
+    opened = None
+    in_comment = False
+    memory_count = 0
+    headings = set()
+    for line in text.split('\n'):
+        fence = FENCE.fullmatch(line)
+        if opened is not None:
+            if fence and fence[1][0] == opened[0] and len(fence[1]) >= len(opened) and not fence[2].strip():
+                opened = None
+            continue
+        if not in_comment and fence:
+            opened = fence[1]
+            if opened[0] == '`' and fence[2].strip() == 'memory':
+                memory_count += 1
+            continue
+        if in_comment:
+            _, end, line = line.partition('-->')
+            if not end:
+                continue
+            in_comment = False
+        while '<!--' in line:
+            before, _, rest = line.partition('<!--')
+            _, end, after = rest.partition('-->')
+            line = before + after
+            if not end:
+                in_comment = True
+                break
+        heading = HEADING.fullmatch(line)
+        if heading:
+            headings.add(re.sub(r'[ \t]+#+$', '', heading[1]).strip())
+    return memory_count, headings
+
+
+def read_record(root, path, snapshot=None):
+    rel = path.relative_to(root).as_posix()
+    text = read_markdown(root, rel, snapshot)
+    memory_count, headings = markdown_structure(text)
+    parts = Path(rel).parts
+    if len(parts) >= 4 and parts[:2] == ('03-product', 'design') and parts[2] in ASSET_DIRS and not memory_count:
+        return None
+    m = BLOCK.match(text)
+    require(m is not None and m.group(1).strip() and memory_count == 1, f'{rel}: expected a title and one top memory block')
+    try:
+        d = json.loads(m.group(2), object_pairs_hook=no_duplicate_keys)
+        require(isinstance(d, dict), 'memory block must be an object')
+        require(identifier(d.get('id')), 'invalid id')
+        require(slug(d.get('type')), 'invalid type')
+        require(unique_strings(d.get('scopes'), slug), 'invalid scopes')
+        require(unique_strings(d.get('tags', []), slug), 'invalid tags')
+        base = {'id', 'type', 'scopes', 'tags', 'edges', 'routing'}
+        extra = {'state', 'blocked', 'projects', 'priority'} if d['type'] == 'change' else {'repository', 'memory'} if d['type'] == 'project' else set()
+        require(set(d) <= base | extra, 'unsupported metadata keys')
+        edges = d.get('edges', [])
+        require(isinstance(edges, list), 'edges must be an array')
+        pairs = []
+        for e in edges:
+            require(isinstance(e, dict) and set(e) == {'target', 'relation'} and identifier(e['target']) and slug(e['relation']), 'invalid edge')
+            pairs.append((e['target'], e['relation']))
+        require(len(pairs) == len(set(pairs)), 'duplicate edge')
+        routing = d.get('routing', {})
+        require(isinstance(routing, dict) and all(slug(s) for s in routing), 'invalid routing scopes')
+        require(not d['scopes'] or set(routing) <= set(d['scopes']), 'routing outside scope')
+        for policy in routing.values():
+            require(reading_policy(policy), 'invalid optional or must routing policy')
+        is_change_path = rel.startswith('00-project-status/changes/')
+        is_project_path = rel.startswith('00-project-status/projects/')
+        require(is_change_path == (d['type'] == 'change'), 'change type/path mismatch')
+        require(is_project_path == (d['type'] == 'project'), 'project type/path mismatch')
+        if d['type'] == 'change':
+            require(isinstance(d.get('state'), str) and d['state'] in STATES, 'invalid state')
+            require(type(d.get('blocked')) is bool, 'blocked must be boolean')
+            require(unique_strings(d.get('projects'), identifier), 'invalid project references')
+            require(d.get('priority') is None or isinstance(d['priority'], str), 'invalid priority')
+            for heading in ('OBJECTIVE', 'CURRENT STATE', 'TRACEABILITY', 'DELIVERY PROGRESS', 'NEXT ACTION', 'BLOCKERS', 'EVIDENCE', 'HISTORY'):
+                require(heading in headings, f'missing {heading}')
+        elif d['type'] == 'project':
+            require('repository' in d and (d['repository'] is None or isinstance(d['repository'], str) and bool(d['repository'].strip())), 'invalid repository')
+            if 'memory' in d:
+                mem = d['memory']
+                require(isinstance(mem, dict) and set(mem) == {'graph', 'digest', 'revision'}, 'invalid nano pointer')
+                require(d['repository'] is not None and mem['graph'] == 'docs/.graph.json' and mem['digest'] == 'docs/.digest.md', 'invalid nano repository/paths')
+                require(mem['revision'] is None or isinstance(mem['revision'], str) and bool(mem['revision'].strip()), 'invalid nano revision')
+            for heading in ('RESPONSIBILITY', 'CURRENT STATE', 'EVIDENCE'):
+                require(heading in headings, f'missing {heading}')
+    except (ValueError, TypeError, KeyError) as exc:
+        raise ValueError(f'{rel}: {exc}') from exc
+    return {**d, 'title': m.group(1), 'path': rel}
+
+
+def build(root, snapshot=None):
+    root = root.resolve()
+    records = {}
+    require(root.is_dir(), 'Domain root must exist')
+    for name in ('AGENTS.md', 'README.md', '.digest.md'):
+        p = safe(root, name)
+        require(p.is_file(), f'Missing root orientation: {name}')
+        read_markdown(root, name, snapshot)
+    require(safe(root, '00-project-status/overview.md').is_file(), 'Missing status overview')
+    for area in AREAS:
+        p = safe(root, area)
+        if not p.exists():
+            continue
+        require(p.is_dir(), f'Not a directory: {area}')
+        for file in sorted(p.rglob('*.md')):
+            r = read_record(root, file, snapshot)
+            if r is None:
+                continue
+            require(r['id'] not in records, f"Duplicate ID: {r['id']}")
+            records[r['id']] = r
+    nodes, edges, scopes = [], [], set()
+    for id_, r in sorted(records.items()):
+        nodes.append({k: r[k] for k in ('id', 'type', 'title', 'path')} | {'scopes': sorted(r['scopes']), 'tags': sorted(r.get('tags', []))})
+        scopes.update(r['scopes'])
+        for e in r.get('edges', []):
+            require(e['target'] in records, f"Unresolved edge: {id_} -> {e['target']}")
+            edges.append({'source': id_, 'target': e['target'], 'relation': e['relation']})
+        for pid in r.get('projects', []):
+            require(pid in records and records[pid]['type'] == 'project', f'Unresolved project: {id_} -> {pid}')
+    for r in records.values():
+        for scope in r.get('routing', {}):
+            require(scope in scopes, f"Unknown routing scope: {r['id']} -> {scope}")
+    edges.sort(key=lambda e: (e['source'], e['relation'], e['target']))
+    routes = [{'id': s, 'graph': f'02-processes/{s}/.graph.json'} for s in sorted(scopes)]
+    result = {'.graph.json': {'version': 1, 'level': 'macro', 'nodes': nodes, 'edges': edges, 'scopes': routes}}
+    for route in routes:
+        scope = route['id']
+        members = {i for i, r in records.items() if scope in r['scopes'] or scope in r.get('routing', {})}
+        refs = []
+        projects = {i for i in members if records[i]['type'] == 'project'}
+        related = set()
+        local_edges = []
+        for i in sorted(members):
+            r = records[i]
+            policy = r.get('routing', {}).get(scope, {'read': 'optional', 'when': 'Relevant to the requested change'})
+            refs.append({'ref': i, **policy})
+            projects.update(r.get('projects', []))
+            related.update(r['scopes'])
+        for e in edges:
+            if e['source'] in members or e['target'] in members:
+                local_edges.append(e)
+                related.update(records[e['source']]['scopes'])
+                related.update(records[e['target']]['scopes'])
+        related.discard(scope)
+        result[route['graph']] = {'version': 1, 'level': 'micro', 'scope': scope, 'nodes': refs, 'edges': local_edges, 'related_scopes': sorted(related), 'projects': sorted(projects)}
+    return result
+
+
+def encoded(value):
+    return json.dumps(value, ensure_ascii=False, indent=2) + '\n'
+
+
+def objects(value, keys, unique_key, valid):
+    if not isinstance(value, list):
+        return False
+    seen = set()
+    for obj in value:
+        if not isinstance(obj, dict) or set(obj) != keys or not valid(obj):
+            return False
+        key = unique_key(obj)
+        if key in seen:
+            return False
+        seen.add(key)
+    return True
+
+
+def valid_index(data, level, scope):
+    common = {'version', 'level', 'nodes', 'edges'}
+    if not isinstance(data, dict) or type(data.get('version')) is not int or data['version'] != 1 or data.get('level') != level:
+        return False
+    edges_valid = objects(data.get('edges'), {'source', 'target', 'relation'},
+                          lambda e: (e['source'], e['target'], e['relation']),
+                          lambda e: identifier(e['source']) and identifier(e['target']) and slug(e['relation']))
+    if not edges_valid:
+        return False
+    if level == 'micro':
+        refs = data['nodes'] if 'nodes' in data else None
+        if (set(data) != common | {'scope', 'related_scopes', 'projects'} or data['scope'] != scope
+                or not slug(scope) or not unique_strings(data['related_scopes'], slug)
+                or scope in data['related_scopes'] or not unique_strings(data['projects'], identifier)
+                or not isinstance(refs, list)):
+            return False
+        seen = set()
+        for ref in refs:
+            if not isinstance(ref, dict) or not identifier(ref.get('ref')) or ref['ref'] in seen:
+                return False
+            if not reading_policy({k: v for k, v in ref.items() if k != 'ref'}):
+                return False
+            seen.add(ref['ref'])
+        return bool(seen) and all(e['source'] in seen or e['target'] in seen for e in data['edges'])
+
+    def valid_node(n):
+        path = n['path']
+        return (identifier(n['id']) and slug(n['type']) and isinstance(n['title'], str)
+                and bool(n['title'].strip()) and isinstance(path, str) and path.split('/')[0] in AREAS
+                and all(part not in {'', '.', '..'} for part in path.split('/')) and path.endswith('.md')
+                and unique_strings(n['scopes'], slug) and unique_strings(n['tags'], slug))
+
+    if (set(data) != common | {'scopes'} or not objects(data['nodes'], {'id', 'type', 'title', 'path', 'scopes', 'tags'},
+                                                        lambda n: n['id'], valid_node)
+            or not objects(data['scopes'], {'id', 'graph'}, lambda r: r['id'],
+                           lambda r: slug(r['id']) and r['graph'] == f"02-processes/{r['id']}/.graph.json")):
+        return False
+    ids = {n['id'] for n in data['nodes']}
+    return (any(n['path'] == '00-project-status/overview.md' for n in data['nodes'])
+            and {r['id'] for r in data['scopes']} == {s for n in data['nodes'] for s in n['scopes']}
+            and all(e['source'] in ids and e['target'] in ids for e in data['edges']))
+
+
+def index_bytes(path):
+    if not path.exists():
+        return None
+    require(path.is_file(), f'Index target is not a file: {path}')
+    return path.read_bytes()
+
+
+def recognize_index(raw, rel, level, scope=None, obsolete=False):
+    kind = 'obsolete' if obsolete else 'existing'
+    message = f'Unrecognized {kind} index: {rel}; manual review required'
+    try:
+        data = json.loads(raw, object_pairs_hook=no_duplicate_keys)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(message) from exc
+    require(valid_index(data, level, scope), message)
+
+
+def inspect_indexes(root, expected):
+    current = {}
+    changes = {}
+    stale = []
+    for rel, value in expected.items():
+        raw = current[rel] = index_bytes(safe(root, rel))
+        target = encoded(value).encode('utf-8')
+        if raw != target:
+            if raw is not None:
+                recognize_index(raw, rel, value['level'], value.get('scope'))
+            changes[rel] = target
+    for p in sorted(safe(root, '02-processes').glob('*/.graph.json')):
+        rel = p.relative_to(root).as_posix()
+        if rel not in expected:
+            raw = current[rel] = index_bytes(safe(root, rel))
+            recognize_index(raw, rel, 'micro', p.parent.name, obsolete=True)
+            stale.append(rel)
+    return current, changes, stale
+
+
+@contextmanager
+def publication_lock(root):
+    """Serialize cooperating writers without creating a persistent lock file."""
+    try:
+        import fcntl
+    except ImportError as exc:
+        raise ValueError('Index publication requires POSIX file locking; --check is still available') from exc
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def atomic_write(path, data, verify):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f'{path.name}.{uuid4().hex}.tmp')
+    with temporary.open('xb') as stream:
+        try:
+            if path.exists():
+                os.fchmod(stream.fileno(), stat.S_IMODE(path.stat().st_mode))
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+            verify()
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def reconcile(root, write=False, prune=False):
+    root = root.resolve()
+    require(not prune or write, 'Pruning requires write mode')
+    if not write:
+        _, changes, stale = inspect_indexes(root, build(root))
+        return list(changes), stale
+
+    require(root.is_dir(), 'Domain root must exist')
+    with publication_lock(root):
+        snapshot = {}
+        expected = build(root, snapshot)
+        current, changes, stale = inspect_indexes(root, expected)
+        if not changes and not (prune and stale):
+            return [], stale
+        latest = {}
+        build(root, latest)
+        require(snapshot == latest, 'Canonical inputs changed during publication; rerun the check')
+        require(current == inspect_indexes(root, expected)[0], 'Indexes changed during publication; rerun the check')
+
+        def unchanged(rel):
+            require(index_bytes(safe(root, rel)) == current[rel], f'Index changed during publication: {rel}')
+
+        for rel, target in changes.items():
+            atomic_write(safe(root, rel), target, lambda: unchanged(rel))
+        if prune:
+            for rel in stale:
+                unchanged(rel)
+                p = safe(root, rel)
+                p.unlink()
+                try:
+                    p.parent.rmdir()
+                except OSError as exc:
+                    if exc.errno not in {errno.ENOTEMPTY, errno.EEXIST}:
+                        raise
+        return list(changes), stale
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('root', type=Path)
+    modes = parser.add_mutually_exclusive_group(required=True)
+    modes.add_argument('--check', action='store_true')
+    modes.add_argument('--write', action='store_true')
+    parser.add_argument('--prune', action='store_true', help='with --write, remove recognized obsolete micro indexes')
+    args = parser.parse_args()
+    if args.prune and not args.write:
+        parser.error('--prune requires --write')
+    try:
+        changes, stale = reconcile(args.root, args.write, args.prune)
+    except (ValueError, OSError) as exc:
+        print(f'ERROR: {exc}', file=sys.stderr)
+        return 2
+    if args.write:
+        result = {'mode': 'write', 'changed': changes, 'removed': stale if args.prune else [], 'obsolete': [] if args.prune else stale}
+    else:
+        result = {'mode': 'check', 'missing_or_stale': changes, 'obsolete': stale}
+    print(json.dumps(result, ensure_ascii=False))
+    return 1 if args.check and (changes or stale) else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

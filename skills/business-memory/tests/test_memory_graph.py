@@ -1,0 +1,256 @@
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location('memory_graph', Path(__file__).parents[1] / 'scripts/memory_graph.py')
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+
+
+class GraphTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+        for name in ('AGENTS.md', 'README.md', '.digest.md'):
+            (self.root / name).write_text('# Ecommerce\n')
+        self.record('00-project-status/overview.md', {'id': 'status:overview', 'type': 'status', 'scopes': []})
+
+    def record(self, path, data, headings=()):
+        p = self.root / path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text('# Record\n\n```memory\n' + json.dumps(data) + '\n```\n\n' + '\n'.join('## '+h+'\nExample.' for h in headings) + '\n', encoding='utf-8')
+        return p
+
+    def rule(self, **extra):
+        return self.record('01-business/rules/refund.md', {'id':'rule:refund','type':'rule','scopes':['payment','order'], **extra})
+
+    def project(self):
+        return self.record('00-project-status/projects/payment.md', {'id':'project:payment','type':'project','scopes':['payment'],'repository':'company/payment','memory':{'graph':'docs/.graph.json','digest':'docs/.digest.md','revision':None}}, ('RESPONSIBILITY','CURRENT STATE','EVIDENCE'))
+
+    def change(self, state='in_development', projects=None):
+        return self.record('00-project-status/changes/refund.md', {'id':'change:refund','type':'change','scopes':['payment'],'state':state,'blocked':False,'projects':projects or []}, ('OBJECTIVE','CURRENT STATE','TRACEABILITY','DELIVERY PROGRESS','NEXT ACTION','BLOCKERS','EVIDENCE','HISTORY'))
+
+    def test_macro_micro_and_nano(self):
+        self.rule(routing={'payment':{'read':'must'}})
+        self.project(); self.change(projects=['project:payment'])
+        out = m.build(self.root)
+        self.assertEqual(4, len(out['.graph.json']['nodes']))
+        payment = out['02-processes/payment/.graph.json']
+        self.assertIn({'ref':'rule:refund','read':'must'}, payment['nodes'])
+        self.assertEqual(['order'], payment['related_scopes'])
+        self.assertEqual(['project:payment'], payment['projects'])
+        self.assertNotIn('docs/.digest.md', json.dumps(out))
+
+    def test_check_and_idempotent_write(self):
+        self.rule()
+        self.assertTrue(m.reconcile(self.root)[0]); self.assertFalse((self.root/'.graph.json').exists())
+        m.reconcile(self.root, True)
+        stamp = (self.root/'.graph.json').stat().st_mtime_ns
+        self.assertEqual(([], []), m.reconcile(self.root, True))
+        self.assertEqual(stamp, (self.root/'.graph.json').stat().st_mtime_ns)
+
+    def test_duplicate_ids_rejected(self):
+        self.rule(); self.record('03-product/requirements/r.md', {'id':'rule:refund','type':'requirement','scopes':[]})
+        with self.assertRaisesRegex(ValueError,'Duplicate ID'): m.reconcile(self.root, True)
+        self.assertFalse((self.root/'.graph.json').exists())
+
+    def test_dangling_edges_rejected(self):
+        self.rule(edges=[{'target':'rule:missing','relation':'depends-on'}])
+        with self.assertRaisesRegex(ValueError,'Unresolved edge'): m.build(self.root)
+
+    def test_invalid_state_rejected(self):
+        self.change('complete')
+        with self.assertRaisesRegex(ValueError,'invalid state'): m.build(self.root)
+
+    def test_missing_project_rejected(self):
+        self.change(projects=['project:missing'])
+        with self.assertRaisesRegex(ValueError,'Unresolved project'): m.build(self.root)
+
+    def test_invalid_routing_rejected(self):
+        self.rule(routing={'payment':{'read':'optional','when':''}})
+        with self.assertRaisesRegex(ValueError,'invalid optional'): m.build(self.root)
+
+    def test_obsolete_index_removed_only_on_explicit_prune(self):
+        p = self.rule()
+        m.reconcile(self.root, True)
+        p.unlink()
+        old = self.root / '02-processes/payment/.graph.json'
+        kept = self.root / '02-processes/order/notes.txt'
+        kept.write_text('Keep this file', encoding='utf-8')
+        self.assertIn('02-processes/payment/.graph.json', m.reconcile(self.root)[1])
+        self.assertTrue(old.exists())
+        m.reconcile(self.root, write=True)
+        self.assertTrue(old.exists())
+        m.reconcile(self.root, write=True, prune=True)
+        self.assertFalse(old.parent.exists())
+        self.assertTrue(kept.is_file())
+
+    def test_malformed_obsolete_index_preserved(self):
+        p = self.rule()
+        m.reconcile(self.root, True)
+        p.unlink()
+        old = self.root / '02-processes/payment/.graph.json'
+        malformed = json.loads(old.read_text())
+        malformed['nodes'] = [{'ref': 'rule:refund', 'read': 'optional'}]
+        old.write_text(json.dumps(malformed))
+        with self.assertRaisesRegex(ValueError, 'Unrecognized obsolete index'):
+            m.reconcile(self.root, write=True)
+        self.assertEqual(malformed, json.loads(old.read_text()))
+
+    def test_relative_root_and_symlinked_ancestor(self):
+        relative = Path(os.path.relpath(self.root))
+        self.assertEqual(m.build(self.root), m.build(relative))
+        with tempfile.TemporaryDirectory() as outer:
+            alias = Path(outer) / 'alias'
+            alias.symlink_to(self.root.parent, target_is_directory=True)
+            self.assertEqual(m.reconcile(self.root), m.reconcile(alias / self.root.name))
+
+    def test_global_rule_routes_only_to_explicit_scopes(self):
+        self.record('02-processes/payment.md', {'id': 'process:payment', 'type': 'process', 'scopes': ['payment']})
+        self.record('02-processes/order.md', {'id': 'process:order', 'type': 'process', 'scopes': ['order']})
+        self.record('01-business/policies/retention.md', {
+            'id': 'policy:retention', 'type': 'policy', 'scopes': [],
+            'routing': {'payment': {'read': 'must'}},
+        })
+        graphs = m.build(self.root)
+        self.assertIn({'ref': 'policy:retention', 'read': 'must'}, graphs['02-processes/payment/.graph.json']['nodes'])
+        self.assertNotIn('policy:retention', {n['ref'] for n in graphs['02-processes/order/.graph.json']['nodes']})
+        self.assertFalse({'payment', 'order'} & set(graphs['02-processes/payment/.graph.json']['related_scopes']))
+
+    def test_unknown_global_route_is_rejected(self):
+        self.record('01-business/policies/retention.md', {
+            'id': 'policy:retention', 'type': 'policy', 'scopes': [],
+            'routing': {'unregistered': {'read': 'must'}},
+        })
+        with self.assertRaisesRegex(ValueError, 'Unknown routing scope'):
+            m.build(self.root)
+
+    def test_markdown_attachment_is_not_indexed(self):
+        owner = self.record('03-product/design/DESIGN.md', {'id': 'design:checkout', 'type': 'design', 'scopes': []})
+        with owner.open('a', encoding='utf-8') as doc:
+            doc.write('\n[Prototype notes](prototypes/README.md)\n')
+        attachment = owner.parent / 'prototypes/README.md'
+        attachment.parent.mkdir()
+        attachment.write_text('# Prototype instructions\n', encoding='utf-8')
+        nodes = m.build(self.root)['.graph.json']['nodes']
+        self.assertIn('design:checkout', {n['id'] for n in nodes})
+        self.assertNotIn('03-product/design/prototypes/README.md', {n['path'] for n in nodes})
+        attachment.write_text('# Broken canonical record\n\n```memory\nnot-json\n```\n', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'prototypes/README.md'):
+            m.build(self.root)
+
+    def test_state_headings_in_examples_and_comments_do_not_count(self):
+        for wrapper in ('```md\n{}\n```', '~~~~md\n{}\n~~~~', '<!--\n{}\n-->'):
+            for record, title in ((self.change, 'NEXT ACTION'), (self.project, 'RESPONSIBILITY')):
+                with self.subTest(wrapper=wrapper, title=title):
+                    path = record()
+                    heading = f'## {title}'
+                    path.write_text(path.read_text().replace(heading, wrapper.format(heading)), encoding='utf-8')
+                    with self.assertRaisesRegex(ValueError, 'missing ' + title):
+                        m.read_record(self.root, path)
+
+    def test_markdown_limit_counts_unicode_entire_file_and_normalizes_newlines(self):
+        for p in (self.root / 'AGENTS.md', self.root / 'README.md', self.rule()):
+            with self.subTest(path=p):
+                start = p.read_text()
+                fits = start + 'é' * (20_000 - len(start))
+                p.write_bytes(fits.replace('\n', '\r\n').encode('utf-8'))
+                m.build(self.root)
+                p.write_bytes((fits + 'é').replace('\n', '\r').encode('utf-8'))
+                with self.assertRaisesRegex(ValueError, r'20,001 characters exceeds 20,000'):
+                    m.reconcile(self.root, True)
+                self.assertFalse((self.root / '.graph.json').exists())
+                p.write_text(start, encoding='utf-8')
+
+    def test_digest_separate_character_and_line_limits(self):
+        digest = self.root / '.digest.md'
+        digest.write_text('é' * 5000, encoding='utf-8')
+        m.build(self.root)
+        digest.write_text('é' * 5001, encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, r'5,001 characters exceeds 5,000'):
+            m.build(self.root)
+        digest.write_bytes(b'Line\r\n' * 59)
+        m.build(self.root)
+        digest.write_bytes(b'Line\r\n' * 60)
+        with self.assertRaisesRegex(ValueError, 'fewer than 60 lines'):
+            m.build(self.root)
+
+    def test_canonical_change_detected_before_publication(self):
+        path = self.rule()
+        m.reconcile(self.root, True)
+        macro = self.root / '.graph.json'
+        old = macro.read_bytes()
+        original = m.build
+        path.write_text(path.read_text().replace('# Record', '# First edit'), encoding='utf-8')
+
+        def change_after_build(*args, **kwargs):
+            result = original(*args, **kwargs)
+            path.write_text(path.read_text().replace('# First edit', '# Concurrent edit'), encoding='utf-8')
+            return result
+
+        with patch.object(m, 'build', side_effect=change_after_build):
+            with self.assertRaisesRegex(ValueError, 'Canonical inputs changed'):
+                m.reconcile(self.root, True)
+        self.assertEqual(old, macro.read_bytes())
+
+    def test_derived_graph_can_exceed_markdown_limit(self):
+        for i in range(50):
+            path = self.record(f'01-business/rules/rule-{i}.md', {
+                'id': f'rule:rule-{i}', 'type': 'rule', 'scopes': ['order'],
+            })
+            path.write_text(path.read_text().replace('# Record', '# ' + 'Title ' * 100), encoding='utf-8')
+        m.reconcile(self.root, write=True)
+        self.assertGreater(len((self.root / '.graph.json').read_text()), 20_000)
+        self.assertEqual(([], []), m.reconcile(self.root))
+
+    def test_cli_reports_then_prunes_obsolete_indexes(self):
+        path = self.rule()
+        script = str(Path(spec.origin).resolve())
+
+        def run(*flags):
+            return subprocess.run([sys.executable, '-B', script, '.', *flags], cwd=self.root,
+                                  capture_output=True, text=True)
+
+        self.assertEqual(0, run('--write').returncode)
+        path.unlink()
+        write = run('--write')
+        self.assertEqual(0, write.returncode)
+        self.assertEqual([], json.loads(write.stdout)['removed'])
+        self.assertIn('02-processes/payment/.graph.json', json.loads(write.stdout)['obsolete'])
+        self.assertEqual(1, run('--check').returncode)
+        self.assertEqual(2, run('--check', '--prune').returncode)
+        prune = run('--write', '--prune')
+        self.assertEqual(0, prune.returncode)
+        self.assertIn('02-processes/payment/.graph.json', json.loads(prune.stdout)['removed'])
+        self.assertEqual(0, run('--check').returncode)
+
+    def test_failed_atomic_replace_preserves_old_target(self):
+        p = self.rule()
+        m.reconcile(self.root, True)
+        macro = self.root / '.graph.json'
+        old = macro.read_bytes()
+        p.write_text(p.read_text().replace('# Record', '# New title'), encoding='utf-8')
+        with patch('os.replace', side_effect=OSError('replace interrupted')):
+            with self.assertRaisesRegex(OSError, 'replace interrupted'):
+                m.reconcile(self.root, True)
+        self.assertEqual(old, macro.read_bytes())
+        self.assertEqual([], list(self.root.glob('.graph.json.*.tmp')))
+
+    def test_existing_unrecognized_index_preserved(self):
+        p = self.root/'.graph.json'; p.write_text('{"other": true}')
+        with self.assertRaisesRegex(ValueError,'Unrecognized existing index'): m.reconcile(self.root, True)
+        self.assertEqual('{"other": true}', p.read_text())
+
+    def test_symlink_rejected(self):
+        p = self.root/'.graph.json'; p.symlink_to(self.root/'README.md')
+        with self.assertRaisesRegex(ValueError,'Symlink'): m.reconcile(self.root, True)
+
+
+if __name__ == '__main__': unittest.main()

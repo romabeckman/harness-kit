@@ -98,7 +98,9 @@ IF empty → ${rules} = "No additional rules provided"
 
 ## Shared Project Orientation — Load Once
 
-Before Phase 1, load orientation once for each `${projectPaths}` entry:
+Before Phase 1, use an optional caller-supplied `business-memory retrieve` packet. If the caller supplies only an authorized domain-repository root, retrieve read-only once for `${scope}`. Use applicable canonical rules, decisions, contracts, source references, and gaps; do not infer a root or edit domain memory. If interactive, the user may supply either alongside the scope; autonomous callers may inject either. Keep project implementation evidence separate and raise material conflicts instead of silently choosing a source.
+
+Load project orientation once for each `${projectPaths}` entry:
 
 1. Read `docs/.digest.md` and `docs/.graph.json` when present.
    - Read `docs/business/intent.md` when present for project purpose and objectives. Use `business` nodes in the graph to find other business documents that affect the scope, such as steering, rules, or project relations. If the graph is missing or stale, look for relevant files in `docs/business/` directly.

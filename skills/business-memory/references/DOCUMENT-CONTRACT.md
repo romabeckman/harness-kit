@@ -1,0 +1,105 @@
+# Domain memory document contract
+
+The root is a dedicated domain repository, not a project-memory `docs/` folder. Use Markdown for canonical records, JSON for derived indexes, Git for history. Create only warranted paths; do not require every optional document or folder. Preserve existing owners, names and IDs whenever possible.
+
+## Layout and ownership
+
+```text
+ecommerce/
+├── AGENTS.md
+├── README.md
+├── .digest.md
+├── .graph.json
+├── 00-project-status/
+│   ├── overview.md
+│   ├── roadmap.md
+│   ├── dependencies.md
+│   ├── risks.md
+│   ├── changes/
+│   └── projects/
+├── 01-business/
+│   ├── strategy/
+│   ├── requirements/
+│   ├── glossary/
+│   ├── capabilities/
+│   ├── rules/
+│   ├── policies/
+│   └── governance/
+├── 02-processes/
+│   ├── order/
+│   │   └── .graph.json
+│   ├── payment/
+│   │   └── .graph.json
+│   └── billing/
+├── 03-product/
+│   ├── product-briefs/
+│   ├── requirements/
+│   ├── user-journeys/
+│   └── design/
+│       ├── DESIGN.md
+│       ├── EXPERIENCE.md
+│       ├── wireframes/
+│       ├── mockups/
+│       ├── prototypes/
+│       └── design-system/
+├── 04-architecture/
+│   ├── domain-model/
+│   ├── bounded-contexts/
+│   ├── system-landscape/
+│   ├── decisions/
+│   └── contracts/
+│       ├── apis/
+│       ├── events/
+│       └── data/
+└── 05-knowledge/
+    ├── patterns/
+    ├── best-practices/
+    ├── lessons-learned/
+    └── known-limitations/
+```
+
+| Area | Owns | Excludes |
+| --- | --- | --- |
+| 00 | Development changes, roadmap, project status, risks and dependencies | Runtime task ledger, execution logs, code |
+| 01 | Business intent, strategy, business outcomes, concepts, policies, invariants, authority | Technical implementation and UI specifications |
+| 02 | Business activities, handoffs, flows, lifecycle and process responsibilities | Service internals |
+| 03 | Personas, product requirements, journeys, user experience, shared design decisions and relevant assets | Unapproved prototypes described as final design |
+| 04 | Strategic architecture, domain model, bounded contexts, inter-system landscape, shared contracts | Service-specific tactical model and code routing |
+| 05 | Durable domain-relevant patterns, lessons and limitations | Unverified generated guidance |
+
+A capability may be planned or operational. Its normative definition stays in 01; actual implementation status is evidenced by 00 and linked project memory. Reusable UI design belongs to 03 only when its authority and intended fidelity are known. Attachments stay next to their owning Markdown; list and link them in that document, never treat them as independent authority.
+
+Setup creates root AGENTS.md, README.md, .digest.md, a scoped status overview, and the derived macro graph. Other paths are conditional on grounded knowledge. AGENTS.md explains retrieval, canonical ownership, evidence and authorized writes. README.md explains the domain and the six area responsibilities. Neither repeats canonical records. Do not create placeholders except explicitly marked material unknowns.
+
+## Canonical record format (v1)
+
+All Markdown under the six numbered areas is canonical and has exactly one fenced `memory` JSON block directly after the H1, except attachment Markdown under `03-product/design/{wireframes,mockups,prototypes,design-system}/`. Link an attachment from its canonical owner. An attachment has no top-level `memory` fence and is omitted from the indexes; a document declaring one in those directories is canonical and must satisfy the full contract. `DESIGN.md` and `EXPERIENCE.md` remain canonical. Root navigation documents do not require metadata. Keep language consistent with the domain. Example (illustrative only):
+
+````markdown
+# Refund eligibility
+
+```memory
+{"id":"rule:payment-refund","type":"rule","scopes":["payment","order"],"tags":["refund"],"edges":[],"routing":{"payment":{"read":"must"},"order":{"read":"optional","when":"Change affects payment refunds"}}}
+```
+
+## PURPOSE
+Which business decisions this rule informs.
+
+## KNOWLEDGE
+Supported rule, conditions, exceptions and authority. Explicitly distinguish proposed, confirmed, effective, superseded, conflicted and unknown information where material. Approval is not implementation evidence.
+
+## EVIDENCE
+- `repo:<repository>@<revision>:<path>#<record-id>` — what this source supports.
+
+## OPEN QUESTIONS
+Material gaps only; omit if none.
+
+## REFERENCES
+- [Related canonical record](relative/path.md)
+````
+
+Required metadata: `id` (stable globally unique qualified ID), `type` (lowercase slug), `scopes` (unique lowercase slugs; empty only for domain-wide records). Optional: `tags` (unique lowercase slugs), `edges` (objects with `target` canonical ID and `relation` lowercase slug), `routing` (scope-keyed policy `read: must` or `read: optional` with nonempty `when` <=300 characters; absent policy defaults to optional with a relevance condition). Change and project fields are specified separately. Additional metadata is prohibited in v1 so consumers do not rely on undocumented fields. Use `scope` names consistently. A scoped record may route only to its own scopes; a domain-wide record (`scopes: []`) may explicitly route to existing scopes when applicable. Domain-wide records without explicit routing remain discoverable through macro tags, titles, and edges. IDs are never reassigned on rename; retain supersession history in the canonical text and reconcile inbound references before removal. Do not embed technical graph/ontology in records.
+
+Evidence locators must identify source repository or workspace, exact revision when known, path and record ID/section or independently retrievable artifact. If the source is mutable, unavailable or unpinned, explicitly record that limit. Use exact wording for human decisions when necessary. Model suggestions and repeated summaries are not independent confirmation. Never copy secrets or unnecessary personal data.
+
+Apply the [whole-file write limits](../SKILL.md#whole-file-write-limits) to all authored Markdown. Keep one canonical owner for each claim. Derived overview/roadmap/dependency/risk views link to owners rather than becoming independent ledgers.
