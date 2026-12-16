@@ -30,6 +30,21 @@ Read before any canonical edit, including consolidation or digest demotion. Read
 - REQUIRED: Put consequential feature knowledge only in that object's `knowledge`, using the existing ontology schema. ADRs contain evidence in prose and omit the entire graph. README and digest contain no feature graph or knowledge.
 - PROHIBITED: Copy implementation paths, ontology records, or evidence into macro graph nodes. Global indexes route to canonical documents; they do not duplicate their contents.
 
+## WRITING RULES
+
+- REQUIRED: Maximize semantic density.
+- REQUIRED: State facts directly.
+- REQUIRED: Express one assertion per sentence.
+- REQUIRED: Use canonical domain terms.
+- REQUIRED: Make conditions and exceptions explicit.
+- REQUIRED: Preserve evidence and uncertainty.
+- REQUIRED: Reference canonical knowledge by ID.
+- REQUIRED: Prefer short, descriptive headings.
+- PROHIBITED: Introductory and transitional filler.
+- PROHIBITED: Redundant explanations.
+- PROHIBITED: Duplicate semantic claims.
+- PROHIBITED: Remove information solely to reduce tokens.
+
 ## Presentation
 
 - REQUIRED: Use standard Markdown and uppercase feature/ADR section headings; REFERENCES goes last. Follow the navigation template's own casing for `docs/README.md`; preserve the root README structure.
