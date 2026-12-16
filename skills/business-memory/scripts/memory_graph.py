@@ -18,11 +18,21 @@ AREAS = ('00-project-status', '01-business', '02-processes', '03-product', '04-a
 STATES = {'proposed', 'discovery', 'ready_for_refinement', 'refining', 'ready_for_implementation', 'in_development', 'validated', 'delivered', 'deferred', 'cancelled'}
 PENDING_STATES = {'proposed', 'deferred'}
 ARCHIVED_STATES = {'delivered', 'cancelled'}
+GLOBAL_STATUS_PATHS = {
+    '00-project-status/overview.md',
+    '00-project-status/roadmap.md',
+    '00-project-status/dependencies.md',
+    '00-project-status/risks.md',
+}
+GLOBAL_PREFIXES = ('01-business/strategy/', '01-business/glossary/')
 SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*\Z')
 ID = re.compile(r'[a-z0-9][a-z0-9._-]*(?::[a-z0-9][a-z0-9._-]*)+\Z')
 BLOCK = re.compile(r'\A# ([^\n]+)\n\s*```memory\n(.*?)\n```(?:\n|\Z)', re.S)
 FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})(.*)$')
 HEADING = re.compile(r'^ {0,3}##[ \t]+(.+?)[ \t]*$')
+LIST_ITEM = re.compile(r'^[ \t]*(?:[-*+]|\d+\.)[ \t]+(.+?)[ \t]*$')
+EVIDENCE_LOCATOR = re.compile(r'(?:(?:repo|scope|decision|unpinned|pbb|source):|@|/|\.[a-z0-9]{2,4}\b)', re.I)
+TABLE_DELIMITER = re.compile(r':?-{3,}:?\Z')
 ASSET_DIRS = {'wireframes', 'mockups', 'prototypes', 'design-system'}
 MARKDOWN_LIMIT = 20_000
 DIGEST_LIMIT = 5_000
@@ -90,11 +100,12 @@ def read_markdown(root, rel, snapshot=None):
 
 
 def markdown_structure(text):
-    """Return top-level memory fence count and H2 labels outside examples/comments."""
+    """Return top-level memory fence count and H2 section lines outside examples/comments."""
     opened = None
     in_comment = False
     memory_count = 0
-    headings = set()
+    sections = {}
+    current = None
     for line in text.split('\n'):
         fence = FENCE.fullmatch(line)
         if opened is not None:
@@ -120,14 +131,46 @@ def markdown_structure(text):
                 break
         heading = HEADING.fullmatch(line)
         if heading:
-            headings.add(re.sub(r'[ \t]+#+$', '', heading[1]).strip())
-    return memory_count, headings
+            current = re.sub(r'[ \t]+#+$', '', heading[1]).strip()
+            sections.setdefault(current, [])
+        elif current is not None:
+            sections[current].append(line)
+    return memory_count, sections
+
+
+def require_qualified_evidence(sections):
+    items = []
+    for line in sections.get('EVIDENCE', ()):
+        m = LIST_ITEM.match(line)
+        if m:
+            items.append(m.group(1))
+    require(any(EVIDENCE_LOCATOR.search(item) for item in items),
+            'EVIDENCE requires at least one list item with a qualified locator (repo:, scope:, decision:, unpinned:, or path)')
+
+
+def validate_delivery_progress(state, lines):
+    if state in ARCHIVED_STATES:
+        return
+    rows = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith('|') and stripped.endswith('|'):
+            cells = [c.strip() for c in stripped.strip('|').split('|')]
+            rows.append(cells)
+    if len(rows) <= 2:
+        return
+    data_rows = [r for r in rows[1:] if not all(TABLE_DELIMITER.fullmatch(c) for c in r if c)]
+    slice_states = [r[2].strip('`').strip().lower() for r in data_rows if len(r) >= 3 and r[2].strip()]
+    if slice_states:
+        require(not all(s in ARCHIVED_STATES for s in slice_states),
+                f'active/reopened change (state={state}) cannot have all DELIVERY PROGRESS slices in delivered/cancelled state')
 
 
 def read_record(root, path, snapshot=None):
     rel = path.relative_to(root).as_posix()
     text = read_markdown(root, rel, snapshot)
-    memory_count, headings = markdown_structure(text)
+    memory_count, sections = markdown_structure(text)
+    headings = set(sections)
     parts = Path(rel).parts
     if len(parts) >= 4 and parts[:2] == ('03-product', 'design') and parts[2] in ASSET_DIRS and not memory_count:
         return None
@@ -140,6 +183,8 @@ def read_record(root, path, snapshot=None):
         require(slug(d.get('type')), 'invalid type')
         require(unique_strings(d.get('scopes'), slug), 'invalid scopes')
         require(unique_strings(d.get('tags', []), slug), 'invalid tags')
+        if rel in GLOBAL_STATUS_PATHS or rel.startswith(GLOBAL_PREFIXES):
+            require(not d['scopes'], 'domain-wide strategy, glossary, and root status views must use scopes: []')
         base = {'id', 'type', 'scopes', 'tags', 'edges', 'routing'}
         extra = {'state', 'blocked', 'projects', 'priority'} if d['type'] == 'change' else {'repository', 'memory'} if d['type'] == 'project' else set()
         require(set(d) <= base | extra, 'unsupported metadata keys')
@@ -166,12 +211,15 @@ def read_record(root, path, snapshot=None):
             require(type(d.get('blocked')) is bool, 'blocked must be boolean')
             require(unique_strings(d.get('projects'), identifier), 'invalid project references')
             require(d.get('priority') is None or isinstance(d['priority'], str), 'invalid priority')
+            require(bool(edges), 'change record must declare at least one edge to an affected domain record')
             if is_archived:
                 require(d['state'] in ARCHIVED_STATES, 'archived change must be delivered or cancelled')
                 require(not d['blocked'], 'archived change cannot be blocked')
                 require(all(p.get('read') != 'must' for p in routing.values()), 'archived change cannot require must read')
             for heading in ('OBJECTIVE', 'CURRENT STATE', 'TRACEABILITY', 'DELIVERY PROGRESS', 'NEXT ACTION', 'BLOCKERS', 'EVIDENCE', 'HISTORY'):
                 require(heading in headings, f'missing {heading}')
+            require_qualified_evidence(sections)
+            validate_delivery_progress(d['state'], sections['DELIVERY PROGRESS'])
         elif d['type'] == 'project':
             require('repository' in d and (d['repository'] is None or isinstance(d['repository'], str) and bool(d['repository'].strip())), 'invalid repository')
             if 'memory' in d:
@@ -181,22 +229,29 @@ def read_record(root, path, snapshot=None):
                 require(mem['revision'] is None or isinstance(mem['revision'], str) and bool(mem['revision'].strip()), 'invalid nano revision')
             for heading in ('RESPONSIBILITY', 'CURRENT STATE', 'EVIDENCE'):
                 require(heading in headings, f'missing {heading}')
+            require_qualified_evidence(sections)
         elif rel.startswith(('01-business/', '02-processes/', '03-product/', '04-architecture/', '05-knowledge/')):
             for heading in ('PURPOSE', 'KNOWLEDGE', 'EVIDENCE'):
                 require(heading in headings, f'missing {heading}')
+            require_qualified_evidence(sections)
     except (ValueError, TypeError, KeyError) as exc:
         raise ValueError(f'{rel}: {exc}') from exc
     return {**d, 'title': m.group(1).strip(), 'path': rel, 'archived': is_archived}
 
 
-def build(root, snapshot=None):
+def compile_domain(root, snapshot=None):
     root = root.resolve()
     records = {}
     require(root.is_dir(), 'Domain root must exist')
+    digest_text = ''
     for name in ('AGENTS.md', 'README.md', '.digest.md'):
         p = safe(root, name)
         require(p.is_file(), f'Missing root orientation: {name}')
-        read_markdown(root, name, snapshot)
+        content = read_markdown(root, name, snapshot)
+        if name == '.digest.md':
+            digest_text = content
+    require('.graph.json' in digest_text and '00-project-status/overview.md' in digest_text,
+            '.digest.md: must reference .graph.json and 00-project-status/overview.md')
     require(safe(root, '00-project-status/overview.md').is_file(), 'Missing status overview')
     for area in AREAS:
         p = safe(root, area)
@@ -216,6 +271,9 @@ def build(root, snapshot=None):
         for e in r.get('edges', []):
             require(e['target'] in records, f"Unresolved edge: {id_} -> {e['target']}")
             edges.append({'source': id_, 'target': e['target'], 'relation': e['relation']})
+        if r['type'] == 'change':
+            require(any(records[e['target']]['type'] != 'status' for e in r.get('edges', [])),
+                    f'{id_}: change record must declare at least one edge to a non-status domain record')
         for pid in r.get('projects', []):
             require(pid in records and records[pid]['type'] == 'project', f'Unresolved project: {id_} -> {pid}')
     for r in records.values():
@@ -236,7 +294,7 @@ def build(root, snapshot=None):
             r = records[i]
             default_when = 'Historical consultation of archived change' if r.get('archived') else 'Relevant to the requested change'
             policy = r.get('routing', {}).get(scope, {'read': 'optional', 'when': default_when})
-            refs.append({'ref': i, **policy})
+            refs.append({'ref': i, 'type': r['type'], 'path': r['path'], **policy})
             if r['type'] == 'change':
                 if r.get('archived'):
                     archived_changes.append(i)
@@ -266,7 +324,115 @@ def build(root, snapshot=None):
             'related_scopes': sorted(related),
             'projects': sorted(projects),
         }
-    return result
+    return records, result
+
+
+def build(root, snapshot=None):
+    return compile_domain(root, snapshot)[1]
+
+
+def retrieve_plan(root, requested_scopes=()):
+    records, graphs = compile_domain(root)
+    available = [r['id'] for r in graphs['.graph.json']['scopes']]
+    if requested_scopes:
+        for s in requested_scopes:
+            require(slug(s), f'Invalid scope slug: {s}')
+            require(s in available, f"Unknown scope: {s}; available scopes: {', '.join(available) or 'none'}")
+        selected = sorted(set(requested_scopes))
+    else:
+        selected = available
+
+    orientation = ['AGENTS.md', '.digest.md', '00-project-status/overview.md']
+    if any(r['path'] == '00-project-status/roadmap.md' for r in records.values()):
+        orientation.append('00-project-status/roadmap.md')
+
+    global_guardrails = [
+        {'id': i, 'type': r['type'], 'title': r['title'], 'path': r['path'], 'tags': sorted(r.get('tags', []))}
+        for i, r in sorted(records.items(), key=lambda kv: (kv[1]['path'], kv[0]))
+        if not r['scopes'] and r['path'] not in GLOBAL_STATUS_PATHS
+    ]
+    guardrail_ids = {g['id'] for g in global_guardrails}
+
+    must_ids, optional_when = set(), {}
+    pending_ids, in_progress_ids, archived_ids = set(), set(), set()
+    member_ids, project_ids, related_scopes = set(), set(), set()
+    for s in selected:
+        micro = graphs[f'02-processes/{s}/.graph.json']
+        pending_ids.update(micro['changes']['pending'])
+        in_progress_ids.update(micro['changes']['in_progress'])
+        archived_ids.update(micro['changes']['archived'])
+        project_ids.update(micro['projects'])
+        related_scopes.update(micro['related_scopes'])
+        for node in micro['nodes']:
+            ref = node['ref']
+            member_ids.add(ref)
+            r = records[ref]
+            if r['type'] in {'change', 'project'} or ref in guardrail_ids or r['path'] in GLOBAL_STATUS_PATHS:
+                continue
+            if node['read'] == 'must':
+                must_ids.add(ref)
+                optional_when.pop(ref, None)
+            elif ref not in must_ids and ref not in optional_when:
+                optional_when[ref] = node['when']
+
+    if not selected:
+        project_ids.update(i for i, r in records.items() if r['type'] == 'project')
+
+    def change_entry(cid):
+        r = records[cid]
+        return {
+            'id': cid,
+            'title': r['title'],
+            'path': r['path'],
+            'state': r['state'],
+            'blocked': r['blocked'],
+            'projects': sorted(r.get('projects', [])),
+            'scopes': sorted(r['scopes']),
+        }
+
+    seed_ids = member_ids | guardrail_ids
+    neighbor_ids = set()
+    for e in graphs['.graph.json']['edges']:
+        if e['source'] in seed_ids and e['target'] not in seed_ids:
+            neighbor_ids.add(e['target'])
+        elif e['target'] in seed_ids and e['source'] not in seed_ids:
+            neighbor_ids.add(e['source'])
+    neighbor_ids = {i for i in neighbor_ids if records[i]['path'] not in GLOBAL_STATUS_PATHS and records[i]['type'] != 'project'}
+
+    return {
+        'mode': 'retrieve',
+        'scopes': selected,
+        'orientation': orientation,
+        'global_guardrails': global_guardrails,
+        'must_read': [
+            {'id': i, 'type': records[i]['type'], 'title': records[i]['title'], 'path': records[i]['path'], 'scopes': sorted(records[i]['scopes'])}
+            for i in sorted(must_ids)
+        ],
+        'changes': {
+            'in_progress': [change_entry(i) for i in sorted(in_progress_ids)],
+            'pending': [change_entry(i) for i in sorted(pending_ids)],
+            'archived': [change_entry(i) for i in sorted(archived_ids)],
+        },
+        'optional_read': [
+            {'id': i, 'type': records[i]['type'], 'title': records[i]['title'], 'path': records[i]['path'], 'when': optional_when[i]}
+            for i in sorted(optional_when)
+        ],
+        'one_hop_related': [
+            {'id': i, 'type': records[i]['type'], 'title': records[i]['title'], 'path': records[i]['path'], 'scopes': sorted(records[i]['scopes'])}
+            for i in sorted(neighbor_ids)
+        ],
+        'related_scopes': sorted(related_scopes - set(selected)),
+        'projects': [
+            {
+                'id': i,
+                'title': records[i]['title'],
+                'path': records[i]['path'],
+                'repository': records[i]['repository'],
+                'memory': records[i].get('memory'),
+            }
+            for i in sorted(project_ids)
+        ],
+    }
 
 
 def encoded(value):
@@ -285,6 +451,11 @@ def objects(value, keys, unique_key, valid):
             return False
         seen.add(key)
     return True
+
+
+def valid_rel_path(path):
+    return (isinstance(path, str) and path.split('/')[0] in AREAS
+            and all(part not in {'', '.', '..'} for part in path.split('/')) and path.endswith('.md'))
 
 
 def valid_index(data, level, scope):
@@ -308,7 +479,10 @@ def valid_index(data, level, scope):
         for ref in refs:
             if not isinstance(ref, dict) or not identifier(ref.get('ref')) or ref['ref'] in seen:
                 return False
-            if not reading_policy({k: v for k, v in ref.items() if k != 'ref'}):
+            if 'type' in ref or 'path' in ref:
+                if not ('type' in ref and 'path' in ref and slug(ref['type']) and valid_rel_path(ref['path'])):
+                    return False
+            if not reading_policy({k: v for k, v in ref.items() if k not in {'ref', 'type', 'path'}}):
                 return False
             seen.add(ref['ref'])
         if 'changes' in data:
@@ -324,10 +498,8 @@ def valid_index(data, level, scope):
         return bool(seen) and all(e['source'] in seen or e['target'] in seen for e in data['edges'])
 
     def valid_node(n):
-        path = n['path']
         return (identifier(n['id']) and slug(n['type']) and isinstance(n['title'], str)
-                and bool(n['title'].strip()) and isinstance(path, str) and path.split('/')[0] in AREAS
-                and all(part not in {'', '.', '..'} for part in path.split('/')) and path.endswith('.md')
+                and bool(n['title'].strip()) and valid_rel_path(n['path'])
                 and unique_strings(n['scopes'], slug) and unique_strings(n['tags'], slug))
 
     if (set(data) != common | {'scopes'} or not objects(data['nodes'], {'id', 'type', 'title', 'path', 'scopes', 'tags'},
@@ -486,11 +658,19 @@ def main():
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument('--check', action='store_true')
     modes.add_argument('--write', action='store_true')
+    modes.add_argument('--retrieve', action='store_true', help='resolve scoped retrieval plan (read-only)')
     parser.add_argument('--prune', action='store_true', help='with --write, remove recognized obsolete micro indexes')
+    parser.add_argument('--scope', action='append', default=[], help='with --retrieve, filter by scope slug (repeatable)')
     args = parser.parse_args()
     if args.prune and not args.write:
         parser.error('--prune requires --write')
+    if args.scope and not args.retrieve:
+        parser.error('--scope requires --retrieve')
     try:
+        if args.retrieve:
+            result = retrieve_plan(args.root, args.scope)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
         changes, stale = reconcile(args.root, args.write, args.prune)
     except (ValueError, OSError) as exc:
         print(f'ERROR: {exc}', file=sys.stderr)

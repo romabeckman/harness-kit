@@ -18,8 +18,9 @@ class GraphTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve()
-        for name in ('AGENTS.md', 'README.md', '.digest.md'):
-            (self.root / name).write_text('# Ecommerce\n')
+        for name in ('AGENTS.md', 'README.md'):
+            (self.root / name).write_text('# Ecommerce\n', encoding='utf-8')
+        (self.root / '.digest.md').write_text('# Ecommerce\n\nSee `.graph.json` and `00-project-status/overview.md`.\n', encoding='utf-8')
         self.record('00-project-status/overview.md', {'id': 'status:overview', 'type': 'status', 'scopes': []})
 
     def record(self, path, data, headings=None):
@@ -27,7 +28,8 @@ class GraphTests(unittest.TestCase):
             headings = ('PURPOSE', 'KNOWLEDGE', 'EVIDENCE') if path.startswith(('01-business/', '02-processes/', '03-product/', '04-architecture/', '05-knowledge/')) else ()
         p = self.root / path
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text('# Record\n\n```memory\n' + json.dumps(data) + '\n```\n\n' + '\n'.join('## '+h+'\nExample.' for h in headings) + '\n', encoding='utf-8')
+        body = '\n'.join('## ' + h + '\n' + ('- scope:test#R1 — supported.' if h == 'EVIDENCE' else 'Example.') for h in headings)
+        p.write_text('# Record\n\n```memory\n' + json.dumps(data) + '\n```\n\n' + body + '\n', encoding='utf-8')
         return p
 
     def symlink_or_skip(self, link, target, target_is_directory=False):
@@ -44,8 +46,17 @@ class GraphTests(unittest.TestCase):
     def project(self):
         return self.record('00-project-status/projects/payment.md', {'id':'project:payment','type':'project','scopes':['payment'],'repository':'company/payment','memory':{'graph':'docs/.graph.json','digest':'docs/.digest.md','revision':None}}, ('RESPONSIBILITY','CURRENT STATE','EVIDENCE'))
 
-    def change(self, state='in_development', projects=None):
-        return self.record('00-project-status/changes/refund.md', {'id':'change:refund','type':'change','scopes':['payment'],'state':state,'blocked':False,'projects':projects or []}, ('OBJECTIVE','CURRENT STATE','TRACEABILITY','DELIVERY PROGRESS','NEXT ACTION','BLOCKERS','EVIDENCE','HISTORY'))
+    def default_change_edges(self):
+        if (self.root / '01-business/rules/refund.md').exists():
+            return [{'target': 'rule:refund', 'relation': 'implements'}]
+        cap = self.root / '01-business/capabilities/payment.md'
+        if not cap.exists():
+            self.record('01-business/capabilities/payment.md', {'id': 'capability:payment', 'type': 'capability', 'scopes': ['payment']})
+        return [{'target': 'capability:payment', 'relation': 'evolves'}]
+
+    def change(self, state='in_development', projects=None, edges=None):
+        edges = self.default_change_edges() if edges is None else edges
+        return self.record('00-project-status/changes/refund.md', {'id':'change:refund','type':'change','scopes':['payment'],'state':state,'blocked':False,'projects':projects or [],'edges':edges}, ('OBJECTIVE','CURRENT STATE','TRACEABILITY','DELIVERY PROGRESS','NEXT ACTION','BLOCKERS','EVIDENCE','HISTORY'))
 
     def test_macro_micro_and_nano(self):
         self.rule(routing={'payment':{'read':'must'}})
@@ -53,7 +64,7 @@ class GraphTests(unittest.TestCase):
         out = m.build(self.root)
         self.assertEqual(4, len(out['.graph.json']['nodes']))
         payment = out['02-processes/payment/.graph.json']
-        self.assertIn({'ref':'rule:refund','read':'must'}, payment['nodes'])
+        self.assertIn({'ref':'rule:refund','type':'rule','path':'01-business/rules/refund.md','read':'must'}, payment['nodes'])
         self.assertEqual(['order'], payment['related_scopes'])
         self.assertEqual(['project:payment'], payment['projects'])
         self.assertNotIn('docs/.digest.md', json.dumps(out))
@@ -130,7 +141,7 @@ class GraphTests(unittest.TestCase):
             'routing': {'payment': {'read': 'must'}},
         })
         graphs = m.build(self.root)
-        self.assertIn({'ref': 'policy:retention', 'read': 'must'}, graphs['02-processes/payment/.graph.json']['nodes'])
+        self.assertIn({'ref': 'policy:retention', 'type': 'policy', 'path': '01-business/policies/retention.md', 'read': 'must'}, graphs['02-processes/payment/.graph.json']['nodes'])
         self.assertNotIn('policy:retention', {n['ref'] for n in graphs['02-processes/order/.graph.json']['nodes']})
         self.assertFalse({'payment', 'order'} & set(graphs['02-processes/payment/.graph.json']['related_scopes']))
 
@@ -193,14 +204,16 @@ class GraphTests(unittest.TestCase):
 
     def test_digest_separate_character_and_line_limits(self):
         digest = self.root / '.digest.md'
-        digest.write_text('é' * 5000, encoding='utf-8')
+        prefix = 'See .graph.json and 00-project-status/overview.md\n'
+        digest.write_text(prefix + 'é' * (5000 - len(prefix)), encoding='utf-8')
         m.build(self.root)
-        digest.write_text('é' * 5001, encoding='utf-8')
+        digest.write_text(prefix + 'é' * (5001 - len(prefix)), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, r'5,001 characters exceeds 5,000'):
             m.build(self.root)
-        digest.write_bytes(b'Line\r\n' * 59)
+        prefix_bytes = prefix.replace('\n', '\r\n').encode('utf-8')
+        digest.write_bytes(prefix_bytes + b'Line\r\n' * 58)
         m.build(self.root)
-        digest.write_bytes(b'Line\r\n' * 60)
+        digest.write_bytes(prefix_bytes + b'Line\r\n' * 59)
         with self.assertRaisesRegex(ValueError, 'fewer than 60 lines'):
             m.build(self.root)
 
@@ -286,6 +299,8 @@ class GraphTests(unittest.TestCase):
 
     def change_at(self, rel, change_id, state='in_development', blocked=False, **extra):
         headings = ('OBJECTIVE', 'CURRENT STATE', 'TRACEABILITY', 'DELIVERY PROGRESS', 'NEXT ACTION', 'BLOCKERS', 'EVIDENCE', 'HISTORY')
+        if 'edges' not in extra:
+            extra['edges'] = self.default_change_edges()
         return self.record(rel, {
             'id': change_id, 'type': 'change', 'scopes': ['payment'],
             'state': state, 'blocked': blocked, 'projects': [], 'priority': None, **extra,
@@ -306,6 +321,8 @@ class GraphTests(unittest.TestCase):
         }, payment['changes'])
         self.assertIn({
             'ref': 'change:payment-mvp',
+            'type': 'change',
+            'path': '00-project-status/changes/archived/mvp.md',
             'read': 'optional',
             'when': 'Historical consultation of archived change',
         }, payment['nodes'])
@@ -369,6 +386,84 @@ class GraphTests(unittest.TestCase):
         micro_path.write_text(json.dumps(corrupt), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'Unrecognized existing index'):
             m.reconcile(self.root, write=True)
+
+    def test_digest_requires_graph_and_overview_pointers(self):
+        (self.root / '.digest.md').write_text('# Bare digest\n', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, r'\.digest\.md: must reference \.graph\.json and 00-project-status/overview\.md'):
+            m.build(self.root)
+
+    def test_global_strategy_glossary_and_status_require_empty_scopes(self):
+        for rel, rec_type in (
+            ('01-business/strategy/vision.md', 'vision'),
+            ('01-business/glossary/terms.md', 'glossary'),
+            ('00-project-status/roadmap.md', 'status'),
+        ):
+            with self.subTest(rel=rel):
+                p = self.record(rel, {'id': f'{rec_type}:item', 'type': rec_type, 'scopes': ['payment']})
+                with self.assertRaisesRegex(ValueError, 'must use scopes: \\[\\]'):
+                    m.build(self.root)
+                p.unlink()
+
+    def test_change_requires_non_status_edge(self):
+        p = self.change_at('00-project-status/changes/no-edge.md', 'change:no-edge', edges=[])
+        with self.assertRaisesRegex(ValueError, 'change record must declare at least one edge'):
+            m.build(self.root)
+        p.unlink()
+
+        p = self.change_at('00-project-status/changes/status-only.md', 'change:status-only',
+                           edges=[{'target': 'status:overview', 'relation': 'references'}])
+        with self.assertRaisesRegex(ValueError, 'non-status domain record'):
+            m.build(self.root)
+        p.unlink()
+
+    def test_evidence_requires_qualified_locator(self):
+        p = self.rule()
+        p.write_text(p.read_text(encoding='utf-8').replace('- scope:test#R1 — supported.', '- BFF specification.'), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'EVIDENCE requires at least one list item with a qualified locator'):
+            m.build(self.root)
+
+    def test_active_or_reopened_change_rejects_all_delivered_slices(self):
+        p = self.change(state='in_development')
+        table = (
+            '| Qualified PBI / work slice | Project ID | State | Evidence / revision |\n'
+            '| --- | --- | --- | --- |\n'
+            '| pbb:refund:PBI01 | project:payment | delivered | wave1-rev-101 |'
+        )
+        p.write_text(p.read_text(encoding='utf-8').replace('## DELIVERY PROGRESS\nExample.', '## DELIVERY PROGRESS\n' + table), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'cannot have all DELIVERY PROGRESS slices in delivered/cancelled state'):
+            m.build(self.root)
+
+        reopened_table = table + '\n| pbb:refund:PBI02 | project:payment | in_development | scope:reopen#R2 |'
+        p.write_text(p.read_text(encoding='utf-8').replace(table, reopened_table), encoding='utf-8')
+        m.build(self.root)
+
+    def test_retrieve_cli_and_plan_resolves_guardrails_must_changes_and_neighbors(self):
+        self.record('01-business/strategy/vision.md', {'id': 'business:vision', 'type': 'vision', 'scopes': []})
+        self.record('01-business/glossary/terms.md', {'id': 'business:glossary', 'type': 'glossary', 'scopes': []})
+        self.record('01-business/rules/global-approval.md', {'id': 'rule:approval', 'type': 'rule', 'scopes': ['order']})
+        self.rule(routing={'payment': {'read': 'must'}}, edges=[{'target': 'rule:approval', 'relation': 'depends-on'}])
+        self.project()
+        self.change(projects=['project:payment'])
+        self.change_at('00-project-status/changes/archived/mvp.md', 'change:mvp', state='delivered')
+
+        plan = m.retrieve_plan(self.root, ['payment'])
+        self.assertEqual(['payment'], plan['scopes'])
+        self.assertEqual({'business:vision', 'business:glossary'}, {g['id'] for g in plan['global_guardrails']})
+        self.assertEqual(['rule:refund'], [r['id'] for r in plan['must_read']])
+        self.assertEqual('01-business/rules/refund.md', plan['must_read'][0]['path'])
+        self.assertEqual(['change:refund'], [c['id'] for c in plan['changes']['in_progress']])
+        self.assertEqual(['change:mvp'], [c['id'] for c in plan['changes']['archived']])
+        self.assertEqual(['rule:approval'], [n['id'] for n in plan['one_hop_related']])
+        self.assertEqual(['project:payment'], [p['id'] for p in plan['projects']])
+
+        script = str(Path(spec.origin).resolve())
+        cli = subprocess.run([sys.executable, '-B', script, '.', '--retrieve', '--scope', 'payment'],
+                             cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(0, cli.returncode)
+        self.assertEqual(plan, json.loads(cli.stdout))
+        bad = subprocess.run([sys.executable, '-B', script, '.', '--retrieve', '--scope', 'missing'],
+                             cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(2, bad.returncode)
 
     def test_symlink_rejected(self):
         p = self.root/'.graph.json'

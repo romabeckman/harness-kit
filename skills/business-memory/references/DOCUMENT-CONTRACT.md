@@ -82,14 +82,17 @@ All Markdown under the six numbered areas is canonical and has exactly one fence
 # Refund eligibility
 
 ```memory
-{"id":"rule:payment-refund","type":"rule","scopes":["payment","order"],"tags":["refund"],"edges":[],"routing":{"payment":{"read":"must"},"order":{"read":"optional","when":"Change affects payment refunds"}}}
+{"id":"rule:payment-refund","type":"rule","scopes":["payment","order"],"tags":["refund"],"edges":[{"target":"capability:payment","relation":"governs"}],"routing":{"payment":{"read":"must"},"order":{"read":"optional","when":"Change affects payment refunds"}}}
 ```
 
 ## PURPOSE
 Which business decisions this rule informs.
 
 ## KNOWLEDGE
-Supported rule, conditions, exceptions and authority. Explicitly distinguish proposed, confirmed, effective, superseded, conflicted and unknown information where material. Approval is not implementation evidence.
+- **R1** `[Effective]`: Refund requests within 7 calendar days of settlement are eligible for automated reversal.
+- **R2** `[Pending delivery: change:chg-004]`: Partial refunds must preserve original tax proration and block duplicate reversal IDs.
+- **R3** `[Exception]`: Chargeback-locked transactions cannot be refunded through self-service.
+- *Prior baseline*: `wave1-rev-101` required manual finance ticket approval for all partial refunds.
 
 ## EVIDENCE
 - `repo:<repository>@<revision>:<path>#<record-id>` — what this source supports.
@@ -101,9 +104,11 @@ Material gaps only; omit if none.
 - [Related canonical record](relative/path.md)
 ````
 
-Required metadata: `id` (stable globally unique qualified ID), `type` (lowercase slug), `scopes` (unique lowercase slugs; empty only for domain-wide records). Optional: `tags` (unique lowercase slugs), `edges` (objects with `target` canonical ID and `relation` lowercase slug), `routing` (scope-keyed policy `read: must` or `read: optional` with nonempty `when` <=300 characters; absent policy defaults to optional with a relevance condition). Change and project fields are specified separately. Additional metadata is prohibited in v1 so consumers do not rely on undocumented fields. Use `scope` names consistently. A scoped record may route only to its own scopes; a domain-wide record (`scopes: []`) may explicitly route to existing scopes when applicable. Domain-wide records without explicit routing remain discoverable through macro tags, titles, and edges. IDs are never reassigned on rename; retain supersession history in the canonical text and reconcile inbound references before removal. Do not embed technical graph/ontology in records.
+Required metadata: `id` (stable globally unique qualified ID), `type` (lowercase slug), `scopes` (unique lowercase slugs; empty `[]` only for domain-wide records, and **mandatory `scopes: []`** for `00-project-status/{overview,roadmap,dependencies,risks}.md`, `01-business/strategy/*`, and `01-business/glossary/*`; also use `scopes: []` for cross-product `03-product/design/{DESIGN,EXPERIENCE}.md` and cross-cutting governance rules). Optional: `tags` (unique lowercase slugs), `edges` (objects with `target` canonical ID and `relation` lowercase slug; **required non-empty targeting at least one non-status domain record** on `type: "change"`), `routing` (scope-keyed policy `read: must` or `read: optional` with nonempty `when` <=300 characters; absent policy defaults to optional with a relevance condition). Change and project fields are specified separately. Additional metadata is prohibited in v1 so consumers do not rely on undocumented fields. Use `scope` names consistently. A scoped record may route only to its own scopes; a domain-wide record (`scopes: []`) may explicitly route to existing scopes when applicable and is surfaced automatically in `global_guardrails` by `memory_graph.py --retrieve`. IDs are never reassigned on rename; retain supersession history in the canonical text and reconcile inbound references before removal. Do not embed technical graph/ontology in records.
 
-Evidence locators must identify source repository or workspace, exact revision when known, path and record ID/section or independently retrievable artifact. If the source is mutable, unavailable or unpinned, explicitly record that limit. Use exact wording for human decisions when necessary. Model suggestions and repeated summaries are not independent confirmation. Never copy secrets or unnecessary personal data.
+In `## KNOWLEDGE` of rules, policies, requirements and capabilities, write **numbered atomic obligations (`R1`, `R2`, …)** keeping each condition, invariant, prohibition and exception separate. When an active or reopened change updates an operational rule in place, place **current and incoming target obligations first** (marking incoming clauses `[Pending delivery: change:<id>]`) and keep superseded baseline context in a subordinate note below so downstream readers never stop at outdated text.
+
+`## EVIDENCE` must contain at least one list item (`- ...`) with a qualified locator (`repo:<repo>@<rev>:<path>#<id>`, `scope:<source>#<section>`, `decision:<id>`, `unpinned:<path>#<id>`, or repository-relative path). If the source is mutable, unavailable or unpinned, explicitly record that limit. Use exact wording for human decisions when necessary. Model suggestions and repeated summaries are not independent confirmation. Never copy secrets or unnecessary personal data.
 
 Apply the [whole-file write limits](../SKILL.md#whole-file-write-limits) and `WRITING RULES` below to all authored and compacted Markdown. Keep one canonical owner for each claim. Derived overview/roadmap/dependency/risk views link to owners rather than becoming independent ledgers.
 

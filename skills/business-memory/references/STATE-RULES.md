@@ -38,17 +38,17 @@ Archive automatically during `consolidate` or `sync` whenever a terminal change 
 
 Archived records remain permanently indexed for consultation **and can be reopened** whenever an existing feature, rule or capability is revisited (for example, altering an e-commerce coupon rule or payment flow):
 
-- **Reopening an archived item**: move `00-project-status/changes/archived/<id>.md` back to `00-project-status/changes/<id>.md` preserving its stable `id`, set `state` to the resumed stage (`proposed` or `discovery` for business/rule redesign, `refining` for technical redesign, or `in_development` for direct implementation), update `## OBJECTIVE` / `## NEXT ACTION` for the new iteration, and record the reopening rationale in `## HISTORY` while retaining prior delivery evidence. Keep the previously delivered behavior marked operational in `01`–`04` until the reopened change is validated and delivered again. Create a separate new `change` ID only when the demand is a genuinely distinct initiative rather than a continuation or modification of an archived item.
+- **Reopening an archived item**: move `00-project-status/changes/archived/<id>.md` back to `00-project-status/changes/<id>.md` preserving its stable `id`, set `state` to the resumed stage (`proposed` or `discovery` for business/rule redesign, `refining` for technical redesign, or `in_development` for direct implementation), update `## OBJECTIVE` / `## NEXT ACTION` for the new iteration, **add or reopen the active work slice row(s) in `## DELIVERY PROGRESS`** (an active/reopened change cannot leave every `DELIVERY PROGRESS` row in `delivered`/`cancelled` state), and record the reopening rationale in `## HISTORY` while retaining prior delivery evidence. Keep the previously delivered behavior marked operational in `01`–`04` until the reopened change is validated and delivered again. Create a separate new `change` ID only when the demand is a genuinely distinct initiative rather than a continuation or modification of an archived item.
 
 ## Change record
 
-`00-project-status/changes/<id>.md` — one canonical record per demand; no duplicate record for the same scope. Metadata extends the document contract with required `state`, `blocked` (boolean), `projects` (unique existing project IDs, possibly empty), and optional `priority` (string or null). Use a meaningful title and stable ID such as `change:chg-001`. Example only:
+`00-project-status/changes/<id>.md` — one canonical record per demand; no duplicate record for the same scope. Metadata extends the document contract with required `state`, `blocked` (boolean), `projects` (unique existing project IDs, possibly empty), **non-empty `edges` targeting at least one non-status domain record** (such as an affected `capability:*`, `rule:*`, or `requirement:*`), and optional `priority` (string or null). Use a meaningful title and stable ID such as `change:chg-001`. Example only:
 
 ````markdown
 # Payment refund
 
 ```memory
-{"id":"change:chg-001","type":"change","scopes":["payment"],"state":"in_development","blocked":false,"projects":["project:payment-service"],"priority":null}
+{"id":"change:chg-001","type":"change","scopes":["payment"],"state":"in_development","blocked":false,"projects":["project:payment-service"],"priority":null,"edges":[{"target":"capability:payment","relation":"evolves"},{"target":"rule:payment-refund","relation":"implements"}]}
 ```
 
 ## OBJECTIVE

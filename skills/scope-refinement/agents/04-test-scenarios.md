@@ -55,6 +55,7 @@ READ docs/specs/${domain}/002-context-map.md         → integration boundaries
 READ docs/specs/${domain}/003-*-tactical-design.md   → source of truth for all scenarios
      (load the file corresponding to each project being analyzed)
      → treat its Refinement Questions and Answers as requirements for that project
+     → IF that file contains an `Upstream Rule Coverage` table (only when upstream `business-memory` was supplied), verify every `Enforced` row has at least one traceable Unit, Integration, or Functional test scenario citing `(<rule-id>)`; skip this check for standalone projects without `business-memory`
 ```
 
 Confirmed refinement answers are traceable requirements. Deferred or unknown answers must not become invented expected behavior.
@@ -258,6 +259,11 @@ For EACH project in ${projectPaths}:
 
     Save to: docs/specs/${domain}/004-${PROJECT_NAME}-test-scenarios.md
 ```
+
+**Pre-Save Completion Gate (verify before writing each file):**
+- [ ] Opens with the 4-line header (`Domain`, `Project`, `Framework` matching `${orientation}.projects[PROJECT_NAME].stack.test_framework`, `Date`).
+- [ ] Preserves `Section 1 — Unit Tests`, `Section 2 — Integration Tests`, and `Section 3 — Functional Tests` with `"Should [behavior] when [condition]"` naming and `Given / When / Then` blocks.
+- [ ] If `003-${PROJECT_NAME}-tactical-design.md` contains an `Upstream Rule Coverage` table, covers every `Enforced` clause (skip for standalone projects without `business-memory`).
 
 **Confirm ALL saved paths.**
 
