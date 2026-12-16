@@ -1,6 +1,6 @@
 # Macro, micro and nano routing
 
-Indexes are derived navigation, not knowledge authority or execution state. Use `scripts/memory_graph.py` from this skill: `python scripts/memory_graph.py <domain-root> --write` (authorized writes only), followed by `--check`. Both validate source Markdown budgets and build from canonical metadata; the check never writes. Python 3.9+ standard library only; publication uses POSIX file locking, while `--check` does not require it. No network access, Git operations, schedulers, vector database or runtime integration. Do not invoke against a software project root.
+Indexes are derived navigation, not knowledge authority or execution state. Use `scripts/memory_graph.py` from this skill: `python scripts/memory_graph.py <domain-root> --write` (authorized writes only), followed by `--check`. Both validate source Markdown budgets and build from canonical metadata; the check never writes. Python 3.9+ standard library only; publication uses cross-platform file locking (`fcntl` on POSIX, `msvcrt` on Windows), while `--check` does not require locking. No network access, Git operations, schedulers, vector database or runtime integration. Do not invoke against a software project root.
 
 ## Macro (root `.graph.json`)
 
@@ -8,7 +8,7 @@ Index every managed Markdown record across all six areas, including status recor
 
 ## Micro (`02-processes/<scope>/.graph.json`)
 
-A micro is a derived view of documents tagged with that scope, plus domain-wide records explicitly routed to it. Store a list of canonical ID references with reading policy (`must` or `optional`/`when`), local relations, related scope IDs and project references. Resolve IDs using the macro; no duplicate document contents. Cross-scope edges indicate related scope routes. A document with multiple scopes has one canonical path and multiple micro routes. The v1 generator uses the fixed micro location to avoid a second scope registry; the process folder need not have a process document. A domain-wide route must target a scope established by a scoped record; it cannot create a micro on its own.
+A micro is a derived view of documents tagged with that scope, plus domain-wide records explicitly routed to it. Store a list of canonical ID references with reading policy (`must` or `optional`/`when`), local relations, related scope IDs and project references (`projects` includes in-scope project records plus any project IDs transitively referenced by in-scope `change` records). Resolve IDs using the macro; no duplicate document contents. Cross-scope edges indicate related scope routes. A document with multiple scopes has one canonical path and multiple micro routes. The v1 generator uses the fixed micro location to avoid a second scope registry; the process folder need not have a process document. A domain-wide route must target a scope established by a scoped record; it cannot create a micro on its own.
 
 ## Nano (optional federation)
 

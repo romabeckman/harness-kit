@@ -2,11 +2,14 @@
 """Build/check derived AMMM M3 memory indexes; no external writes or network."""
 import argparse
 import errno
+import hashlib
 import json
 import os
 import re
 import stat
 import sys
+import tempfile
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
@@ -170,9 +173,12 @@ def read_record(root, path, snapshot=None):
                 require(mem['revision'] is None or isinstance(mem['revision'], str) and bool(mem['revision'].strip()), 'invalid nano revision')
             for heading in ('RESPONSIBILITY', 'CURRENT STATE', 'EVIDENCE'):
                 require(heading in headings, f'missing {heading}')
+        elif rel.startswith(('01-business/', '02-processes/', '03-product/', '04-architecture/', '05-knowledge/')):
+            for heading in ('PURPOSE', 'KNOWLEDGE', 'EVIDENCE'):
+                require(heading in headings, f'missing {heading}')
     except (ValueError, TypeError, KeyError) as exc:
         raise ValueError(f'{rel}: {exc}') from exc
-    return {**d, 'title': m.group(1), 'path': rel}
+    return {**d, 'title': m.group(1).strip(), 'path': rel}
 
 
 def build(root, snapshot=None):
@@ -333,11 +339,45 @@ def inspect_indexes(root, expected):
 
 @contextmanager
 def publication_lock(root):
-    """Serialize cooperating writers without creating a persistent lock file."""
+    """Serialize cooperating writers without creating a persistent lock file in root."""
+    if os.name == 'nt':
+        import msvcrt
+
+        key = hashlib.sha256(os.path.normcase(str(root.resolve())).encode('utf-8')).hexdigest()[:16]
+        lock_path = Path(tempfile.gettempdir()) / f'business-memory-{key}.lock'
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR)
+        locked = False
+        try:
+            deadline = time.monotonic() + 30.0
+            while True:
+                try:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    locked = True
+                    break
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(f'Timed out waiting for publication lock: {root}')
+                    time.sleep(0.05)
+            yield
+        finally:
+            if locked:
+                try:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+            os.close(fd)
+            try:
+                lock_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        return
+
     try:
         import fcntl
     except ImportError as exc:
-        raise ValueError('Index publication requires POSIX file locking; --check is still available') from exc
+        raise ValueError('Index publication requires POSIX or Windows file locking; --check is still available') from exc
     fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
@@ -349,17 +389,17 @@ def publication_lock(root):
 def atomic_write(path, data, verify):
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f'{path.name}.{uuid4().hex}.tmp')
-    with temporary.open('xb') as stream:
-        try:
-            if path.exists():
+    try:
+        with temporary.open('xb') as stream:
+            if path.exists() and hasattr(os, 'fchmod'):
                 os.fchmod(stream.fileno(), stat.S_IMODE(path.stat().st_mode))
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
-            verify()
-            os.replace(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
+        verify()
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def reconcile(root, write=False, prune=False):

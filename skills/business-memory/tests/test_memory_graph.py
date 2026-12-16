@@ -22,11 +22,21 @@ class GraphTests(unittest.TestCase):
             (self.root / name).write_text('# Ecommerce\n')
         self.record('00-project-status/overview.md', {'id': 'status:overview', 'type': 'status', 'scopes': []})
 
-    def record(self, path, data, headings=()):
+    def record(self, path, data, headings=None):
+        if headings is None:
+            headings = ('PURPOSE', 'KNOWLEDGE', 'EVIDENCE') if path.startswith(('01-business/', '02-processes/', '03-product/', '04-architecture/', '05-knowledge/')) else ()
         p = self.root / path
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text('# Record\n\n```memory\n' + json.dumps(data) + '\n```\n\n' + '\n'.join('## '+h+'\nExample.' for h in headings) + '\n', encoding='utf-8')
         return p
+
+    def symlink_or_skip(self, link, target, target_is_directory=False):
+        try:
+            link.symlink_to(target, target_is_directory=target_is_directory)
+        except OSError as exc:
+            if getattr(exc, 'winerror', None) == 1314:
+                self.skipTest('Symlink creation requires elevated privileges on Windows')
+            raise
 
     def rule(self, **extra):
         return self.record('01-business/rules/refund.md', {'id':'rule:refund','type':'rule','scopes':['payment','order'], **extra})
@@ -109,7 +119,7 @@ class GraphTests(unittest.TestCase):
         self.assertEqual(m.build(self.root), m.build(relative))
         with tempfile.TemporaryDirectory() as outer:
             alias = Path(outer) / 'alias'
-            alias.symlink_to(self.root.parent, target_is_directory=True)
+            self.symlink_or_skip(alias, self.root.parent, target_is_directory=True)
             self.assertEqual(m.reconcile(self.root), m.reconcile(alias / self.root.name))
 
     def test_global_rule_routes_only_to_explicit_scopes(self):
@@ -146,9 +156,19 @@ class GraphTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'prototypes/README.md'):
             m.build(self.root)
 
+    def test_domain_record_requires_purpose_knowledge_evidence(self):
+        for area in ('01-business/rules', '02-processes', '03-product/requirements', '04-architecture/decisions', '05-knowledge/patterns'):
+            for missing in ('PURPOSE', 'KNOWLEDGE', 'EVIDENCE'):
+                with self.subTest(area=area, missing=missing):
+                    present = tuple(h for h in ('PURPOSE', 'KNOWLEDGE', 'EVIDENCE') if h != missing)
+                    path = self.record(f'{area}/item.md', {'id': 'rule:item', 'type': 'rule', 'scopes': ['payment']}, headings=present)
+                    with self.assertRaisesRegex(ValueError, 'missing ' + missing):
+                        m.read_record(self.root, path)
+                    path.unlink()
+
     def test_state_headings_in_examples_and_comments_do_not_count(self):
         for wrapper in ('```md\n{}\n```', '~~~~md\n{}\n~~~~', '<!--\n{}\n-->'):
-            for record, title in ((self.change, 'NEXT ACTION'), (self.project, 'RESPONSIBILITY')):
+            for record, title in ((self.change, 'NEXT ACTION'), (self.project, 'RESPONSIBILITY'), (self.rule, 'EVIDENCE')):
                 with self.subTest(wrapper=wrapper, title=title):
                     path = record()
                     heading = f'## {title}'
@@ -159,15 +179,17 @@ class GraphTests(unittest.TestCase):
     def test_markdown_limit_counts_unicode_entire_file_and_normalizes_newlines(self):
         for p in (self.root / 'AGENTS.md', self.root / 'README.md', self.rule()):
             with self.subTest(path=p):
-                start = p.read_text()
-                fits = start + 'é' * (20_000 - len(start))
-                p.write_bytes(fits.replace('\n', '\r\n').encode('utf-8'))
-                m.build(self.root)
-                p.write_bytes((fits + 'é').replace('\n', '\r').encode('utf-8'))
-                with self.assertRaisesRegex(ValueError, r'20,001 characters exceeds 20,000'):
-                    m.reconcile(self.root, True)
-                self.assertFalse((self.root / '.graph.json').exists())
-                p.write_text(start, encoding='utf-8')
+                start = p.read_text(encoding='utf-8')
+                try:
+                    fits = start + 'é' * (20_000 - len(start))
+                    p.write_bytes(fits.replace('\n', '\r\n').encode('utf-8'))
+                    m.build(self.root)
+                    p.write_bytes((fits + 'é').replace('\n', '\r').encode('utf-8'))
+                    with self.assertRaisesRegex(ValueError, r'20,001 characters exceeds 20,000'):
+                        m.reconcile(self.root, True)
+                    self.assertFalse((self.root / '.graph.json').exists())
+                finally:
+                    p.write_text(start, encoding='utf-8')
 
     def test_digest_separate_character_and_line_limits(self):
         digest = self.root / '.digest.md'
@@ -248,8 +270,23 @@ class GraphTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Unrecognized existing index'): m.reconcile(self.root, True)
         self.assertEqual('{"other": true}', p.read_text())
 
+    def test_title_whitespace_is_stripped(self):
+        path = self.rule()
+        path.write_text(path.read_text(encoding='utf-8').replace('# Record', '#   Refund eligibility  \t'), encoding='utf-8')
+        rec = m.read_record(self.root, path)
+        self.assertEqual('Refund eligibility', rec['title'])
+
+    def test_micro_includes_transitive_change_project_reference(self):
+        self.record('00-project-status/projects/billing.md', {
+            'id': 'project:billing', 'type': 'project', 'scopes': ['billing'], 'repository': 'company/billing',
+        }, ('RESPONSIBILITY', 'CURRENT STATE', 'EVIDENCE'))
+        self.change(projects=['project:billing'])
+        out = m.build(self.root)
+        self.assertIn('project:billing', out['02-processes/payment/.graph.json']['projects'])
+
     def test_symlink_rejected(self):
-        p = self.root/'.graph.json'; p.symlink_to(self.root/'README.md')
+        p = self.root/'.graph.json'
+        self.symlink_or_skip(p, self.root/'README.md')
         with self.assertRaisesRegex(ValueError,'Symlink'): m.reconcile(self.root, True)
 
 

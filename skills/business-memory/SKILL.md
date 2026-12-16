@@ -30,6 +30,14 @@ If a draft exceeds its limit, compact once by removing repetition before reducin
 5. **Curate orientation.** Keep `.digest.md` concise and point to the macro graph and current status. Generate macro and micro indexes from canonical records. Preserve nano links as optional federated routes; never copy a project's technical graph or digest into the domain repository. For read-only operations, recommend repairs rather than writing indexes.
 6. **Validate and report.** Run `python scripts/memory_graph.py <business-root> --check` relative to this skill; for authorized index changes use `--write` first, then `--check`. Review any reported obsolete paths and use `--write --prune` only with explicit authorization for cleanup. Follow index and state checks for semantic validation. Recheck IDs, links, routes, source references, transitions, evidence and dependencies. Do not refresh equivalent files. Report assessed scope, changed paths, last verified state, next action, blockers, unavailable sources and checks actually performed. Separate structural validity from factual verification. Stop after one cycle.
 
+For `review` (read-only audit), evaluate selected scope against [document contract](references/DOCUMENT-CONTRACT.md), [index rules](references/INDEX-RULES.md), and [state rules](references/STATE-RULES.md): run `--check`, verify whole-file budgets and required headings/metadata, check ID/edge and reference integrity, verify source repository/revision traceability and state-vs-evidence alignment, flag stale, conflicted, superseded, or orphaned records, and recommend non-destructive repairs without writing files.
+
 ## Handoff
 
-For retrieval return a compact packet: domain, selected scopes, canonical IDs and paths, applicable rules/decisions, active changes and next actions, relevant project references and evidence gaps. A caller such as pbb-design or scope-refinement can reuse the packet without repeating discovery. For consolidation return changed paths and evidence-backed state changes. Never imply authorization to implement.
+Return an operation-specific summary and never imply authorization to implement:
+
+- `setup`: created/existing root orientation paths, proposed layout and gaps, `--check` result, and any pending structural confirmations.
+- `retrieve`: compact packet (domain, selected scopes, canonical IDs and paths, applicable rules/decisions, active changes and next actions, relevant project references, and evidence gaps) reusable by `pbb-design` or `scope-refinement` without repeating discovery.
+- `consolidate`: changed paths, canonical dispositions (reused, created, updated, superseded, conflicted), evidence-backed state updates, `--write`/`--check` results, and remaining gaps.
+- `sync`: assessed change and project IDs, reconciled states and slice checkpoints, checked source revisions, blockers, unavailable sources, and index check results.
+- `review`: read-only audit findings ordered by severity, structural (`--check`) vs. semantic/evidence gaps, stale or conflicted records, and recommended repairs.
