@@ -470,5 +470,151 @@ class GraphTests(unittest.TestCase):
         self.symlink_or_skip(p, self.root/'README.md')
         with self.assertRaisesRegex(ValueError,'Symlink'): m.reconcile(self.root, True)
 
+    def test_retrieve_without_scope_returns_bounded_catalog(self):
+        self.record('01-business/strategy/vision.md', {'id': 'business:vision', 'type': 'vision', 'scopes': []})
+        self.record('01-business/governance/audit.md', {'id': 'policy:audit', 'type': 'policy', 'scopes': []})
+        self.rule(routing={'payment': {'read': 'must'}})
+        self.change()
+        plan = m.retrieve_plan(self.root)
+        self.assertEqual('catalog', plan['mode'])
+        self.assertNotIn('must_read', plan)
+        self.assertEqual(['business:vision'], [g['id'] for g in plan['global_guardrails']])
+        self.assertEqual(['policy:audit'], [d['id'] for d in plan['domain_wide']])
+        payment = next(s for s in plan['scopes'] if s['id'] == 'payment')
+        self.assertEqual({'records': 2, 'must': 1, 'changes': {'pending': 0, 'in_progress': 1, 'archived': 0}},
+                         {k: payment[k] for k in ('records', 'must', 'changes')})
+
+    def test_find_matches_metadata_terms(self):
+        self.rule(tags=['refund'])
+        self.record('03-product/requirements/checkout.md', {'id': 'requirement:checkout', 'type': 'requirement', 'scopes': ['order']})
+        self.assertEqual(['rule:refund'], [h['id'] for h in m.find_plan(self.root, ['REFUND', 'payment'])['matches']])
+        self.assertEqual([], m.find_plan(self.root, ['refund', 'checkout'])['matches'])
+        with self.assertRaisesRegex(ValueError, 'Empty'): m.find_plan(self.root, [' '])
+
+    def test_archived_changes_limited_to_reopen_candidates(self):
+        self.rule(routing={'payment': {'read': 'must'}})
+        self.record('01-business/capabilities/wallet.md', {'id': 'capability:wallet', 'type': 'capability', 'scopes': ['payment']})
+        self.change_at('00-project-status/changes/archived/a.md', 'change:a', state='delivered')
+        self.change_at('00-project-status/changes/archived/b.md', 'change:b', state='delivered',
+                       edges=[{'target': 'capability:wallet', 'relation': 'evolves'}])
+        changes = m.retrieve_plan(self.root, ['payment'])['changes']
+        self.assertEqual(['change:a'], [c['id'] for c in changes['archived']])
+        self.assertEqual(2, changes['archived_total'])
+
+    def test_default_when_goes_to_scope_index_and_domain_wide_not_mandatory(self):
+        self.rule(routing={'payment': {'read': 'optional', 'when': 'Refund changes'}})
+        self.record('01-business/capabilities/wallet.md', {'id': 'capability:wallet', 'type': 'capability', 'scopes': ['payment']})
+        self.record('03-product/design/DESIGN.md', {'id': 'design:system', 'type': 'design', 'scopes': [],
+                                                    'routing': {'payment': {'read': 'must'}}})
+        plan = m.retrieve_plan(self.root, ['payment'])
+        self.assertEqual([('rule:refund', 'Refund changes')], [(o['id'], o['when']) for o in plan['optional_read']])
+        self.assertEqual(['capability:wallet'], [s['id'] for s in plan['scope_index']])
+        self.assertEqual([], plan['global_guardrails'])
+        self.assertEqual(['design:system'], [r['id'] for r in plan['must_read']])
+
+    def test_one_hop_starts_from_must_read_only_and_cli_is_compact(self):
+        self.record('01-business/rules/a.md', {'id': 'rule:a', 'type': 'rule', 'scopes': ['order']})
+        self.record('01-business/rules/b.md', {'id': 'rule:b', 'type': 'rule', 'scopes': ['order']})
+        self.rule(routing={'payment': {'read': 'must'}}, edges=[{'target': 'rule:a', 'relation': 'depends-on'}])
+        self.record('01-business/capabilities/wallet.md', {'id': 'capability:wallet', 'type': 'capability', 'scopes': ['payment'],
+                                                          'edges': [{'target': 'rule:b', 'relation': 'depends-on'}]})
+        plan = m.retrieve_plan(self.root, ['payment'])
+        self.assertEqual(['rule:a'], [n['id'] for n in plan['one_hop_related']])
+        script = str(Path(spec.origin).resolve())
+        cli = subprocess.run([sys.executable, '-B', script, '.', '--find', 'wallet'], cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(0, cli.returncode)
+        self.assertEqual(1, len(cli.stdout.strip().splitlines()))
+        self.assertNotIn(': ', cli.stdout)
+        self.assertEqual(['capability:wallet'], [h['id'] for h in json.loads(cli.stdout)['matches']])
+
+
+class OntologyTests(unittest.TestCase):
+    setUp = GraphTests.setUp
+    record = GraphTests.record
+
+    def claim(self, cid='claim:refund-window', **over):
+        c = {'id': cid, 'subject': 'capability:refund', 'relation': 'constrained_by', 'object': 'rule:refund',
+             'statement': 'Refunds are eligible within 7 days of settlement.', 'kind': 'requirement', 'status': 'supported',
+             'evidence': [{'kind': 'decision', 'source': 'decision:fin-12', 'locator': 'Approval note', 'snapshot': None}],
+             'derived_from': [], 'gap': None}
+        c.update(over)
+        return c
+
+    def knowledge_record(self, claims, path='01-business/rules/refund.md', cite=True, **meta):
+        data = {'id': 'rule:refund', 'type': 'rule', 'scopes': ['payment'],
+                'knowledge': {'schema_version': 1, 'claims': claims}, **meta}
+        cites = ' '.join(f'`[{c["id"]}]`' for c in claims if isinstance(c, dict)) if cite else ''
+        p = self.root / path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text('# Refund\n\n```memory\n' + json.dumps(data) + '\n```\n\n## PURPOSE\nX.\n\n## KNOWLEDGE\n- **R1** '
+                     + cites + '\n\n## EVIDENCE\n- decision:fin-12 — approval.\n', encoding='utf-8')
+
+    def capability(self):
+        self.record('01-business/capabilities/refund.md', {'id': 'capability:refund', 'type': 'capability', 'scopes': ['payment']})
+
+    def test_valid_knowledge_not_copied_into_indexes(self):
+        self.capability(); self.knowledge_record([self.claim()])
+        out = json.dumps(m.build(self.root))
+        self.assertNotIn('claim:refund-window', out)
+        self.assertNotIn('knowledge', out)
+        self.assertNotIn('claim:refund-window', json.dumps(m.retrieve_plan(self.root)))
+
+    def test_claim_must_be_cited_in_knowledge_section(self):
+        self.capability(); self.knowledge_record([self.claim()], cite=False)
+        with self.assertRaisesRegex(ValueError, 'must be cited in ## KNOWLEDGE'): m.build(self.root)
+
+    def test_technical_evidence_prohibited(self):
+        self.capability()
+        ev = [{'kind': 'code', 'source': 'src/refund.py', 'locator': 'refund()', 'snapshot': None}]
+        self.knowledge_record([self.claim(kind='observation', evidence=ev)])
+        with self.assertRaisesRegex(ValueError, 'technical evidence kind'): m.build(self.root)
+
+    def test_requirement_needs_authority_evidence(self):
+        self.capability()
+        ev = [{'kind': 'project_memory', 'source': 'repo:company/payment@abc:docs/feature/refund.md',
+               'locator': 'feature:refund#claim:guard', 'snapshot': 'abc'}]
+        self.knowledge_record([self.claim(evidence=ev)])
+        with self.assertRaisesRegex(ValueError, 'supported requirement needs'): m.build(self.root)
+        self.knowledge_record([self.claim(kind='observation', evidence=ev)])
+        m.build(self.root)
+
+    def test_project_memory_locator_must_be_qualified(self):
+        self.capability()
+        ev = [{'kind': 'project_memory', 'source': 'repo:company/payment', 'locator': 'guard', 'snapshot': None}]
+        self.knowledge_record([self.claim(kind='observation', evidence=ev)])
+        with self.assertRaisesRegex(ValueError, 'qualified'): m.build(self.root)
+
+    def test_hypothesis_cannot_be_supported_and_unresolved_needs_gap(self):
+        self.capability(); self.knowledge_record([self.claim(kind='hypothesis')])
+        with self.assertRaisesRegex(ValueError, 'non-hypothesis'): m.build(self.root)
+        self.knowledge_record([self.claim(kind='hypothesis', status='unresolved', evidence=[])])
+        with self.assertRaisesRegex(ValueError, 'requires a gap'): m.build(self.root)
+        self.knowledge_record([self.claim(kind='hypothesis', status='unresolved', evidence=[], gap='Needs approval.')])
+        m.build(self.root)
+
+    def test_unresolved_subject_and_invalid_endpoint_types(self):
+        self.knowledge_record([self.claim()])
+        with self.assertRaisesRegex(ValueError, 'subject must be an existing record'): m.build(self.root)
+        self.capability()
+        self.knowledge_record([self.claim(subject='rule:refund', object='capability:refund')])
+        with self.assertRaisesRegex(ValueError, 'invalid relation endpoint types'): m.build(self.root)
+
+    def test_cross_record_derivation_and_cycles(self):
+        self.capability()
+        self.knowledge_record([self.claim(), self.claim('claim:b', derived_from=['rule:refund#claim:refund-window'])])
+        m.build(self.root)
+        self.knowledge_record([self.claim(derived_from=['claim:b']), self.claim('claim:b', derived_from=['claim:refund-window'])])
+        with self.assertRaisesRegex(ValueError, 'Circular claim derivation'): m.build(self.root)
+        self.knowledge_record([self.claim(derived_from=['claim:missing'])])
+        with self.assertRaisesRegex(ValueError, 'unresolved claim reference'): m.build(self.root)
+
+    def test_knowledge_rejected_outside_domain_areas_and_empty(self):
+        self.record('00-project-status/risks.md', {'id': 'status:risks', 'type': 'status', 'scopes': [],
+                                                   'knowledge': {'schema_version': 1, 'claims': []}})
+        with self.assertRaisesRegex(ValueError, 'areas 01-05'): m.build(self.root)
+        (self.root / '00-project-status/risks.md').unlink()
+        self.capability(); self.knowledge_record([])
+        with self.assertRaisesRegex(ValueError, 'non-empty'): m.build(self.root)
+
 
 if __name__ == '__main__': unittest.main()

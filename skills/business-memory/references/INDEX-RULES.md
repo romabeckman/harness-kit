@@ -1,10 +1,11 @@
 # Macro, micro and nano routing
 
 Indexes are derived navigation, not knowledge authority or execution state. Never hand-edit `.graph.json` files. Use `scripts/memory_graph.py` from this skill:
-- `python scripts/memory_graph.py <domain-root> --retrieve [--scope <scope>]` (read-only deterministic retrieval plan)
+- `python scripts/memory_graph.py <domain-root> --retrieve --scope <scope>` (read-only scoped retrieval plan; without `--scope` it returns only a bounded scope catalog)
+- `python scripts/memory_graph.py <domain-root> --find <term> [<term>...]` (read-only metadata search over ID, title, type, tags and scopes when the scope is unknown)
 - `python scripts/memory_graph.py <domain-root> --write` (authorized writes only; optional `--prune`), followed by `--check`
 
-Valid flags are strictly `--check`, `--write`, `--prune`, `--retrieve`, and `--scope`. All modes validate source Markdown budgets and build from canonical metadata; `--check` and `--retrieve` never write. Python 3.9+ standard library only; publication uses cross-platform file locking (`fcntl` on POSIX, `msvcrt` on Windows), while `--check` and `--retrieve` do not require locking. No network access, Git operations, schedulers, vector database or runtime integration. Do not invoke against a software project root.
+Valid flags are strictly `--check`, `--write`, `--prune`, `--retrieve`, `--scope`, and `--find`. All modes validate source Markdown budgets and build from canonical metadata; `--check`, `--retrieve` and `--find` never write and print compact JSON. Python 3.9+ standard library only; publication uses cross-platform file locking (`fcntl` on POSIX, `msvcrt` on Windows), while `--check` and `--retrieve` do not require locking. No network access, Git operations, schedulers, vector database or runtime integration. Do not invoke against a software project root.
 
 ## Macro (root `.graph.json`)
 
@@ -12,7 +13,7 @@ Index every managed Markdown record across all six areas, including status recor
 
 ## Micro (`02-processes/<scope>/.graph.json`)
 
-A micro is a derived view of documents tagged with that scope, plus domain-wide records explicitly routed to it. Each `nodes` entry carries `ref` (canonical ID), `type`, `path` (repository-relative Markdown path so consumers need not re-join the macro graph), and reading policy (`must` or `optional`/`when`), alongside local `edges`, a `changes` continuity summary (`pending`, `in_progress`, `archived` change ID lists; see [state rules](STATE-RULES.md#continuity-buckets-and-archival)), `related_scopes` and `projects` (`projects` includes in-scope project records plus any project IDs transitively referenced by in-scope `change` records). Archived changes under `00-project-status/changes/archived/` remain in `nodes` (`read: optional`, default `when: "Historical consultation of archived change"`) and in `changes.archived` so they stay available for historical consultation and reopening without inflating default active reads; archived records may not use `read: must`. Cross-scope edges indicate related scope routes. A document with multiple scopes has one canonical path and multiple micro routes. The v1 generator uses the fixed micro location to avoid a second scope registry; the process folder need not have a process document. A domain-wide route must target a scope established by a scoped record; it cannot create a micro on its own.
+A micro is a derived view of documents tagged with that scope, plus domain-wide records explicitly routed to it. Each `nodes` entry carries `ref` (canonical ID), `type`, `path` (repository-relative Markdown path so consumers need not re-join the macro graph), and reading policy (`must` or `optional`/`when`), alongside local `edges`, a `changes` continuity summary (`pending`, `in_progress`, `archived` change ID lists; see [state rules](STATE-RULES.md#continuity-buckets-and-archival)), `related_scopes` and `projects` (`projects` includes in-scope project records plus any project IDs transitively referenced by in-scope `change` records). Archived changes under `00-project-status/changes/archived/` remain in `nodes` (`read: optional`, default `when: "Historical consultation of archived change"`) and in `changes.archived` so they stay available for historical consultation and reopening without inflating default active reads; archived records may not use `read: must`. Cross-scope edges indicate related scope routes. A document with multiple scopes has one canonical path and multiple micro routes. The v1 generator uses the fixed micro location to avoid a second scope registry; the process folder need not have a process document. A domain-wide route must target a scope established by a scoped record; it cannot create a micro on its own. `--retrieve` recomputes from canonical records and never reads persisted micro files; they are a fallback for consumers without Python and must be checked with `--check` before use.
 
 ## Nano (optional federation)
 
@@ -20,7 +21,19 @@ A project record may include `memory` (see STATE-RULES.md) with repository ident
 
 ## Retrieval and digest
 
-Exact path first; otherwise run `python scripts/memory_graph.py <domain-root> --retrieve [--scope <scope>]` to resolve `orientation`, `global_guardrails` (`scopes: []`), `must_read`, `changes` (`in_progress`, `pending`, `archived`), `optional_read`, `one_hop_related`, `related_scopes` and `projects` in one pass. Never substitute recursive directory listing (`rglob`, `Get-ChildItem -Recurse`) for graph retrieval. Open and read every `global_guardrails`, `must_read` and `in_progress` change file in full; read `changes.archived` records only when historical context, audit or reopening applies. Expand `optional_read` and `one_hop_related` only when their relevance condition applies to the task. Consult nano only for implementation or verification questions. Do not load all documents from every scope or repeat global orientation for each agent. If indexes are stale, inspect scoped metadata directly, report the gap and rebuild only with authorization.
+Exact path first. If the scope is unknown, run `--retrieve` without `--scope` (catalog: orientation, strategy/glossary guardrails, per-scope counts, unrouted domain-wide titles) or `--find <term>`; never load the macro graph or every scope. Then run `python scripts/memory_graph.py <domain-root> --retrieve --scope <scope>` to resolve `orientation`, `global_guardrails`, `must_read`, `changes` (`in_progress`, `pending`, `archived`, `archived_total`), `optional_read`, `scope_index`, `one_hop_related`, `related_scopes` and `projects` in one pass. Never substitute recursive directory listing (`rglob`, `Get-ChildItem -Recurse`) for graph retrieval.
+
+| Output | Contents and reading rule |
+| --- | --- |
+| `global_guardrails` | Only `01-business/strategy/*` and `01-business/glossary/*`; read in full |
+| `must_read` | Records routed `read: must` to the scope, including domain-wide records explicitly routed; read in full |
+| `changes.in_progress` | Read in full |
+| `changes.archived` | Only archived changes with an edge to a `must_read` record (reopening candidates); `archived_total` counts all. Use `--find` for other history |
+| `optional_read` | Only explicit `read: optional` routes; read when `when` applies |
+| `scope_index` | Other scope members without a routing condition; titles only, open on demand |
+| `one_hop_related` | Neighbors of guardrails, `must_read` and in-progress changes not listed elsewhere; titles only |
+
+Domain-wide records other than strategy and glossary (such as `DESIGN.md`, `EXPERIENCE.md` or governance rules) are not mandatory for every scope: route them `read: must` or `read: optional` to the scopes they govern, otherwise they appear only in the catalog `domain_wide` list. Consult nano only for implementation or verification questions. Do not load all documents from every scope or repeat global orientation for each agent. If indexes are stale, inspect scoped metadata directly, report the gap and rebuild only with authorization.
 
 The digest is a small orientation layer (<=5,000 characters, <60 lines) and **must reference `.graph.json` and `00-project-status/overview.md`**: domain purpose, consequential cross-cutting constraints, current status pointer (`00-project-status/overview.md`), routing (`.graph.json` then scoped graphs and optional project pointers), and date of actual content change if supplied. No full backlog, task counts, lists of every file, or mirrored facts. Point to canonical status for volatile information. Do not update dates just to show activity.
 
