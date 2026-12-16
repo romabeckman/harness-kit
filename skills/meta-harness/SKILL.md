@@ -52,7 +52,7 @@ Initial status: `evaluated: false`, `promoted: false`, `composite_score: [pendin
 
 ### Step 4 — Output Decision (JSON)
 
-Do NOT output conversational text. Your final response must be strictly a valid JSON block readable by the `autonomous-orchestrator`:
+Do NOT output conversational text. Your final response must be strictly a valid JSON block readable by the `run-downstream`:
 
 ```json
 {

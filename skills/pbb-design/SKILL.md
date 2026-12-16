@@ -12,7 +12,7 @@ description: >
 
 ## Mode Detection
 
-Use autonomous mode when invoked by `autonomous-orchestrator` or given an explicit
+Use autonomous mode when invoked by `run-downstream` or given an explicit
 autonomous runtime context. Otherwise use interactive mode.
 
 - **Interactive.** Ask one material question at a time. Show its suggested

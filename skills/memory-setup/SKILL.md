@@ -11,7 +11,7 @@ description: Initialize project-wide memory with project-memory when onboarding 
 
 ## Select the mode
 
-- Use autonomous mode when invoked by `autonomous-orchestrator` or explicitly asked to run in autonomous mode.
+- Use autonomous mode when invoked by `run-downstream` or explicitly asked to run in autonomous mode.
 - Otherwise use interactive mode.
 
 Honor explicit user limits in both modes. A read-only or proposal-only request

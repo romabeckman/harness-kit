@@ -13,8 +13,8 @@ This document references the core skills and supporting documentation for the ha
 ### Read UI Prototype (read-only)
 @./skills/read-ui-prototype/SKILL.md
 
-### Autonomous Orchestrator
-@./skills/autonomous-orchestrator/SKILL.md
+### Run Downstream
+@./skills/run-downstream/SKILL.md
 
 ### Harness Evaluator
 @./skills/harness-evaluator/SKILL.md

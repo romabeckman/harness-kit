@@ -17,6 +17,7 @@
   ],
   "skills": [
     "adversarial-qa",
+    "run-downstream",
     "autonomous-orchestrator",
     "harness-evaluator",
     "harness-tracer",

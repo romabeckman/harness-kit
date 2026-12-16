@@ -1,14 +1,16 @@
-# 🤖 Autonomous Orchestrator Workflow
+# 🤖 Run Downstream Workflow
 
-`autonomous-orchestrator` is the skill-driven sovereign loop. It manages product state and delegates every technical task to specialist agents. It does not write application code or tests itself.
+`run-downstream` is the skill-driven sovereign loop. It manages product state and delegates every technical task to specialist agents. It does not write application code or tests itself.
 
 This guide describes the plugin skill used in an AI coding tool. The `hrns run` CLI has its own execution modes and deployment flags; see its [Daily Use Playbook](../../sdk/docs/PLAYBOOK-DAILY-USE.md) for those controls.
 
 ## Invoke
 
 ```text
-/harness-kit:autonomous-orchestrator
+/harness-kit:run-downstream
 ```
+
+The deprecated `/harness-kit:autonomous-orchestrator` compatibility command forwards to `run-downstream` without changing the workflow or its saved state.
 
 Include the desired outcome, acceptance criteria, project paths, and restrictions with the invocation. For example:
 
@@ -24,7 +26,7 @@ Restrictions: preserve the checkout API; do not commit, push, or deploy.
 > [!TIP]
 > The autonomous backlog loop is optional for developers. For clear, bounded work, invoke `tdd-orchestrator` directly with project memory. When business and technical refinement are needed, use `pbb-design` first, then `scope-refinement`, as described in the [Daily Use Playbook](PLAYBOOK-DAILY-USE.md#flow-2-business-and-technical-refinement-optional).
 
-When using the `cto` agent for a product idea or underspecified feature, it invokes `pbb-design` before delivery. The CTO can reuse a traceable backlog and starts delivery when requested. The handoff carries the canonical business backlog with its evidence and decision history. To use PBB with a direct `autonomous-orchestrator` invocation, supply that backlog as scope.
+When using the `cto` agent for a product idea or underspecified feature, it invokes `pbb-design` before delivery. The CTO can reuse a traceable backlog and starts delivery when requested. The handoff carries the canonical business backlog with its evidence and decision history. To use PBB with a direct `run-downstream` invocation, supply that backlog as scope.
 
 The skill collects required input at its initial gate and Bootstrap:
 
@@ -77,7 +79,7 @@ The skill also mentions an optional `REFINEMENT` handler after BOOTSTRAP when en
 
 ### BOOTSTRAP
 
-- Create product files from `skills/autonomous-orchestrator/models/` when missing.
+- Create product files from `skills/run-downstream/models/` when missing.
 - Persist project paths, scope, `currentPhase`, `activeFeatureId`, and cycle count.
 - Build cohesive, independently testable features.
 - For `PBB-Contract: 2`, record feature-to-PBI mappings and the source path in `DECISIONS.md`. Preserve inline source in `docs/product/PBB.md` for resume. Keep commercial order and operational dependencies visible, and log PBIs waiting on a material business decision.

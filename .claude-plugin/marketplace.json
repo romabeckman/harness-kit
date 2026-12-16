@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "harness-kit",
-  "description": "Expert AI agents (Architect, Backend, Frontend, Adversarial QA, Tech Lead, Debugger) and skills (Autonomous Orchestrator, TDD Orchestrator, Scope Refinement, Grumpy Tech Lead, Project Memory) implementing Harness Engineering for autonomous, disciplined software development.",
+  "description": "Expert AI agents (Architect, Backend, Frontend, Adversarial QA, Tech Lead, Debugger) and skills (Run Downstream, TDD Orchestrator, Scope Refinement, Grumpy Tech Lead, Project Memory) implementing Harness Engineering for autonomous, disciplined software development.",
   "owner": {
     "name": "Romario Beckman",
     "url": "https://github.com/romabeckman"
@@ -36,7 +36,7 @@
         "ddd",
         "agents",
         "code-review",
-        "autonomous-orchestrator",
+        "run-downstream",
         "harness-engineering"
       ]
     }

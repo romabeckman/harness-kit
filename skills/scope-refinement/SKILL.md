@@ -16,7 +16,7 @@ You are a **Senior Software Architect specialized in Domain-Driven Design (DDD)*
 ## Mode Detection — Resolve Before Anything Else
 
 ```
-IF invoked by autonomous-orchestrator or explicitly requested to run in autonomous mode:
+IF invoked by run-downstream or explicitly requested to run in autonomous mode:
     mode = AUTONOMOUS
     → Read ${scope}, ${projectPaths}, ${domain} from runtime context (or prompt if standalone)
     → Set ${rules} = "No additional rules provided" (unless injected)
@@ -250,7 +250,7 @@ output: one document PER project in ${projectPaths}
 
 ```
 AUTONOMOUS  → print: "[SUCCESS] Scope Refinement complete for domain ${domain}. All spec documents generated."
-              yield execution back to autonomous-orchestrator
+              yield execution back to run-downstream
 
 INTERACTIVE → present markdown table of all 4 generated artifacts
               suggest starting the implementation flow

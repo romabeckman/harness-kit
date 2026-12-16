@@ -112,8 +112,8 @@ Invoke skills individually during daily development:
 * Run `/harness-kit:scope-refinement` when planning a complex feature or breaking down a new business domain.
 * Run `/harness-kit:tdd-orchestrator` when executing test-first implementation for specific tasks.
 
-### Mode B: Sovereign Autonomous Loop (`autonomous-orchestrator` & CLI)
-For hands-off execution, the **`autonomous-orchestrator`** skill chains the entire Foundation Triad together in an atomic, continuous loop:
+### Mode B: Sovereign Autonomous Loop (`run-downstream` & CLI)
+For hands-off execution, the **`run-downstream`** skill chains the entire Foundation Triad together in an atomic, continuous loop:
 
 * **Sovereign Execution:** Executes domain planning, TDD implementation, and validation gates end-to-end without pausing for redundant questions.
 * **Live Auditing in the Cockpit:** The human engineer acts as auditor with real-time telemetry and full command:
@@ -241,7 +241,7 @@ hrns run
 | **Foundation** | **[PBB Design](skills/pbb-design/SKILL.md)** (`pbb-design`) | Turns initial scope into a `PBB-Contract: 2` Markdown backlog with evidence, commercial order, and decisions by PBI. |
 | **Foundation** | **[Scope Refinement](skills/scope-refinement/SKILL.md)** (`scope-refinement`) | DDD orchestrator. Maps Bounded Contexts, Aggregates, and Given-When-Then test scenarios before implementation. |
 | **Foundation** | **[TDD Orchestrator](skills/tdd-orchestrator/SKILL.md)** (`tdd-orchestrator`) | Enforces RED → GREEN → REFACTOR. Coordinates test-first implementation and quality gates. |
-| **Orchestration** | **[Autonomous Orchestrator](skills/autonomous-orchestrator/SKILL.md)** (`autonomous-orchestrator`) | Sovereign loop manager. Fully automates execution across planning, TDD, validation, and auto-tuning phases. |
+| **Orchestration** | **[Run Downstream](skills/run-downstream/SKILL.md)** (`run-downstream`) | Sovereign loop manager. Fully automates execution across planning, TDD, validation, and auto-tuning phases. |
 | **Orchestration** | **[UI Prototype](skills/ui-prototype/SKILL.md)** (`ui-prototype`) | Creates a local prototype at the requested visual fidelity or reads a mockup into a frontend specification. Functional behavior is opt-in. |
 | **Orchestration** | **[Read UI Prototype](skills/read-ui-prototype/SKILL.md)** (`read-ui-prototype`) | Read-only entry point for turning supplied prototypes into structured frontend specifications. |
 | **Quality Gates** | **[The Grumpy Tech Lead](skills/the-grumpy-tech-lead/SKILL.md)** (`the-grumpy-tech-lead`) | Senior technical reviewer. Uses Socratic questioning to expose architectural vulnerabilities and systemic risks. |

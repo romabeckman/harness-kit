@@ -35,7 +35,7 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 
 | Skill | Use when | Primary output |
 | --- | --- | --- |
-| `autonomous-orchestrator` | Drive a backlog through planning, implementation, review, memory, and authorized deployment | Product state under `docs/product/` |
+| `run-downstream` | Drive a backlog through planning, implementation, review, memory, and authorized deployment | Product state under `docs/product/` |
 | `ui-prototype` | Try a feature before implementation, or analyze a supplied mockup | Static, scripted, or explicitly functional local prototype, or a structural frontend specification |
 | `read-ui-prototype` | Use the existing read-only entry point for supplied screens or frames | Semantic UI specification for `developer-frontend` |
 
@@ -79,7 +79,7 @@ Runtime acceptance QA requires runner readiness, a command preview, and explicit
 - `project-memory` owns durable project documents and their derived indexes. Its Dream-inspired consolidation reconciles selected evidence and curates the digest during an invocation; it does not retrain models or schedule background work. It must not touch `docs/harness-history/` or manage `docs/specs/` and `docs/workflow/`.
 - `pbb-design` defines business scope without designing architecture. Pass validated decisions, provisional assumptions, and open questions explicitly into technical refinement.
 - `scope-refinement` owns specification documents created during its four DDD phases.
-- `autonomous-orchestrator` owns product state and delegates technical work.
+- `run-downstream` owns product state and delegates technical work.
 - `harness-tracer`, `harness-evaluator`, and `meta-harness` own traces and skill evaluation history. `project-dreaming` owns proposals in `docs/harness-history/learning/`; `dream-evaluator` records evaluations and publication outcomes there. `tdd-orchestrator` reads published guidance from the routed feature and `project-memory` owns its canonical publication.
 - Human approval is required before a meta-harness candidate replaces an active skill.
 

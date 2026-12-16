@@ -35,7 +35,7 @@ For interactive use, enter these commands in your AI coding tool with the Harnes
 | Review systemic technical risk | `the-grumpy-tech-lead` | `harness-tech-lead` |
 | Probe edge cases and security | `adversarial-qa` | `harness-qa` |
 | Validate acceptance behavior against a running application | `qa-orchestrator` | main agent coordinates runtime QA |
-| Run the complete backlog loop | `autonomous-orchestrator` | orchestrator delegates specialists |
+| Run the complete backlog loop | `run-downstream` | orchestrator delegates specialists |
 | Propose test-selection hypotheses from a delivery | `project-dreaming` | `software-architect` |
 | Evaluate a recorded hypothesis | `dream-evaluator` | `software-architect` |
 | Record a run | `harness-tracer` | `meta-harness-agent` |
@@ -51,7 +51,7 @@ For interactive use, enter these commands in your AI coding tool with the Harnes
 /harness-kit:memory-setup Run in autonomous mode.
 ```
 
-By default, `memory-setup` reads the repository and proposes the structure, coverage, and main routes of the project memory. Approve the proposal to start building, or request changes to review a revised proposal. When invoked by `autonomous-orchestrator` or explicitly asked to run in autonomous mode, it builds and validates in one run. Both modes use `project-memory` for construction and verification.
+By default, `memory-setup` reads the repository and proposes the structure, coverage, and main routes of the project memory. Approve the proposal to start building, or request changes to review a revised proposal. When invoked by `run-downstream` or explicitly asked to run in autonomous mode, it builds and validates in one run. Both modes use `project-memory` for construction and verification.
 
 For a targeted update or consolidation, invoke `/harness-kit:project-memory` directly. State the project path, selected documents or domain, desired outcome, allowed writes, and relevant evidence. For example:
 
@@ -241,7 +241,7 @@ Use `hrns qa run` for a new execution, `hrns qa report --run <run-id>` to regene
 ## Flow 5: autonomous backlog
 
 ```text
-/harness-kit:autonomous-orchestrator
+/harness-kit:run-downstream
 ```
 
 Use when scope and project paths are sufficiently complete for uninterrupted delegation.
