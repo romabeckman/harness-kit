@@ -16,6 +16,7 @@ ecommerce/
 │   ├── dependencies.md
 │   ├── risks.md
 │   ├── changes/
+│   │   └── archived/
 │   └── projects/
 ├── 01-business/
 │   ├── strategy/
@@ -67,7 +68,9 @@ ecommerce/
 | 04 | Strategic architecture, domain model, bounded contexts, inter-system landscape, shared contracts | Service-specific tactical model and code routing |
 | 05 | Durable domain-relevant patterns, lessons and limitations | Unverified generated guidance |
 
-A capability may be planned or operational. Its normative definition stays in 01; actual implementation status is evidenced by 00 and linked project memory. Reusable UI design belongs to 03 only when its authority and intended fidelity are known. Attachments stay next to their owning Markdown; list and link them in that document, never treat them as independent authority.
+A capability may be planned, in progress or operational. Its normative definition and living evolution stay in `01-business/capabilities/<capability>.md`, separating operational slices from in-progress and pending slices and linking active and archived `change:*` records, rules (`01`), flows (`02`), UX baselines (`03`), and shared contracts (`04`); actual delivery progress is evidenced by `00-project-status/` and linked project memory. In `01-business/strategy/` (such as `vision.md`), pair product vision with an explicit Lean Inception **`Is / Is Not / Does / Does Not`** boundary matrix so recurring discovery cycles preserve scope guardrails.
+
+Short-term exploratory prototypes remain in a project's `docs/pbb/<package>/ui-prototype/`. Promote reusable UI design and validated `read-ui-prototype` screen/interaction specifications to `03-product/design/` (`DESIGN.md`, `EXPERIENCE.md`, and attachments) only when authority, visual fidelity (`low`, `medium`, `high`), behavior level (`static`, `scripted`, `functional`), provisional elements and intentional omissions are explicit, giving future discovery and prototyping cycles an accurate UX baseline. Attachments stay next to their owning Markdown; list and link them in that document, never treat them as independent authority.
 
 Setup creates root AGENTS.md, README.md, .digest.md, a scoped status overview, and the derived macro graph. Other paths are conditional on grounded knowledge. AGENTS.md explains retrieval, canonical ownership, evidence and authorized writes. README.md explains the domain and the six area responsibilities. Neither repeats canonical records. Do not create placeholders except explicitly marked material unknowns.
 
@@ -102,4 +105,19 @@ Required metadata: `id` (stable globally unique qualified ID), `type` (lowercase
 
 Evidence locators must identify source repository or workspace, exact revision when known, path and record ID/section or independently retrievable artifact. If the source is mutable, unavailable or unpinned, explicitly record that limit. Use exact wording for human decisions when necessary. Model suggestions and repeated summaries are not independent confirmation. Never copy secrets or unnecessary personal data.
 
-Apply the [whole-file write limits](../SKILL.md#whole-file-write-limits) to all authored Markdown. Keep one canonical owner for each claim. Derived overview/roadmap/dependency/risk views link to owners rather than becoming independent ledgers.
+Apply the [whole-file write limits](../SKILL.md#whole-file-write-limits) and `WRITING RULES` below to all authored and compacted Markdown. Keep one canonical owner for each claim. Derived overview/roadmap/dependency/risk views link to owners rather than becoming independent ledgers.
+
+## WRITING RULES
+
+- REQUIRED: Maximize semantic density.
+- REQUIRED: State facts directly.
+- REQUIRED: Express one assertion per sentence.
+- REQUIRED: Use canonical domain terms.
+- REQUIRED: Make conditions and exceptions explicit.
+- REQUIRED: Preserve evidence and uncertainty.
+- REQUIRED: Reference canonical knowledge by ID.
+- REQUIRED: Prefer short, descriptive headings.
+- PROHIBITED: Introductory and transitional filler.
+- PROHIBITED: Redundant explanations.
+- PROHIBITED: Duplicate semantic claims.
+- PROHIBITED: Remove information solely to reduce tokens.

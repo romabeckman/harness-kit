@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build/check derived AMMM M3 memory indexes; no external writes or network."""
+"""Build/check derived domain memory indexes; no external writes or network."""
 import argparse
 import errno
 import hashlib
@@ -16,6 +16,8 @@ from uuid import uuid4
 
 AREAS = ('00-project-status', '01-business', '02-processes', '03-product', '04-architecture', '05-knowledge')
 STATES = {'proposed', 'discovery', 'ready_for_refinement', 'refining', 'ready_for_implementation', 'in_development', 'validated', 'delivered', 'deferred', 'cancelled'}
+PENDING_STATES = {'proposed', 'deferred'}
+ARCHIVED_STATES = {'delivered', 'cancelled'}
 SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*\Z')
 ID = re.compile(r'[a-z0-9][a-z0-9._-]*(?::[a-z0-9][a-z0-9._-]*)+\Z')
 BLOCK = re.compile(r'\A# ([^\n]+)\n\s*```memory\n(.*?)\n```(?:\n|\Z)', re.S)
@@ -154,14 +156,20 @@ def read_record(root, path, snapshot=None):
         for policy in routing.values():
             require(reading_policy(policy), 'invalid optional or must routing policy')
         is_change_path = rel.startswith('00-project-status/changes/')
+        is_archived = len(parts) == 4 and parts[:3] == ('00-project-status', 'changes', 'archived')
         is_project_path = rel.startswith('00-project-status/projects/')
         require(is_change_path == (d['type'] == 'change'), 'change type/path mismatch')
         require(is_project_path == (d['type'] == 'project'), 'project type/path mismatch')
         if d['type'] == 'change':
+            require(len(parts) == 3 or is_archived, 'invalid change path; expected changes/<id>.md or changes/archived/<id>.md')
             require(isinstance(d.get('state'), str) and d['state'] in STATES, 'invalid state')
             require(type(d.get('blocked')) is bool, 'blocked must be boolean')
             require(unique_strings(d.get('projects'), identifier), 'invalid project references')
             require(d.get('priority') is None or isinstance(d['priority'], str), 'invalid priority')
+            if is_archived:
+                require(d['state'] in ARCHIVED_STATES, 'archived change must be delivered or cancelled')
+                require(not d['blocked'], 'archived change cannot be blocked')
+                require(all(p.get('read') != 'must' for p in routing.values()), 'archived change cannot require must read')
             for heading in ('OBJECTIVE', 'CURRENT STATE', 'TRACEABILITY', 'DELIVERY PROGRESS', 'NEXT ACTION', 'BLOCKERS', 'EVIDENCE', 'HISTORY'):
                 require(heading in headings, f'missing {heading}')
         elif d['type'] == 'project':
@@ -178,7 +186,7 @@ def read_record(root, path, snapshot=None):
                 require(heading in headings, f'missing {heading}')
     except (ValueError, TypeError, KeyError) as exc:
         raise ValueError(f'{rel}: {exc}') from exc
-    return {**d, 'title': m.group(1).strip(), 'path': rel}
+    return {**d, 'title': m.group(1).strip(), 'path': rel, 'archived': is_archived}
 
 
 def build(root, snapshot=None):
@@ -220,13 +228,22 @@ def build(root, snapshot=None):
         scope = route['id']
         members = {i for i, r in records.items() if scope in r['scopes'] or scope in r.get('routing', {})}
         refs = []
+        pending_changes, in_progress_changes, archived_changes = [], [], []
         projects = {i for i in members if records[i]['type'] == 'project'}
         related = set()
         local_edges = []
         for i in sorted(members):
             r = records[i]
-            policy = r.get('routing', {}).get(scope, {'read': 'optional', 'when': 'Relevant to the requested change'})
+            default_when = 'Historical consultation of archived change' if r.get('archived') else 'Relevant to the requested change'
+            policy = r.get('routing', {}).get(scope, {'read': 'optional', 'when': default_when})
             refs.append({'ref': i, **policy})
+            if r['type'] == 'change':
+                if r.get('archived'):
+                    archived_changes.append(i)
+                elif r['state'] in PENDING_STATES:
+                    pending_changes.append(i)
+                else:
+                    in_progress_changes.append(i)
             projects.update(r.get('projects', []))
             related.update(r['scopes'])
         for e in edges:
@@ -235,7 +252,20 @@ def build(root, snapshot=None):
                 related.update(records[e['source']]['scopes'])
                 related.update(records[e['target']]['scopes'])
         related.discard(scope)
-        result[route['graph']] = {'version': 1, 'level': 'micro', 'scope': scope, 'nodes': refs, 'edges': local_edges, 'related_scopes': sorted(related), 'projects': sorted(projects)}
+        result[route['graph']] = {
+            'version': 1,
+            'level': 'micro',
+            'scope': scope,
+            'nodes': refs,
+            'edges': local_edges,
+            'changes': {
+                'pending': pending_changes,
+                'in_progress': in_progress_changes,
+                'archived': archived_changes,
+            },
+            'related_scopes': sorted(related),
+            'projects': sorted(projects),
+        }
     return result
 
 
@@ -268,7 +298,8 @@ def valid_index(data, level, scope):
         return False
     if level == 'micro':
         refs = data['nodes'] if 'nodes' in data else None
-        if (set(data) != common | {'scope', 'related_scopes', 'projects'} or data['scope'] != scope
+        allowed = (common | {'scope', 'related_scopes', 'projects'}, common | {'scope', 'changes', 'related_scopes', 'projects'})
+        if (set(data) not in allowed or data['scope'] != scope
                 or not slug(scope) or not unique_strings(data['related_scopes'], slug)
                 or scope in data['related_scopes'] or not unique_strings(data['projects'], identifier)
                 or not isinstance(refs, list)):
@@ -280,6 +311,16 @@ def valid_index(data, level, scope):
             if not reading_policy({k: v for k, v in ref.items() if k != 'ref'}):
                 return False
             seen.add(ref['ref'])
+        if 'changes' in data:
+            changes = data['changes']
+            if not isinstance(changes, dict) or set(changes) != {'pending', 'in_progress', 'archived'}:
+                return False
+            buckets = (changes['pending'], changes['in_progress'], changes['archived'])
+            if not all(unique_strings(b, identifier) for b in buckets):
+                return False
+            flat = [c for b in buckets for c in b]
+            if len(flat) != len(set(flat)) or not (set(flat) <= seen):
+                return False
         return bool(seen) and all(e['source'] in seen or e['target'] in seen for e in data['edges'])
 
     def valid_node(n):

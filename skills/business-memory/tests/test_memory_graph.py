@@ -284,6 +284,92 @@ class GraphTests(unittest.TestCase):
         out = m.build(self.root)
         self.assertIn('project:billing', out['02-processes/payment/.graph.json']['projects'])
 
+    def change_at(self, rel, change_id, state='in_development', blocked=False, **extra):
+        headings = ('OBJECTIVE', 'CURRENT STATE', 'TRACEABILITY', 'DELIVERY PROGRESS', 'NEXT ACTION', 'BLOCKERS', 'EVIDENCE', 'HISTORY')
+        return self.record(rel, {
+            'id': change_id, 'type': 'change', 'scopes': ['payment'],
+            'state': state, 'blocked': blocked, 'projects': [], 'priority': None, **extra,
+        }, headings)
+
+    def test_micro_signals_pending_in_progress_and_archived_changes(self):
+        self.change_at('00-project-status/changes/split.md', 'change:payment-split', state='proposed')
+        self.change_at('00-project-status/changes/crypto.md', 'change:payment-crypto', state='deferred')
+        self.change_at('00-project-status/changes/refund.md', 'change:payment-refund', state='in_development')
+        self.change_at('00-project-status/changes/archived/mvp.md', 'change:payment-mvp', state='delivered')
+        self.change_at('00-project-status/changes/archived/legacy.md', 'change:payment-legacy', state='cancelled')
+        out = m.build(self.root)
+        payment = out['02-processes/payment/.graph.json']
+        self.assertEqual({
+            'pending': ['change:payment-crypto', 'change:payment-split'],
+            'in_progress': ['change:payment-refund'],
+            'archived': ['change:payment-legacy', 'change:payment-mvp'],
+        }, payment['changes'])
+        self.assertIn({
+            'ref': 'change:payment-mvp',
+            'read': 'optional',
+            'when': 'Historical consultation of archived change',
+        }, payment['nodes'])
+        m.reconcile(self.root, write=True)
+        self.assertEqual(([], []), m.reconcile(self.root))
+
+    def test_archived_change_can_be_reopened_and_resumed(self):
+        archived = self.change_at('00-project-status/changes/archived/coupon-rules.md', 'change:coupon-rules', state='delivered')
+        m.reconcile(self.root, write=True)
+        micro_path = self.root / '02-processes/payment/.graph.json'
+        self.assertEqual(['change:coupon-rules'], json.loads(micro_path.read_text(encoding='utf-8'))['changes']['archived'])
+
+        archived.unlink()
+        reopened = self.change_at('00-project-status/changes/coupon-rules.md', 'change:coupon-rules', state='proposed')
+        m.reconcile(self.root, write=True)
+        changes = json.loads(micro_path.read_text(encoding='utf-8'))['changes']
+        self.assertEqual({'pending': ['change:coupon-rules'], 'in_progress': [], 'archived': []}, changes)
+
+        reopened.unlink()
+        self.change_at('00-project-status/changes/coupon-rules.md', 'change:coupon-rules', state='discovery')
+        m.reconcile(self.root, write=True)
+        changes = json.loads(micro_path.read_text(encoding='utf-8'))['changes']
+        self.assertEqual({'pending': [], 'in_progress': ['change:coupon-rules'], 'archived': []}, changes)
+        self.assertEqual(([], []), m.reconcile(self.root))
+
+    def test_archived_change_constraints_enforced(self):
+        p = self.change_at('00-project-status/changes/archived/bad-state.md', 'change:bad-state', state='in_development')
+        with self.assertRaisesRegex(ValueError, 'archived change must be delivered or cancelled'):
+            m.build(self.root)
+        p.unlink()
+
+        p = self.change_at('00-project-status/changes/archived/blocked.md', 'change:blocked', state='delivered', blocked=True)
+        with self.assertRaisesRegex(ValueError, 'archived change cannot be blocked'):
+            m.build(self.root)
+        p.unlink()
+
+        p = self.change_at('00-project-status/changes/archived/must.md', 'change:must', state='delivered',
+                           routing={'payment': {'read': 'must'}})
+        with self.assertRaisesRegex(ValueError, 'archived change cannot require must read'):
+            m.build(self.root)
+        p.unlink()
+
+        p = self.change_at('00-project-status/changes/nested/invalid.md', 'change:nested', state='delivered')
+        with self.assertRaisesRegex(ValueError, 'invalid change path'):
+            m.build(self.root)
+        p.unlink()
+
+    def test_legacy_micro_index_upgrades_cleanly_while_corrupt_changes_rejected(self):
+        self.change()
+        m.reconcile(self.root, write=True)
+        micro_path = self.root / '02-processes/payment/.graph.json'
+        legacy = json.loads(micro_path.read_text(encoding='utf-8'))
+        del legacy['changes']
+        micro_path.write_text(json.dumps(legacy), encoding='utf-8')
+        self.assertIn('02-processes/payment/.graph.json', m.reconcile(self.root)[0])
+        m.reconcile(self.root, write=True)
+        self.assertIn('changes', json.loads(micro_path.read_text(encoding='utf-8')))
+
+        corrupt = json.loads(micro_path.read_text(encoding='utf-8'))
+        corrupt['changes']['archived'] = ['change:refund']
+        micro_path.write_text(json.dumps(corrupt), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'Unrecognized existing index'):
+            m.reconcile(self.root, write=True)
+
     def test_symlink_rejected(self):
         p = self.root/'.graph.json'
         self.symlink_or_skip(p, self.root/'README.md')
