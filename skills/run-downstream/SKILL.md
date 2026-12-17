@@ -7,19 +7,24 @@ description: Sovereign loop manager. Handles file initialization, feature lifecy
 
 ## ⚠️ Step 0 — Initial Input Gate (ONLY permitted pause window)
 
-**Step 0a — Action selection.** ASK the user ONCE with the following options and HALT until answered:
+**Step 0a — Action selection.** Check whether `docs/product/BACKLOG.md` already exists:
+
+- **No existing `docs/product/BACKLOG.md` AND scope/`change:<id>`/upstream transition already supplied:** Skip the `resume` vs `reset` prompt, treat as a clean start (`reset`-equivalent without deleting anything), and proceed **directly** into `BOOTSTRAP` autonomously without pausing.
+- **Existing `docs/product/BACKLOG.md` (or no scope supplied yet):** ASK the user ONCE with the following options (unless `resume` or `reset` was already stated) and HALT until answered:
 
 > **What would you like to do?**
 >
 > - **`resume`** — continue from where the previous session stopped (`docs/product/` is preserved as-is)
 > - **`reset`** — discard current `docs/product/` and start a new cycle
 
-**Step 0b — Scope collection (only when action is `reset`).** Reuse scope
-already supplied by the user or CTO. If it is missing, ASK for it as plain text.
+**Step 0b — Scope collection (only when action is `reset`, or clean start without `BACKLOG.md`).** Reuse scope, `change:<id>`, or change file path already supplied by the user or CTO. If it is missing, ASK for it ONCE guiding the user on the accepted inputs:
 
-> **Please describe the project scope or paste the PRD:**
+> **What should be developed? Provide one of:**
+>
+> - **A `change:<id>` or path to a `business-memory` change file** (`00-project-status/changes/<id>.md`) — recommended when upstream discovery already exists
+> - **A project scope, feature description, or PRD** (plain text or file path)
 
-Store the supplied scope as `${scope}`. Read any supplied scope document under
+Store the supplied input as `${scope}`. Read any supplied scope document under
 `docs/product/` before resetting that directory.
 
 ```
@@ -83,7 +88,7 @@ Run writes sequentially from the orchestrator. Each update replaces one file ato
 If a configuration already exists, run `BOOTSTRAP show` to read the saved values. Otherwise use the template defaults until initialization.
 
 ```
-IF BACKLOG.md missing or empty AND scope missing → ASK for project scope/PRD. Store as ${scope}.
+IF BACKLOG.md missing or empty AND scope missing → ASK once for scope (`change:<id>`, path to `00-project-status/changes/<id>.md`, or PRD/scope description). Store as ${scope}.
 IF project paths unknown        → ASK for local paths of all involved projects. Store as ${projectPaths}.
 
 Thresholds (${scoreThresholdTL} and ${scoreThresholdAdv}) and ${maxReworks} are loaded from BOOTSTRAP-CONFIG.json (default 0.70 and 2, respectively).
@@ -109,12 +114,20 @@ commercial order and operational dependencies. Record pending outcomes
 with no plannable feature in the decision log.
 For unmarked scope, use the existing synthesis.
 
-**Upstream handoff intake (`run-upstream` → `run-downstream`).** When the scope arrives as a `run-upstream` handoff packet (`change:<id>`, pinned `<repo>@<rev>:docs/pbb/<pbb-id>/PBB.md`, `Selected PBIs`, `Handoff target: run-downstream`, `Handoff authorization: authorized (...)`), verify before importing features:
+**Upstream handoff intake (`run-upstream` → `run-downstream`, or direct `change` input).** When `${scope}` arrives as a `run-upstream` handoff packet, a `change:<id>` / change ID, or a file path to `<domain-root>/00-project-status/changes/<id>.md`:
 
-1. The package carries `PBB-Contract: 2`, is readable at the pinned revision (or at the local `unpinned:` path **only** when `Handoff authorization` explicitly authorizes `local_only` single-workspace intake), and every selected `pbb:<pbb-id>:PBIxx` exists with `Refinement state: ready_for_refinement`. If the business root is supplied, run `memory_graph.py "<domain-root>" --retrieve --change <change-id>` read-only and verify `reconciliation.handoff_stale: false`, empty `drifted_records`, `added_scope_records`, and `domain_claim_conflicts`, and `UPSTREAM CHECKPOINT` recording `Handoff: completed` with target `run-downstream` (or authorized `local_only` single-workspace intake with no `blocked`/`stale` phases). On any failure, stop at Step 0 and report the blocking item; do not import a partial or stale scope.
-2. Import **only** `Selected PBIs` (all PBIs when `all`). Never plan, implement, or rank `Deferred PBIs`; record them once with `PRODUCT decision --feature "-" --decision "Deferred upstream PBIs excluded" --rationale "change:<id>; <deferred IDs>" --once`.
-3. Record the origin mapping for every imported feature with `PRODUCT decision --feature <id> --decision "Origin change:<id>" --rationale "<pinned PBB locator>; PBIs <ids>" --once`, alongside the standard PBI mapping. When `UPSTREAM CHECKPOINT` references a persisted prototype under `03-product/design/prototypes/<change-id>/<slug>/` in `business-memory`, pass its `README.md` (and `index.html` reference, marked non-production) to frontend implementation tasks even if `docs/pbb/` is no longer present locally. Do not copy or mirror `UPSTREAM CHECKPOINT` into `docs/product/`.
-4. Stay inside the authorized boundaries: selected PBIs, approved rules and acceptance criteria. New business questions discovered during execution are logged as pending outcomes, not resolved by the orchestrator.
+0. **Resolve `business-memory` & `change` context automatically:**
+   - If `${scope}` is a path to `.../00-project-status/changes/<file>.md`, derive `<domain-root>` (3 directory levels up) and read the `id` from the fenced `memory` JSON block.
+   - If `${scope}` is a `change:<id>` (or bare change ID) without a path, resolve `<domain-root>` from context (asking once only if `<domain-root>` is unknown).
+   - Run `python "<business-memory-skill-dir>/scripts/memory_graph.py" "<domain-root>" --retrieve --change <change-id>` read-only to load `global_guardrails`, `must_read`, rules, requirements, capabilities, and any persisted prototypes under `03-product/design/prototypes/<change-id>/`.
+   - **Direct operator call = explicit authorization:** When the operator invokes `run-downstream` directly and supplies a `change:<id>` or change file path (either upfront or in Step 0b), treat that instruction as explicit operator authorization to develop that change—even if `UPSTREAM CHECKPOINT` is incomplete.
+
+1. **Formal handoff vs. operator-authorized partial start:**
+   - *Standard formal handoff:* The package carries `PBB-Contract: 2`, is readable at the pinned revision (or at the local `unpinned:` path when `Handoff authorization` explicitly authorizes `local_only` single-workspace intake), and every selected `pbb:<pbb-id>:PBIxx` exists with `Refinement state: ready_for_refinement`. Verify via `--retrieve --change <change-id>` that `reconciliation.handoff_stale: false`, `drifted_records`, `added_scope_records`, and `domain_claim_conflicts` are empty, and `UPSTREAM CHECKPOINT` records `Handoff: completed` with target `run-downstream` (or authorized `local_only` single-workspace intake with no `blocked`/`stale` phases).
+   - *Operator-authorized partial start (including direct `change` calls):* If upstream artifacts are incomplete (e.g., `Handoff` not yet `completed`, missing/partial `PBB.md`, `needs_clarification` PBIs, or open business/UX gaps) **and** the operator explicitly instructed `run-downstream` to develop that scope/change, **do not halt** and **do not** skip state-machine initialization (`docs/product/`). Synthesize `BACKLOG.md` from all available `business-memory` records (`change:<id>`, rules, requirements, capabilities, persisted prototypes in `03-product/design/prototypes/<change-id>/`) and any partial PBB. Operator authorization implicitly authorizes the LLM and its sub-agents (`scope-refinement`, `tdd-orchestrator`) to fill remaining gaps autonomously with coherent defaults grounded in `business-memory`, logging those assumptions in `DECISIONS.md` (`Upstream partial intake authorized by operator — gaps resolved autonomously`). Halt before Step 1.3 **only** on unrecoverable structural corruption or when an incomplete handoff arrives without operator instruction to proceed.
+2. Import **only** `Selected PBIs` (all PBIs when `all`; or all synthesized features when starting from a partial upstream/change scope). Never plan, implement, or rank `Deferred PBIs`; record them once with `PRODUCT decision --feature "-" --decision "Deferred upstream PBIs excluded" --rationale "change:<id>; <deferred IDs>" --once`.
+3. Record the origin mapping for every imported feature with `PRODUCT decision --feature <id> --decision "Origin change:<id>" --rationale "<pinned PBB locator or business-memory change>; PBIs <ids>" --once`, alongside the standard PBI mapping. When `UPSTREAM CHECKPOINT` references a persisted prototype under `03-product/design/prototypes/<change-id>/<slug>/` in `business-memory`, pass its `README.md` (and `index.html` reference, marked non-production) to frontend implementation tasks even if `docs/pbb/` is no longer present locally. Do not copy or mirror `UPSTREAM CHECKPOINT` into `docs/product/`.
+4. Stay inside the authorized boundaries: selected PBIs, approved rules and acceptance criteria. Under standard formal handoff, log newly discovered business questions as pending outcomes; under operator-authorized partial start, resolve implementation-blocking gaps autonomously, log each assumption in `DECISIONS.md`, and keep the autonomous loop running without pausing.
 
 **1.3 Create files (Initialize by copying templates):**
 
