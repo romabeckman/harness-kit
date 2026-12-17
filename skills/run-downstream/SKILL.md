@@ -57,6 +57,8 @@ You do NOT write code, tests, or perform any sub-agent task.
 | `harness-kit:project-dreaming` | `software-architect` (after Phase C PASS, once per owning project and feature) |
 | `harness-kit:project-memory` | `software-architect` (Phase E only) |
 
+> If a built-in subagent type lacks write or shell tools in the active runtime, define and invoke a write-enabled wrapper (`*-writer`, inheriting the agent's instructions) rather than stalling on read-only errors.
+
 </role>
 
 ---
@@ -109,7 +111,7 @@ For unmarked scope, use the existing synthesis.
 
 **Upstream handoff intake (`run-upstream` → `run-downstream`).** When the scope arrives as a `run-upstream` handoff packet (`change:<id>`, pinned `<repo>@<rev>:docs/pbb/<pbb-id>/PBB.md`, `Selected PBIs`, `Handoff target: run-downstream`, `Handoff authorization: authorized (...)`), verify before importing features:
 
-1. The package carries `PBB-Contract: 2`, is readable at the pinned revision, and every selected `pbb:<pbb-id>:PBIxx` exists with `Refinement state: ready_for_refinement`. If the business root is supplied, run `memory_graph.py "<domain-root>" --retrieve --change <change-id>` read-only and require `reconciliation.handoff_stale: false`. On any failure, stop at Step 0 and report the blocking item; do not import a partial or stale scope.
+1. The package carries `PBB-Contract: 2`, is readable at the pinned revision (or at the local `unpinned:` path **only** when `Handoff authorization` explicitly authorizes `local_only` single-workspace intake), and every selected `pbb:<pbb-id>:PBIxx` exists with `Refinement state: ready_for_refinement`. If the business root is supplied, run `memory_graph.py "<domain-root>" --retrieve --change <change-id>` read-only and verify `reconciliation.handoff_stale: false`, empty `drifted_records`, `added_scope_records`, and `domain_claim_conflicts`, and `UPSTREAM CHECKPOINT` recording `Handoff: completed` with target `run-downstream` (or authorized `local_only` single-workspace intake with no `blocked`/`stale` phases). On any failure, stop at Step 0 and report the blocking item; do not import a partial or stale scope.
 2. Import **only** `Selected PBIs` (all PBIs when `all`). Never plan, implement, or rank `Deferred PBIs`; record them once with `PRODUCT decision --feature "-" --decision "Deferred upstream PBIs excluded" --rationale "change:<id>; <deferred IDs>" --once`.
 3. Record the origin mapping for every imported feature with `PRODUCT decision --feature <id> --decision "Origin change:<id>" --rationale "<pinned PBB locator>; PBIs <ids>" --once`, alongside the standard PBI mapping. Do not copy or mirror `UPSTREAM CHECKPOINT` into `docs/product/`.
 4. Stay inside the authorized boundaries: selected PBIs, approved rules and acceptance criteria. New business questions discovered during execution are logged as pending outcomes, not resolved by the orchestrator.

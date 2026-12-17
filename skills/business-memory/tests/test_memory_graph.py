@@ -1842,5 +1842,54 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertEqual('direct-development', rec['upstream']['handoff_target'])
         self.assertEqual('authorized (decision:tech-lead-07)', rec['upstream']['handoff_authorization'])
 
+    def test_added_scope_records_superseded_claim_and_compact_concurrent_changes(self):
+        self.checkout_domain()
+        fp_c = m.read_record(self.root, self.root / '01-business/capabilities/checkout.md')['fingerprint']
+        fp_r = m.read_record(self.root, self.root / '01-business/rules/checkout-eligibility.md')['fingerprint']
+        bfp_initial = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'design', 'Current phase': 'design',
+                'Baseline revision': bfp_initial, 'Last reconciled revision': bfp_initial,
+                'Latest milestone': 'M04', 'Checkpoint revision': '4', 'Consolidation': 'consolidated',
+            }, {
+                'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed', 'Design': 'completed',
+            }, extra_bullets=[f'- Baseline snapshots: capability:checkout={fp_c}, rule:checkout-eligibility={fp_r}']),
+        )
+        # Sibling change adds a new must_read rule in the same scope and holds extra phase notes.
+        self.record('01-business/rules/new-auth.md',
+                    {'id': 'rule:new-auth', 'type': 'rule', 'scopes': ['checkout'],
+                     'routing': {'checkout': {'read': 'must'}}})
+        self.write_upstream_change(
+            rel='00-project-status/changes/chg-002.md', cid='change:chg-002', title='Sibling auth change',
+            checkpoint=self.checkpoint_block(
+                {'Mode': 'discovery', 'Current phase': 'discovery', 'Latest milestone': 'M01'},
+                {'Discovery': ('completed', 'Long note that should stay out of sibling summary')},
+            ),
+        )
+        m.reconcile(self.root, write=True)
+        plan = m.change_plan(self.root, 'change:chg-001')
+        self.assertIn('rule:new-auth', [d['id'] for d in plan['reconciliation']['added_scope_records']])
+        sib = plan['concurrent_changes'][0]
+        self.assertNotIn('phase_notes', sib['upstream'])
+        self.assertEqual('M01', sib['upstream']['milestone'])
+
+        # Superseded claim status validates with gap and prior evidence.
+        legacy_meta = {
+            'id': 'rule:legacy', 'type': 'rule', 'scopes': ['checkout'],
+            'knowledge': {'schema_version': 1, 'claims': [{
+                'id': 'claim:old-rule', 'subject': 'rule:legacy', 'relation': None, 'object': None,
+                'statement': 'Legacy rule replaced by rule:new-auth.',
+                'kind': 'requirement', 'status': 'superseded',
+                'evidence': [{'kind': 'decision', 'source': 'decision:old-1', 'locator': 'Old note', 'snapshot': None}],
+                'derived_from': [], 'gap': 'Superseded by decision:sec-1.',
+            }]},
+        }
+        (self.root / '01-business/rules/legacy.md').write_text(
+            f'# Legacy\n\n```memory\n{json.dumps(legacy_meta)}\n```\n\n## PURPOSE\nLegacy.\n## KNOWLEDGE\n- **R1** `[Superseded]` `[claim:old-rule]`\n## EVIDENCE\n- `decision:old-1` — old.\n',
+            encoding='utf-8',
+        )
+        m.build(self.root)
+
 
 if __name__ == '__main__': unittest.main()

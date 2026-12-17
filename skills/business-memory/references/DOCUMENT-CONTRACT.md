@@ -121,7 +121,7 @@ Material gaps only; omit if none.
 | `type` | Required | Lowercase slug. |
 | `scopes` | Required | Array of unique lowercase slugs; empty `[]` allowed only for domain-wide records. **Mandatory `scopes: []`** for `00-project-status/{overview,roadmap,dependencies,risks}.md`, `01-business/strategy/*`, and `01-business/glossary/*`; also use `scopes: []` for cross-product `03-product/design/{DESIGN,EXPERIENCE}.md` and cross-cutting governance rules. |
 | `tags` | Optional | Unique lowercase slugs. |
-| `edges` | Optional (Required on `change`) | Objects `{"target":"<canonical-id>","relation":"<lowercase-slug>"}`. On `type: "change"`, **required non-empty targeting at least one non-status domain record**. |
+| `edges` | Optional (Required on `change`) | Objects `{"target":"<canonical-id>","relation":"<lowercase-slug>"}`. Use hyphenated `lowercase-slug` relations (`aligns-with`, `constrained-by`), never `snake_case`. On `type: "change"`, **required non-empty targeting at least one non-status domain record**. |
 | `routing` | Optional | Scope-keyed object: `{"<scope>":{"read":"must"}}` or `{"<scope>":{"read":"optional","when":"<nonempty <=300 chars>"}}`. Absent policy defaults to optional with a relevance condition. |
 | `knowledge` | Optional (`01`–`05` only) | Business ontology claims per [ontology rules](ONTOLOGY-RULES.md). |
 

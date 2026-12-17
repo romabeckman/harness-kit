@@ -557,7 +557,7 @@ def validate_knowledge(data, sections):
                     f'{cid}: hypothesis or non-supported claim cannot be marked [Effective] in ## KNOWLEDGE')
         require(text(c['subject']) and text(c['statement']), f'{cid}: invalid subject/statement')
         require(c['kind'] in ('requirement', 'observation', 'hypothesis'), f'{cid}: invalid kind')
-        require(c['status'] in ('supported', 'unresolved', 'conflicted', 'stale'), f'{cid}: invalid status')
+        require(c['status'] in ('supported', 'unresolved', 'conflicted', 'stale', 'superseded'), f'{cid}: invalid status')
         require((c['relation'] is None and c['object'] is None)
                 or (c['relation'] in RELATIONS and text(c['object'])), f'{cid}: invalid relation/object pair')
         require(isinstance(c['evidence'], list), f'{cid}: evidence must be an array')
@@ -581,8 +581,8 @@ def validate_knowledge(data, sections):
             require(text(c['gap']), f'{cid}: non-supported claim requires a gap')
         if c['status'] == 'conflicted':
             require(len(c['evidence']) >= 2, f'{cid}: conflicted claim requires both evidence sources')
-        if c['status'] == 'stale':
-            require(c['evidence'], f'{cid}: stale claim requires prior evidence')
+        if c['status'] in ('stale', 'superseded'):
+            require(c['evidence'], f'{cid}: {c["status"]} claim requires prior evidence')
 
 
 def validate_ontology(records):
@@ -891,6 +891,25 @@ def change_entry(records, cid):
     return item
 
 
+def change_summary_entry(records, cid):
+    item = entry(records, cid, 'title', 'path', 'state', 'blocked', 'projects', 'fingerprint')
+    if 'upstream' in records[cid]:
+        up = records[cid]['upstream']
+        item['upstream'] = {
+            'mode': up['mode'],
+            'scopes': up['scopes'],
+            'current_phase': up['current_phase'],
+            'milestone': up['milestone'],
+            'milestone_qualifier': up['milestone_qualifier'],
+            'checkpoint_revision': up['checkpoint_revision'],
+            'pbb_id': up['pbb_id'],
+            'artifact_availability': up['artifact_availability'],
+            'consolidation': up['consolidation'],
+            'shared_complete': up['shared_complete'],
+        }
+    return item
+
+
 def _scope_baseline_fingerprint(records, graphs, selected):
     guards = set(guardrail_ids(records))
     member_ids = set()
@@ -1047,7 +1066,7 @@ def change_plan(root, change_id, requested_scopes=(), expectations=()):
             else:
                 classification = 'linked'
             concurrent.append({
-                **change_entry(records, oid),
+                **change_summary_entry(records, oid),
                 'scopes': sorted(orec['scopes']),
                 'shared_scopes': shared_scopes,
                 'shared_targets': shared_targets,
@@ -1071,7 +1090,8 @@ def change_plan(root, change_id, requested_scopes=(), expectations=()):
         scope_drifted = bool(live_bfp and FINGERPRINT_RE.fullmatch(rec_rev) and rec_rev != live_bfp)
         drifted_records = []
         impacted_phase_set = set()
-        for snap_id, snap_fp in up.get('baseline_snapshots', {}).items():
+        snaps = up.get('baseline_snapshots', {})
+        for snap_id, snap_fp in snaps.items():
             if snap_id not in records:
                 drifted_records.append({
                     'id': snap_id, 'status': 'removed',
@@ -1087,6 +1107,18 @@ def change_plan(root, change_id, requested_scopes=(), expectations=()):
                     'affected_phases': aff,
                 })
                 impacted_phase_set.update(aff)
+        added_scope_records = []
+        if snaps:
+            expected_scope_ids = (
+                {g['id'] for g in scoped.get('global_guardrails', ())}
+                | {r['id'] for r in scoped.get('must_read', ())}
+            )
+            for new_id in sorted(expected_scope_ids - set(snaps) - {change_id}):
+                added_scope_records.append({
+                    'id': new_id, 'status': 'added',
+                    'current_fingerprint': records[new_id]['fingerprint'],
+                    'affected_phases': record_affected_phases(records[new_id]),
+                })
         phase_order = [p.lower() for p in UPSTREAM_PHASES]
         stale_candidates = [p for p in phase_order if p in impacted_phase_set and up['phases'].get(p) == 'completed']
         remote_provisional = (rec_rev.lower() == 'provisional' or rec_rev.lower().startswith('provisional:')
@@ -1094,9 +1126,12 @@ def change_plan(root, change_id, requested_scopes=(), expectations=()):
         reconciliation = {
             'scope_baseline_drifted': scope_drifted,
             'drifted_records': drifted_records,
+            'added_scope_records': added_scope_records,
             'stale_phase_candidates': stale_candidates,
             'handoff_stale': bool((up['phases']['handoff'] == 'completed' or up['milestone'] == 'M09')
-                                  and (scope_drifted or drifted_records)),
+                                  and (scope_drifted or drifted_records
+                                       or rec_rev.lower() in {'none', 'unreconciled'}
+                                       or remote_provisional)),
             'remote_provisional': remote_provisional,
             'needs_reconciliation': bool(scope_drifted or drifted_records
                                          or rec_rev.lower() in {'none', 'unreconciled'}

@@ -42,7 +42,7 @@ Each evidence entry has exact keys `kind`, `source`, `locator`, `snapshot` (`sna
 | `project_memory` | Project claim: `source` = `repo:<repo>@<rev>:docs/feature/<file>.md`, `locator` = `<node_id>#<claim-id>` |
 
 - **PROHIBITED:** `code`, `configuration`, and `test_definition` evidence (cite the owning `project-memory` claim instead; never copy technical claims).
-- **REQUIRED:** `supported` requires non-empty `evidence` and `gap: null`. `unresolved`, `conflicted`, and `stale` require a concrete `gap`. `conflicted` retains both sources; `stale` retains prior evidence.
+- **REQUIRED:** `supported` requires non-empty `evidence` and `gap: null`. `unresolved`, `conflicted`, `stale`, and `superseded` require a concrete `gap`. `conflicted` retains both sources; `stale` and `superseded` retain prior evidence (`superseded` denotes an explicitly revoked or replaced rule/claim retained for history).
 - **REQUIRED:** `derived_from` lists premise claims and must be acyclic. Supported premises alone never make an inference `supported`.
 
 ## Size and completion
