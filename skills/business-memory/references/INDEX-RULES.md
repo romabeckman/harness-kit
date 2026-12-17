@@ -38,7 +38,7 @@ Run relative to the `business-memory` skill directory (Python 3.9+ standard libr
 ## Nano (optional federation)
 
 - A `project` record may define `memory` (see `STATE-RULES.md`) with repository identity, pinned revision if known, `docs/.graph.json`, and `docs/.digest.md`; its ID appears in the scope's micro `projects` array.
-- Resolve the project record from the macro and read the target service's `project-memory` indexes only through a separately authorized mapped checkout or connector (never guess checkout path, branch, or credentials; never modify its schema or treat its local graph as a domain store).
+- Resolve the project record from the macro and read the target service's `project-memory` indexes only through a separately authorized mapped checkout or connector (check `<business-root>/.local-memory.toml` first when present; never guess checkout path, branch, or credentials; never modify its schema or treat its local graph as a domain store). Creating `.local-memory.toml` is optional and must stay listed in `.gitignore`.
 - Inspect the actual revision and record unavailable/stale references as gaps. Index generation checks pointer shape only, not external availability; a missing pointer does not invalidate local domain routing.
 
 ## Retrieval and digest
@@ -57,7 +57,7 @@ Run relative to the `business-memory` skill directory (Python 3.9+ standard libr
 
 - Domain-wide records outside strategy and glossary (e.g., `DESIGN.md`, `EXPERIENCE.md`, governance rules) are not mandatory for all scopes: route them `read: must` or `read: optional` to governed scopes, else they appear only in catalog `domain_wide`.
 - Consult nano only for implementation or verification questions. Never load all scopes or repeat global orientation per agent. If indexes are stale, inspect scoped metadata directly, report the gap, and rebuild only with authorization.
-- **Root `.digest.md` (`<= 5,000` LF chars, `< 60` lines):** **REQUIRED** explicit pointers to `.graph.json` and `00-project-status/overview.md`; summarize domain purpose, consequential cross-cutting constraints, status pointer, routing (`.graph.json` -> scoped graphs -> optional project pointers), and actual content-change date if supplied. Omit full backlogs, task counts, exhaustive file lists, and mirrored volatile facts. Never refresh dates solely to show activity.
+- **Root `.digest.md` (`<= 5,000` LF chars, `< 60` lines):** **REQUIRED** explicit pointers to `.graph.json` and `00-project-status/overview.md`, plus a fixed reminder to read `.local-memory.toml` if present (optional local project path mapping); summarize domain purpose, consequential cross-cutting constraints, status pointer, routing (`.graph.json` -> scoped graphs -> optional project pointers), and actual content-change date if supplied. Omit full backlogs, task counts, exhaustive file lists, and mirrored volatile facts. Never refresh dates solely to show activity.
 
 ## Publication
 

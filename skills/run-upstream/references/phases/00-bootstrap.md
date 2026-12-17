@@ -4,9 +4,10 @@ Execute Bootstrap on every `run-upstream` invocation before entering any domain 
 
 ## Procedure
 
-1. **Resolve `business-repository` and working repository.**
+1. **Resolve `business-repository`, working repository, and optional `.local-memory.toml`.**
    - Require an explicit or unambiguous `business-repository` root (containing `AGENTS.md`, `README.md`, `.digest.md`, and `00-project-status/overview.md`). Never infer a domain repository from an application service directory. If the repository is uninitialized, offer `business-memory` `setup` with confirmation before proceeding.
    - Resolve the working repository root for `docs/pbb/` (defaults to the active product/design or project workspace). Do **not** place `docs/pbb/` inside `business-repository` unless the operator explicitly configures and authorizes that layout.
+   - **Local project path sync (optional, non-blocking):** Read `<business-root>/.local-memory.toml` if present (as reminded by `.digest.md`). If `prompt_disabled = true` is set there, do not prompt again unless a newly registered `project:*` in scope is unmapped and Nano access is needed. Otherwise, compare mapped `[projects]` entries against `projects` returned for the scope; if `.local-memory.toml` is missing (and `projects` exist or Nano/work paths are relevant) or any scoped `project:*` lacks a local path, **ask once** whether the user wants to map those local project paths now. If confirmed, write `<business-root>/.local-memory.toml` and ensure `.local-memory.toml` is listed in `<business-root>/.gitignore` (creating `.gitignore` if absent). Creating `.local-memory.toml` is **never mandatory**—if the user declines, proceed normally without blocking (and optionally record `prompt_disabled = true` in `.local-memory.toml` + `.gitignore` if they do not want to be asked again).
 2. **Establish write and VCS sync permissions.**
    - Confirm scoped write authorization for `business-repository` (`00-project-status/changes/` and authorized `01`–`05` consolidation) and `<work-repository>/docs/pbb/` (when PBB/prototype phases apply), plus whether VCS commit/push is authorized.
    - If writes are unauthorized, switch explicitly to **read-only facilitation** and notify the participant that outputs will not be persisted until authorized.
