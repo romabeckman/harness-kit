@@ -21,15 +21,16 @@ Run relative to the `business-memory` skill directory (Python 3.9+ standard libr
 
 ## Macro (root `.graph.json`)
 
-- Indexes every managed Markdown record across areas `00`–`05`, including status records. Root `AGENTS.md`, `README.md`, and `.digest.md` are separate orientation entrypoints.
-- `nodes` carry `id`, `type`, `title`, `path`, `scopes`, `tags`; `edges` carry `source`, `target`, `relation`; `scopes` lists scope IDs and micro graph paths.
+- Global orientation and routing directory: indexes domain-wide records (`scopes: []`), cross-scope/multi-scope records (`len(scopes | routing) > 1`), `project:*` federation records, and **active** (`pending` / `in_progress`) `change` records, plus `scopes` routing pointers to every `02-processes/<scope>/.graph.json`.
+- **Excluded from Macro (live in Micro):** `archived` changes and strictly single-scope intra-scope records (and edges touching excluded nodes) are omitted from `.graph.json` so the global index never grows unboundedly with delivery history or local scope rules; `--check` still validates all Markdown records under `00`–`05`.
+- `nodes` carry `id`, `type`, `title`, `path`, `scopes`, `tags`; `edges` carry `source`, `target`, `relation` between Macro nodes; `scopes` lists all scope IDs and micro graph paths.
 - Paths are repository-relative POSIX strings, never absolute or escaping root. Stable IDs resolve across directories.
 - **PROHIBITED:** Store full rules, source code paths, body text, evidence, or development state in the macro. Binary and generated prototype assets are reached through owning Markdown.
 
 ## Micro (`02-processes/<scope>/.graph.json`)
 
-- Derived view of documents tagged with that scope plus domain-wide records explicitly routed to it. A domain-wide route must target an existing scope established by a scoped record; it cannot create a micro on its own.
-- Each `nodes` item carries `ref` (canonical ID), `type`, `path` (repository-relative Markdown path so callers need not re-join macro), and reading policy (`must` or `optional`/`when`), alongside local `edges`, `changes` continuity buckets (`pending`, `in_progress`, `archived` IDs per [state rules](STATE-RULES.md#continuity-buckets-and-archival)), `related_scopes`, and `projects` (in-scope project records plus project IDs transitively referenced by in-scope `change` records).
+- Detailed scope index: derived view of all documents belonging to that scope (single-scope, cross-scope, and domain-wide records explicitly routed to it). A domain-wide route must target an existing scope established by a scoped record; it cannot create a micro on its own.
+- Each `nodes` item carries `ref` (canonical ID), `type`, `path` (repository-relative Markdown path so callers need not re-join macro), and reading policy (`must` or `optional`/`when`), alongside full scope `edges` (including intra-scope and archived-change edges), `changes` continuity buckets (`pending`, `in_progress`, `archived` IDs per [state rules](STATE-RULES.md#continuity-buckets-and-archival)), `related_scopes`, and `projects` (in-scope project records plus project IDs transitively referenced by in-scope `change` records).
 - Archived changes (`00-project-status/changes/archived/`) remain in `nodes` (`read: optional`, default `when: "Historical consultation of archived change"`) and `changes.archived` for historical lookup and reopening without inflating default active reads; archived records **cannot** use `read: must`.
 - Cross-scope edges indicate related scope routes. A multi-scope document keeps one canonical path and multiple micro routes. The v1 generator uses the fixed micro path to avoid a second scope registry; `02-processes/<scope>/` need not contain a process document.
 - `--retrieve` recomputes from canonical records and never reads persisted micro files; persisted micro files serve consumers without Python and must pass `--check` before use.

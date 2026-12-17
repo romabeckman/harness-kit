@@ -697,6 +697,15 @@ def read_record(root, path, snapshot=None):
     return out
 
 
+def _is_macro_record(r):
+    """Macro keeps global orientation, cross-scope/shared records, projects, and active changes."""
+    if r.get('archived'):
+        return False
+    if r['type'] in {'change', 'project'} or not r['scopes']:
+        return True
+    return len(set(r['scopes']) | set(r.get('routing', {}))) > 1
+
+
 def compile_domain(root, snapshot=None):
     root = root.resolve()
     records = {}
@@ -735,13 +744,14 @@ def compile_domain(root, snapshot=None):
                 continue
             require(r['id'] not in records, f"Duplicate ID: {r['id']}")
             records[r['id']] = r
-    nodes, edges, scopes = [], [], set()
+    macro_nodes, all_edges, scopes = [], [], set()
     for id_, r in sorted(records.items()):
-        nodes.append({k: r[k] for k in ('id', 'type', 'title', 'path')} | {'scopes': sorted(r['scopes']), 'tags': sorted(r.get('tags', []))})
         scopes.update(r['scopes'])
+        if _is_macro_record(r):
+            macro_nodes.append({k: r[k] for k in ('id', 'type', 'title', 'path')} | {'scopes': sorted(r['scopes']), 'tags': sorted(r.get('tags', []))})
         for e in r.get('edges', []):
             require(e['target'] in records, f"Unresolved edge: {id_} -> {e['target']}")
-            edges.append({'source': id_, 'target': e['target'], 'relation': e['relation']})
+            all_edges.append({'source': id_, 'target': e['target'], 'relation': e['relation']})
         if r['type'] == 'change':
             require(any(not records[e['target']]['path'].startswith('00-project-status/') for e in r.get('edges', [])),
                     f'{id_}: change record must declare at least one edge to a non-status domain record')
@@ -751,9 +761,11 @@ def compile_domain(root, snapshot=None):
     for r in records.values():
         for scope in r.get('routing', {}):
             require(scope in scopes, f"Unknown routing scope: {r['id']} -> {scope}")
-    edges.sort(key=lambda e: (e['source'], e['relation'], e['target']))
+    all_edges.sort(key=lambda e: (e['source'], e['relation'], e['target']))
+    macro_ids = {n['id'] for n in macro_nodes}
+    macro_edges = [e for e in all_edges if e['source'] in macro_ids and e['target'] in macro_ids]
     routes = [{'id': s, 'graph': f'02-processes/{s}/.graph.json'} for s in sorted(scopes)]
-    result = {'.graph.json': {'version': 1, 'level': 'macro', 'nodes': nodes, 'edges': edges, 'scopes': routes}}
+    result = {'.graph.json': {'version': 1, 'level': 'macro', 'nodes': macro_nodes, 'edges': macro_edges, 'scopes': routes}}
     for route in routes:
         scope = route['id']
         members = {i for i, r in records.items() if scope in r['scopes'] or scope in r.get('routing', {})}
@@ -776,7 +788,7 @@ def compile_domain(root, snapshot=None):
                     in_progress_changes.append(i)
             projects.update(r.get('projects', []))
             related.update(r['scopes'])
-        for e in edges:
+        for e in all_edges:
             if e['source'] in members or e['target'] in members:
                 local_edges.append(e)
                 related.update(records[e['source']]['scopes'])
@@ -926,6 +938,23 @@ def _scope_baseline_fingerprint(records, graphs, selected):
     return hashlib.sha256(payload.encode('utf-8')).hexdigest()[:16]
 
 
+def _scoped_edges(graphs, scopes=None):
+    seen, out = set(), []
+    sources = [graphs['.graph.json']['edges']]
+    if scopes is None:
+        sources.extend(g['edges'] for k, g in graphs.items() if k != '.graph.json')
+    else:
+        sources.extend(graphs[f'02-processes/{s}/.graph.json']['edges'] for s in scopes)
+    for edge_list in sources:
+        for e in edge_list:
+            key = (e['source'], e['relation'], e['target'])
+            if key not in seen:
+                seen.add(key)
+                out.append(e)
+    out.sort(key=lambda e: (e['source'], e['relation'], e['target']))
+    return out
+
+
 def _scoped_plan(records, graphs, selected):
     guards = set(guardrail_ids(records))
     must_ids, optional_when, member_ids = set(), {}, set()
@@ -952,7 +981,7 @@ def _scoped_plan(records, graphs, selected):
     # Only explicit routing conditions are actionable; the rest is listed by title only.
     other_ids = member_ids - must_ids - set(optional_when)
 
-    edges = graphs['.graph.json']['edges']
+    edges = _scoped_edges(graphs, selected)
     # Archived changes: reopening candidates touch a must-read record; the rest is only counted.
     related_archived = {e['source'] for e in edges if e['source'] in archived_ids and e['target'] in must_ids}
 
@@ -1026,7 +1055,7 @@ def change_plan(root, change_id, requested_scopes=(), expectations=()):
     ]
     cross_change_relations = []
     direct_rel_by_other = {}
-    for e in graphs['.graph.json']['edges']:
+    for e in _scoped_edges(graphs, selected if selected else None):
         if e['source'] == change_id and records[e['target']]['type'] == 'change':
             oid = e['target']
             direct_rel_by_other.setdefault(oid, set()).add(e['relation'])
@@ -1183,7 +1212,7 @@ def impact_plan(root, target_ids, requested_scopes=(), expectations=()):
 
     dependent_records = []
     seen_dep = set()
-    for e in graphs['.graph.json']['edges']:
+    for e in _scoped_edges(graphs):
         for other, direction in ((e['target'], 'outbound'), (e['source'], 'inbound')):
             anchor = e['source'] if direction == 'outbound' else e['target']
             if anchor in queried_set and other not in queried_set and records[other]['type'] not in {'change', 'project'}:
@@ -1324,7 +1353,7 @@ def valid_index(data, level, scope):
         return False
     ids = {n['id'] for n in data['nodes']}
     return (any(n['path'] == '00-project-status/overview.md' for n in data['nodes'])
-            and {r['id'] for r in data['scopes']} == {s for n in data['nodes'] for s in n['scopes']}
+            and {s for n in data['nodes'] for s in n['scopes']} <= {r['id'] for r in data['scopes']}
             and all(e['source'] in ids and e['target'] in ids for e in data['edges']))
 
 

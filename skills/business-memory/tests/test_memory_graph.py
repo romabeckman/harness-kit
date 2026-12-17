@@ -238,7 +238,7 @@ class GraphTests(unittest.TestCase):
     def test_derived_graph_can_exceed_markdown_limit(self):
         for i in range(50):
             path = self.record(f'01-business/rules/rule-{i}.md', {
-                'id': f'rule:rule-{i}', 'type': 'rule', 'scopes': ['order'],
+                'id': f'rule:rule-{i}', 'type': 'rule', 'scopes': ['order', 'payment'],
             })
             path.write_text(path.read_text().replace('# Record', '# ' + 'Title ' * 100), encoding='utf-8')
         m.reconcile(self.root, write=True)
@@ -1890,6 +1890,60 @@ class UpstreamCheckpointTests(unittest.TestCase):
             encoding='utf-8',
         )
         m.build(self.root)
+
+    def test_macro_excludes_archived_and_intra_scope_keeps_micro_detail(self):
+        self.record('01-business/strategy/vision.md', {'id': 'strategy:vision', 'type': 'strategy', 'scopes': []})
+        self.record('01-business/capabilities/catalog.md', {
+            'id': 'capability:catalog', 'type': 'capability', 'scopes': ['catalog'],
+            'routing': {'catalog': {'read': 'must'}},
+        })
+        self.record('01-business/rules/catalog-local.md', {
+            'id': 'rule:catalog-local', 'type': 'rule', 'scopes': ['catalog'],
+            'edges': [{'target': 'capability:catalog', 'relation': 'governs'}],
+            'routing': {'catalog': {'read': 'must'}},
+        })
+        self.record('01-business/rules/shared-rule.md', {
+            'id': 'rule:shared-rule', 'type': 'rule', 'scopes': ['catalog', 'cms'],
+            'edges': [{'target': 'strategy:vision', 'relation': 'aligns-with'}],
+            'routing': {'catalog': {'read': 'must'}, 'cms': {'read': 'optional', 'when': 'When shared'}},
+        })
+        self.record('01-business/capabilities/cms.md', {'id': 'capability:cms', 'type': 'capability', 'scopes': ['cms']})
+        self.write_upstream_change(
+            rel='00-project-status/changes/active.md', cid='change:active', title='Active catalog change',
+            state='discovery', scopes=['catalog'],
+            edges=[{'target': 'capability:catalog', 'relation': 'evolves'}],
+            checkpoint=self.checkpoint_block({'Scope': 'catalog'}),
+        )
+        self.record(
+            '00-project-status/changes/archived/done.md',
+            {'id': 'change:done', 'type': 'change', 'scopes': ['catalog'], 'state': 'delivered',
+             'blocked': False, 'projects': [], 'edges': [{'target': 'capability:catalog', 'relation': 'evolves'}]},
+            ('OBJECTIVE', 'CURRENT STATE', 'TRACEABILITY', 'DELIVERY PROGRESS', 'NEXT ACTION', 'BLOCKERS', 'EVIDENCE', 'HISTORY'),
+        )
+        out = m.build(self.root)
+        macro = out['.graph.json']
+        macro_ids = {n['id'] for n in macro['nodes']}
+        self.assertEqual({'status:overview', 'strategy:vision', 'rule:shared-rule', 'change:active'}, macro_ids)
+        self.assertNotIn('change:done', macro_ids)
+        self.assertNotIn('capability:catalog', macro_ids)
+        self.assertNotIn('rule:catalog-local', macro_ids)
+        self.assertEqual(['catalog', 'cms'], [s['id'] for s in macro['scopes']])
+        self.assertEqual([{'source': 'rule:shared-rule', 'target': 'strategy:vision', 'relation': 'aligns-with'}], macro['edges'])
+
+        micro_cat = out['02-processes/catalog/.graph.json']
+        micro_cat_refs = {n['ref'] for n in micro_cat['nodes']}
+        self.assertTrue({'capability:catalog', 'rule:catalog-local', 'rule:shared-rule', 'change:active', 'change:done'} <= micro_cat_refs)
+        self.assertEqual(['change:active'], micro_cat['changes']['in_progress'])
+        self.assertEqual(['change:done'], micro_cat['changes']['archived'])
+        self.assertIn({'source': 'change:done', 'target': 'capability:catalog', 'relation': 'evolves'}, micro_cat['edges'])
+
+        # Retrieval and impact still surface archived reopen candidates and single-scope dependents via micro edges.
+        scoped = m.retrieve_plan(self.root, ['catalog'])
+        self.assertEqual(['change:done'], [c['id'] for c in scoped['changes']['archived']])
+        imp = m.impact_plan(self.root, ['capability:catalog'])
+        self.assertIn('rule:catalog-local', [r['id'] for r in imp['dependent_records']])
+        self.assertIn('change:done', [c['id'] for c in imp['impacted_changes']])
+        self.assertIn('change:done', [x['id'] for x in m.find_plan(self.root, ['done'])['matches']])
 
 
 if __name__ == '__main__': unittest.main()
