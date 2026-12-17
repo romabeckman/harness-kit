@@ -1,15 +1,10 @@
 # Context document
 
-Use `context.md` when business context, boundaries, vocabulary, responsibilities
-or constraints apply across multiple functionalities and need more explanation
-than the core records can hold. Keep problems, expectations and personas
-authoritative in `PBB.md`; link their IDs rather than repeating their records.
-Use only the applicable sections. Start with a relative link back to `PBB.md`.
+Use `context.md` when business context, boundaries, vocabulary, responsibilities, or constraints apply across multiple functionalities and need more explanation than core `PBB.md` records can hold. Start with `[Back to PBB](PBB.md)`.
 
 ## Template
 
-Use the following sections for applicable information. Write in the scope
-language and cite `Sxx`, `Qxx` or `Axx` from the entry document.
+Include only applicable sections. Write in the scope language and cite `Sxx`, `Qxx`, or `Axx` from `PBB.md`:
 
 ```md
 # Product context
@@ -62,17 +57,6 @@ language and cite `Sxx`, `Qxx` or `Axx` from the entry document.
 
 ## Shared technical context guidance
 
-Use the technical-context structure in [flows](flows.md#technical-context-for-the-flow)
-for supplied or verified technical constraints that span multiple journeys or
-have no established journey. Preserve source, status, scope and original
-artifacts, and link the affected flows and PBIs. Do not create a separate
-technical overview or use this section to introduce design decisions.
-
-Link existing persona and expectation IDs where applicable. Distinguish
-responsibility from permission to approve or act; do not infer authority from a
-role title. Keep persona activity, problems and expectations authoritative in
-`PBB.md`. Link to `EXxx` rather than repeating expectation details. Mark
-inferred details as provisional and preserve unknown boundaries. Record only
-material constraints and quality requirements supported by evidence. Do not
-invent targets, baselines, SLAs, architecture or implementation choices.
-Avoid duplicating the full backlog or adding unsupported success metrics.
+- **REQUIRED:** Follow the technical-context structure in [flows](flows.md#technical-context-for-the-flow) for supplied or verified technical constraints spanning multiple journeys or having no established journey. Preserve source, status, scope, and original artifacts, and link affected flows and PBIs.
+- **REQUIRED:** Keep problems, expectations (`EXxx`), and personas (`PExx`) authoritative in `PBB.md`; link their IDs instead of repeating records. Distinguish responsibility from permission to execute, decide, or approve; mark inferred details provisional and preserve unknown boundaries.
+- **PROHIBITED:** Infer authority from a role title; create a separate technical overview or introduce architecture, design choices, targets, baselines, SLAs, or unsupported metrics; duplicate the full backlog. Record only constraints and quality requirements backed by evidence.

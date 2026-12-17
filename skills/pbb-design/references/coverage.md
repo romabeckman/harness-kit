@@ -1,10 +1,6 @@
 # Source coverage document
 
-Use `coverage.md` when evidence and semantic checks need an independent
-verification map. Derive it from the original statements, discovered behavior
-and live records. Keep evidence coverage separate from behavioral completeness:
-preserving every supplied obligation does not prove that relevant behavior has
-been discovered. Start with a relative link back to `PBB.md`.
+Use `coverage.md` when evidence and semantic checks need an independent verification map derived from original statements, discovered behavior, and live records. Start with `[Back to PBB](PBB.md)`.
 
 ## Template
 
@@ -32,16 +28,9 @@ been discovered. Start with a relative link back to `PBB.md`.
 | Technical context | Were supplied technical artifacts preserved faithfully and linked to their scope? | [Result and IDs] | [Gap or evidence] |
 ```
 
-Inventory material statements before summarizing. Preserve qualifiers, values,
-units, defaults, alternatives, exclusions and corrections. Split compound
-statements into independently verifiable rows. Include enough wording to recover
-inaccessible sources, and redact secrets and unrelated personal data.
+## Rules
 
-Check the evidence map against the original source inventory in both directions.
-Every active obligation needs an owner and check or an explicit unresolved
-question. Separately review the semantic checks against the discovered product
-behavior; do not infer completeness from source-map coverage. Identify proposed
-behavior and retain superseded statements that could be mistaken for current
-scope. An exclusion needs a boundary or reason, and does not require a new PBI.
-Record gaps with their affected records, impact and next action. Report
-unavailable source material or validation explicitly.
+- **Inventory & split:** Inventory material statements before summarizing. Split compound statements into independently verifiable `EVxx` rows, preserving qualifiers, values, units, defaults, alternatives, exclusions, and corrections. Retain enough wording to recover inaccessible sources; redact secrets and unrelated personal data.
+- **Bidirectional evidence check:** Reconcile `Evidence map` <-> original source inventory in both directions. Every active obligation requires an owner + check or an explicit unresolved question (`Qxx`). Flag proposed behavior and retain superseded statements that could be mistaken for active scope. An exclusion requires a boundary or reason (never a dummy PBI).
+- **Semantic vs. evidence separation:** Evaluate `Semantic checks` independently against discovered product behavior — preserving every supplied obligation never proves relevant behavior was fully discovered.
+- **Gaps:** Record gaps with affected records, impact, and next action. Report unavailable source material or unavailable validation explicitly.

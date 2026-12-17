@@ -1,6 +1,6 @@
 # Domain memory document contract
 
-The root is a dedicated domain repository, not a project-memory `docs/` folder. Use Markdown for canonical records, JSON for derived indexes, Git for history. Create only warranted paths; do not require every optional document or folder. Preserve existing owners, names and IDs whenever possible.
+The domain root is a dedicated business-memory repository, never a software project's `docs/` folder. Use Markdown for canonical records, JSON for derived indexes, and Git for history. Create only warranted paths; never require empty optional documents or folders. Preserve existing owners, names, and IDs whenever possible.
 
 ## Layout and ownership
 
@@ -61,22 +61,31 @@ ecommerce/
 
 | Area | Owns | Excludes |
 | --- | --- | --- |
-| 00 | Development changes, roadmap, project status, risks and dependencies | Runtime task ledger, execution logs, code |
+| 00 | Development changes, roadmap, project status, risks, dependencies | Runtime task ledger, execution logs, code |
 | 01 | Business intent, strategy, business outcomes, concepts, policies, invariants, authority | Technical implementation and UI specifications |
-| 02 | Business activities, handoffs, flows, lifecycle and process responsibilities | Service internals |
-| 03 | Personas, product requirements, journeys, user experience, shared design decisions and relevant assets | Unapproved prototypes described as final design |
+| 02 | Business activities, handoffs, flows, lifecycle, process responsibilities | Service internals |
+| 03 | Personas, product requirements, journeys, user experience, shared design decisions, relevant assets | Unapproved prototypes described as final design |
 | 04 | Strategic architecture, domain model, bounded contexts, inter-system landscape, shared contracts | Service-specific tactical model and code routing |
-| 05 | Durable domain-relevant patterns, lessons and limitations | Unverified generated guidance |
+| 05 | Durable domain-relevant patterns, lessons, known limitations | Unverified generated guidance |
 
-A capability may be planned, in progress or operational. Its normative definition and living evolution stay in `01-business/capabilities/<capability>.md`, separating operational slices from in-progress and pending slices and linking active and archived `change:*` records, rules (`01`), flows (`02`), UX baselines (`03`), and shared contracts (`04`); actual delivery progress is evidenced by `00-project-status/` and linked project memory. In `01-business/strategy/` (such as `vision.md`), pair product vision with an explicit Lean Inception **`Is / Is Not / Does / Does Not`** boundary matrix so recurring discovery cycles preserve scope guardrails.
+### Area-specific ownership rules
 
-Short-term exploratory prototypes remain in a project's `docs/pbb/<package>/ui-prototype/`. Working PBB packages default to `<work-repository>/docs/pbb/<pbb-id>/`; never store project working packages inside the domain repository unless explicitly configured and authorized, and never create dedicated upstream state folders or files (`docs/upstream/`, `workspaces/upstream/`, `UPSTREAM-STATE.json`, `UPSTREAM.md`, `MVP-CANVAS.md`). Promote reusable UI design and validated `read-ui-prototype` screen/interaction specifications to `03-product/design/` (`DESIGN.md`, `EXPERIENCE.md`, and attachments) only when authority, visual fidelity (`low`, `medium`, `high`), behavior level (`static`, `scripted`, `functional`), provisional elements and intentional omissions are explicit, giving future discovery and prototyping cycles an accurate UX baseline. Attachments stay next to their owning Markdown; list and link them in that document, never treat them as independent authority.
-
-Setup creates root AGENTS.md, README.md, .digest.md, a scoped status overview, and the derived macro graph. Other paths are conditional on grounded knowledge. AGENTS.md explains retrieval, canonical ownership, evidence and authorized writes. README.md explains the domain and the six area responsibilities. Neither repeats canonical records. Do not create placeholders except explicitly marked material unknowns.
+- **Capabilities (`01-business/capabilities/<capability>.md`):** Keep each capability's normative definition and living evolution in place across planned, in-progress, and operational slices; separate operational slices from in-progress and pending slices and link active/archived `change:*` records, rules (`01`), flows (`02`), UX baselines (`03`), and shared contracts (`04`). Evidence actual delivery progress via `00-project-status/` and linked project memory.
+- **Vision & guardrails (`01-business/strategy/`):** Pair product vision (e.g., `vision.md`) with an explicit Lean Inception **`Is / Is Not / Does / Does Not`** boundary matrix so recurring discovery preserves scope guardrails.
+- **Working packages & upstream state:** Working PBB packages default to `<work-repository>/docs/pbb/<pbb-id>/` and exploratory prototypes remain in `docs/pbb/<package>/ui-prototype/`.
+  - **PROHIBITED:** Store project working packages in the domain repository unless explicitly configured and authorized.
+  - **PROHIBITED:** Create dedicated upstream state folders or files (`docs/upstream/`, `workspaces/upstream/`, `UPSTREAM-STATE.json`, `UPSTREAM.md`, `MVP-CANVAS.md`) in any repository.
+- **UX baselines (`03-product/design/`):** Promote reusable UI design and validated `read-ui-prototype` screen/interaction specs to `DESIGN.md`, `EXPERIENCE.md`, and attachments only when authority, visual fidelity (`low`, `medium`, `high`), behavior level (`static`, `scripted`, `functional`), provisional elements, and intentional omissions are explicit. Keep attachments next to their owning Markdown, link them there, and never treat attachments as independent authority.
+- **Root orientation (`setup`):** Setup creates only `AGENTS.md`, `README.md`, `.digest.md`, a scoped status overview, and the derived macro `.graph.json`; all other paths are conditional on grounded knowledge. `AGENTS.md` explains retrieval, canonical ownership, evidence, and authorized writes; `README.md` explains the domain and six area responsibilities. Neither repeats canonical records. Never create placeholders except explicitly marked material unknowns.
 
 ## Canonical record format (v1)
 
-All Markdown under the six numbered areas is canonical and has exactly one fenced `memory` JSON block directly after the H1, except attachment Markdown under `03-product/design/{wireframes,mockups,prototypes,design-system}/`. Unlike `project-memory` (which uses YAML frontmatter), `business-memory` uses this fenced `memory` JSON block so standard-library tooling can parse and validate it deterministically; do not mix YAML frontmatter into canonical domain records. Link an attachment from its canonical owner. An attachment has no top-level `memory` fence and is omitted from the indexes; a document declaring one in those directories is canonical and must satisfy the full contract. `DESIGN.md` and `EXPERIENCE.md` remain canonical. Canonical records in areas `01`–`05` require `## PURPOSE`, `## KNOWLEDGE`, and `## EVIDENCE` H2 sections (`## OPEN QUESTIONS` and `## REFERENCES` are optional when not applicable); `change` and `project` records under `00-project-status/` use their dedicated sections in [state rules](STATE-RULES.md). Root navigation documents do not require metadata. Keep language consistent with the domain. Example (illustrative only):
+- **REQUIRED:** Every Markdown file under areas `00`–`05` is canonical and contains **exactly one fenced `memory` JSON block directly after the H1**, except attachment Markdown under `03-product/design/{wireframes,mockups,prototypes,design-system}/`.
+- **PROHIBITED:** Mix YAML frontmatter into canonical domain records (`business-memory` uses fenced `memory` JSON for deterministic stdlib parsing; `project-memory` uses YAML frontmatter).
+- **Attachments vs. design canon:** Link an attachment from its canonical owner without a top-level `memory` fence so it stays out of indexes; any file in those subdirectories that declares a `memory` block is canonical and must satisfy the full contract. `DESIGN.md` and `EXPERIENCE.md` remain canonical. Root navigation documents require no metadata.
+- **Required H2 sections (`01`–`05`):** `## PURPOSE`, `## KNOWLEDGE`, and `## EVIDENCE` (`## OPEN QUESTIONS` and `## REFERENCES` are optional when inapplicable). `change` and `project` records under `00-project-status/` follow [state rules](STATE-RULES.md). Keep language consistent with the domain.
+
+Example (illustrative only):
 
 ````markdown
 # Refund eligibility
@@ -104,13 +113,33 @@ Material gaps only; omit if none.
 - [Related canonical record](relative/path.md)
 ````
 
-Required metadata: `id` (stable globally unique qualified ID), `type` (lowercase slug), `scopes` (unique lowercase slugs; empty `[]` only for domain-wide records, and **mandatory `scopes: []`** for `00-project-status/{overview,roadmap,dependencies,risks}.md`, `01-business/strategy/*`, and `01-business/glossary/*`; also use `scopes: []` for cross-product `03-product/design/{DESIGN,EXPERIENCE}.md` and cross-cutting governance rules). Optional: `tags` (unique lowercase slugs), `edges` (objects with `target` canonical ID and `relation` lowercase slug; **required non-empty targeting at least one non-status domain record** on `type: "change"`), `routing` (scope-keyed policy `read: must` or `read: optional` with nonempty `when` <=300 characters; absent policy defaults to optional with a relevance condition), `knowledge` (areas `01`–`05` only; see [ontology rules](ONTOLOGY-RULES.md)). Change and project fields are specified separately. Additional metadata is prohibited in v1 so consumers do not rely on undocumented fields. Use `scope` names consistently. A scoped record may route only to its own scopes; a domain-wide record (`scopes: []`) may explicitly route to existing scopes when applicable. `memory_graph.py --retrieve` surfaces only strategy and glossary records as mandatory `global_guardrails`; route other domain-wide records (design baselines, governance rules) `read: must` or `read: optional` to the scopes they govern, otherwise they are listed only in the scope-free catalog. IDs are never reassigned on rename; retain supersession history in the canonical text and reconcile inbound references before removal. Do not embed a project's technical graph or ontology; cite project claims through `project_memory` evidence.
+### Canonical metadata schema (`memory` JSON)
 
-In `## KNOWLEDGE` of rules, policies, requirements and capabilities, write **numbered atomic obligations (`R1`, `R2`, …)** keeping each condition, invariant, prohibition and exception separate. When an active or reopened change updates an operational rule in place, place **current and incoming target obligations first** (marking incoming clauses `[Pending delivery: change:<id>]`) and keep superseded baseline context in a subordinate note below so downstream readers never stop at outdated text. A clause backed by a `knowledge` claim cites the claim ID instead of restating its statement.
+| Key | Requirement | Constraints |
+| --- | --- | --- |
+| `id` | Required | Stable globally unique qualified ID (never reassigned on rename; retain supersession history in text and reconcile inbound refs before removal). |
+| `type` | Required | Lowercase slug. |
+| `scopes` | Required | Array of unique lowercase slugs; empty `[]` allowed only for domain-wide records. **Mandatory `scopes: []`** for `00-project-status/{overview,roadmap,dependencies,risks}.md`, `01-business/strategy/*`, and `01-business/glossary/*`; also use `scopes: []` for cross-product `03-product/design/{DESIGN,EXPERIENCE}.md` and cross-cutting governance rules. |
+| `tags` | Optional | Unique lowercase slugs. |
+| `edges` | Optional (Required on `change`) | Objects `{"target":"<canonical-id>","relation":"<lowercase-slug>"}`. On `type: "change"`, **required non-empty targeting at least one non-status domain record**. |
+| `routing` | Optional | Scope-keyed object: `{"<scope>":{"read":"must"}}` or `{"<scope>":{"read":"optional","when":"<nonempty <=300 chars>"}}`. Absent policy defaults to optional with a relevance condition. |
+| `knowledge` | Optional (`01`–`05` only) | Business ontology claims per [ontology rules](ONTOLOGY-RULES.md). |
 
-`## EVIDENCE` must contain at least one list item (`- ...`) with a qualified locator (`repo:<repo>@<rev>:<path>#<id>`, `scope:<source>#<section>`, `decision:<id>`, `unpinned:<path>#<id>`, or repository-relative path). If the source is mutable, unavailable or unpinned, explicitly record that limit. Use exact wording for human decisions when necessary. Model suggestions and repeated summaries are not independent confirmation. Never copy secrets or unnecessary personal data.
+- **PROHIBITED:** Additional undocumented keys in v1 `memory` JSON (change and project fields are specified in [state rules](STATE-RULES.md)).
+- **PROHIBITED:** Embed a project's technical graph or ontology; cite project claims through `project_memory` evidence.
+- **Routing invariants:** Use `scope` names consistently. A scoped record may route only to its own `scopes`. A domain-wide record (`scopes: []`) may explicitly route to existing scopes. Because `memory_graph.py --retrieve` surfaces **only** strategy and glossary records as mandatory `global_guardrails`, route other domain-wide records (design baselines, governance rules) with `read: must` or `read: optional` to the scopes they govern; unrouted ones appear only in the scope-free catalog.
 
-Apply the [whole-file write limits](../SKILL.md#whole-file-write-limits) and `WRITING RULES` below to all authored and compacted Markdown. Keep one canonical owner for each claim. Derived overview/roadmap/dependency/risk views link to owners rather than becoming independent ledgers.
+### Section content contracts
+
+- **`## KNOWLEDGE` (rules, policies, requirements, capabilities):**
+  - Write **numbered atomic obligations (`R1`, `R2`, …)** keeping each condition, invariant, prohibition, and exception separate.
+  - When an active or reopened change updates an operational rule in place, place **current and incoming target obligations first** (marking incoming clauses `[Pending delivery: change:<id>]`) and move superseded baseline context into a subordinate note below so downstream readers never stop at outdated text.
+  - When a clause is backed by a `knowledge` claim, cite the claim ID instead of restating its statement.
+- **`## EVIDENCE`:**
+  - **REQUIRED:** At least one list item (`- ...`) with a qualified locator (`repo:<repo>@<rev>:<path>#<id>`, `scope:<source>#<section>`, `decision:<id>`, `unpinned:<path>#<id>`, or repository-relative path).
+  - Explicitly note mutable, unavailable, or unpinned source limits. Use exact wording for human decisions when material.
+  - **PROHIBITED:** Treat model suggestions or repeated summaries as independent confirmation; copy secrets or unnecessary personal data.
+- **Budgets and single ownership:** Apply [whole-file write limits](../SKILL.md#whole-file-write-limits) and `WRITING RULES` below to all authored and compacted Markdown. Keep one canonical owner per claim; derived `overview`, `roadmap`, `dependencies`, and `risks` files link to owners instead of acting as independent ledgers.
 
 ## WRITING RULES
 

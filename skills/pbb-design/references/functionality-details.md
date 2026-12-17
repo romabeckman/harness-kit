@@ -1,11 +1,6 @@
 # Functionality detail documents
 
-Use `details/FNxx.md` when the functional behavior or acceptance scenarios for
-one functionality would make the main backlog difficult to read. Group only
-related detail, identify the parent functionality and its PBIs, and link each
-PBI to its detail from the entry document. Start with a link to `../PBB.md`.
-Include sections only when relevant to known, proposed or explicitly unknown
-behavior. Use stable `ACxx` IDs unique within the package.
+Use `details/FNxx.md` when behavioral detail or acceptance scenarios for a functionality would make `PBB.md` hard to read. Group only related detail, identify the parent `FNxx` and its `PBIxx` items, link each PBI from `PBB.md`, and start with `[Back to PBB](../PBB.md)`. Include only sections relevant to known, proposed, or explicitly unknown behavior. Use package-unique `ACxx` IDs.
 
 ## Template
 
@@ -76,22 +71,9 @@ PBIs: [PBI IDs]
 | [Q ID] | [Unknown behavior] | [IDs] | [Specific impact] |
 ```
 
-Describe the main scenario and each material known exception for every PBI.
-Investigate applicable alternate paths, invalid inputs, boundary values,
-unauthorized actions, invalid states, external failures and repeated actions.
-Record only behaviors supported by evidence; do not invent the response to
-unanswered cases. Make acceptance checks observable and include relevant input,
-resulting artifact or state, and what is known to remain unchanged. A relevant
-unknown may be recorded as an open question with its impact.
+## Rules
 
-Reference shared rules and steps without repeating them. Include preconditions,
-postconditions, permissions, dependencies, state changes, side effects and
-quality constraints only when they clarify this functionality. Distinguish
-functional behavior from implementation choices. Mark proposed scenarios and
-link unresolved behavior to its question. Do not require every template section
-for every PBI.
-
-For interfaces preserve supplied commands, screens, options, defaults,
-validation messages and fallback behavior. For handoffs identify the artifact,
-producer, consumer, required contents, approval conditions and lineage.
-Include illustrations only when supported or explicitly marked as examples.
+- **Scenario coverage:** Cover the main scenario and every material known exception per PBI. Probe alternate paths, invalid inputs, boundary values, unauthorized actions, invalid states, external failures, and repeated actions. **PROHIBITED:** invent responses for unanswered cases — record unknowns as open questions with impact.
+- **Observable checks:** Write acceptance checks (`ACxx`) with concrete input/trigger, resulting state or artifact, and what remains unchanged.
+- **Reuse & scope:** Reference shared `BRxx` rules and `FLxx`/`STxx` steps instead of repeating them. Include preconditions, postconditions, permissions, dependencies, state changes, side effects, and quality constraints only when they clarify this functionality (never force all template sections per PBI). Separate functional behavior from implementation choices; flag proposed scenarios and link unresolved behavior to `Qxx`.
+- **Interfaces & handoffs:** Preserve supplied commands, screens, options, defaults, validation messages, and fallbacks. For handoffs, capture artifact, producer, consumer, required contents, approval conditions, and lineage. Include illustrations only when supported or explicitly labeled as examples.

@@ -1,11 +1,6 @@
 # Decision history document
 
-Use `decisions.md` when questions and assumptions in `PBB.md` need supporting
-excerpts, option history or change impact. Classify each material decision as
-scope, behavior, rule, priority or constraint. Identify its authority when
-known, the information needed to resolve it, whether it blocks central behavior
-or is complementary, and how its effects propagate. The core `Qxx` and `Axx`
-records in `PBB.md` remain authoritative. Start with a link back to `PBB.md`.
+Use `decisions.md` when `Qxx` questions and `Axx` assumptions in `PBB.md` need supporting excerpts, option history, or change propagation beyond core fields. Start with `[Back to PBB](PBB.md)`.
 
 ## Template
 
@@ -25,12 +20,9 @@ records in `PBB.md` remain authoritative. Start with a link back to `PBB.md`.
 | [Q ID] | [Q ID] | [Impact] | [FL, BR, PBI, AC or other IDs] | [Records and checks to revisit] | [Scope] |
 ```
 
-Preserve the original suggestion, human wording, answer author, status and
-deferrals. For a short answer such as `D`, retain the option text shown and
-the exact answer separately. Mark proposals and unknowns explicitly. State
-whether a decision blocks a PBI because it controls central behavior, or is
-complementary and can be resolved later. Identify the flows, rules, PBIs,
-scenarios and quality constraints affected by resolution or revision, then
-revalidate those records and their dependencies. Record supersession in the
-core question using `Supersedes` and update affected PBI references. Never use
-this file to override the entry document's decision state.
+## Rules
+
+- **REQUIRED:** Keep core `Qxx` and `Axx` records in `PBB.md` authoritative; never override entry decision state from this file.
+- **REQUIRED:** Classify each decision (`scope`, `behavior`, `rule`, `priority`, or `constraint`), identify authority if known, specify needed resolution info, and distinguish whether it **blocks central behavior** or is **complementary** (resolvable later).
+- **REQUIRED:** Preserve original suggestion, exact human wording, author, status, and deferrals. For short answers (e.g., `D`), record both the option text shown and the exact short answer separately; mark proposals and unknowns explicitly.
+- **REQUIRED:** When a decision resolves or changes, trace affected flows, rules, PBIs, scenarios, and quality constraints, revalidate them + dependencies, record `Supersedes` in the core `Qxx`, and update affected PBI `Decision refs`.
