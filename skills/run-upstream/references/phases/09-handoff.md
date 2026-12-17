@@ -7,8 +7,9 @@ Execute final baseline reconciliation, verify working-artifact availability and 
 1. **Run mandatory pre-handoff reconciliation.**
    - Run `memory_graph.py "<business-root>" --retrieve --change <change-id>` (and `--impact` on touched domain records).
    - Verify `reconciliation.drifted_records` and `domain_claim_conflicts` are empty, `Last reconciled revision` matches the current reconciled revision/16-hex `baseline_fingerprint` (never `none`, `unreconciled`, or `provisional`), `Baseline snapshots` match live domain fingerprints, `Consolidation` is not `conflict_blocked` or `failed`, `Sync` is not `failed`, and no phase in `UPSTREAM CHECKPOINT` is `blocked` or `stale`.
-2. **Verify working artifact availability.**
+2. **Verify working artifact & prototype availability.**
    - If `Artifact` != `none`, confirm `Artifact availability: shared` with an immutable `[repo:]<repo>@<rev>:docs/pbb/<pbb-id>/PBB.md` locator. If the package is still `local_only` or `unavailable`, halt handoff completion and resolve publication/access first (two-step publication: publish artifact revision first, then reference it in the `change`).
+   - If `Prototype` is not `none` or `waived`, verify its self-contained deliverable (`README.md` structural spec, `index.html`, and lightweight local assets) is persisted under `<business-root>/03-product/design/prototypes/<change-id>/<slug>/` and referenced in `UPSTREAM CHECKPOINT` so downstream consumers can access it from `business-memory` even if `docs/pbb/` is unavailable.
 3. **Select destination and verify target gate.**
    - Ask the participant to confirm the destination (`pause`, `scope-refinement`, `run-downstream`, or `direct-development`) and explicit scope (`Selected PBIs` vs. `Deferred PBIs`):
      - `pause`: persist reviewed final vision/discovery checkpoint without starting downstream.

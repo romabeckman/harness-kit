@@ -22,7 +22,7 @@
 | Functionality details | `03-product/requirements` |
 | Confirmed decision history | Owning business/product document or `01-business/governance` |
 | Assumptions & unanswered questions | Stay in PBB unless durable uncertainty warrants canonical wave hypothesis, uncertainty signal, or blocker |
-| UI prototypes & `read-ui-prototype` specs | `03-product/design` (`DESIGN.md`, `EXPERIENCE.md`, `prototypes/`) **only** for reusable, validated UX baselines (preserve fidelity, behavior level, omissions, provisional status; keep exploratory variants in `docs/pbb/<package>/ui-prototype/`) |
+| UI prototypes & `read-ui-prototype` specs | `03-product/design/prototypes/<change-id>/<slug>/` (attachment without `memory` JSON: `README.md` structural spec + `index.html` + lightweight local assets) for any `run-upstream` prototype so it survives `docs/pbb/` loss; promote to `03-product/design/{DESIGN.md,EXPERIENCE.md}` only for reusable, validated UX baselines (preserve fidelity, behavior level, omissions, provisional/non-production status). |
 | Traceability / coverage | Source evidence; do not mirror the full package |
 | `scope-refinement` 001 problem space | Glossary, domain model, processes, rules |
 | `scope-refinement` 002 context map | Bounded contexts, system landscape, shared integrations |
