@@ -13,7 +13,7 @@ Evaluate Lean Inception business value, UX value/clarity, relative effort, confi
    - **Business value:** `$` / `$$` / `$$$` (`Low` / `Medium` / `High`) relative contribution to `## OBJECTIVE` and business outcomes.
    - **UX value & clarity:** `Low` / `Medium` / `High` user-experience impact and interaction clarity for target personas.
    - **Relative effort:** `E` / `EE` / `EEE` qualitative relative effort—never invent tech stacks, story-point commitments, SLAs, or calendar dates without grounded evidence.
-   - **Confidence / feasibility:** `High (Green)` — behavior and constraints understood; `Medium (Yellow)` — bounded unknowns manageable in refinement; `Low (Red)` — critical business, UX, or technical unknowns.
+   - **Confidence / feasibility:** `High (Green)` — behavior and constraints understood; `Medium (Yellow)` — bounded unknowns manageable in refinement; `Low (Red)` — critical business, UX, or technical unknowns. Cross-check candidate slices against confirmed `02 — Vision` quality trade-offs to flag misalignment early.
    - **Uncertainty routing & dependencies:** classify every open uncertainty explicitly into:
      - **Business** → route to stakeholder decision / `pbb-design` (`Qxx`).
      - **UX** → route to `07 — Prototyping` (`ui-prototype` / `read-ui-prototype`).

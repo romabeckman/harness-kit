@@ -63,7 +63,7 @@ Keep the v1 `memory` JSON block strictly limited to `id`, `type`, `scopes`, `sta
 
 To let a different participant or machine resume without relying on private chat history or local-only files:
 
-- Summarize confirmed objective, scope boundaries, accepted decisions (with source/decision IDs), active hypotheses, open questions, and concrete next question/action across `## OBJECTIVE`, `## CURRENT STATE`, `## NEXT ACTION`, `## BLOCKERS`, `## EVIDENCE`, and `## HISTORY`.
+- Summarize confirmed objective, scope boundaries, quality trade-offs, accepted decisions (with source/decision IDs), active hypotheses, parked off-phase ideas (`### Parking Lot`), perspective coverage (which canonical roles—e.g., Business, UX, Technical—validated vs. remain unrepresented), open questions, and concrete next question/action across `## OBJECTIVE`, `## CURRENT STATE`, `## NEXT ACTION`, `## BLOCKERS`, `## EVIDENCE`, and `## HISTORY`.
 - Do **not** dump full PBB tables, raw HTML prototypes, or dialogue logs into the `change` record.
 - Measure whole-file normalized LF Unicode length before writing: `<= 20,000` characters for any canonical Markdown record and `<= 5,000` characters (`< 60` lines) for `.digest.md`, obeying `business-memory` `WRITING RULES`.
 
@@ -73,7 +73,7 @@ Promote durable, human-validated knowledge progressively at milestones without t
 
 | Upstream output | Canonical `business-memory` owner | Authority & status rule |
 | --- | --- | --- |
-| Product/change vision & `Is / Is Not / Does / Does Not` | `01-business/strategy/<doc>.md` (`scopes: []`) | Promote only human-reviewed guardrails; keep unapproved drafts in the `change`. |
+| Product/change vision, `Is / Is Not / Does / Does Not` & quality trade-offs | `01-business/strategy/<doc>.md` (`scopes: []`) | Promote only human-reviewed guardrails and non-functional trade-offs; keep unapproved drafts in the `change`. |
 | Reusable domain problems & actor profiles | `03-product/product-briefs/<doc>.md` | Reusable domain facts only; initiative-specific framing stays in PBB/`change`. |
 | Business & product expectations/outcomes | `01-business/requirements/` or `03-product/requirements/` | Numbered atomic obligations (`R1`, `R2`, …); mark incoming clauses `[Pending delivery: change:<id>]`. |
 | Capabilities & feature evolution | `01-business/capabilities/<capability>.md` | Update living capability in place, separating operational slices from in-progress/pending slices. |
