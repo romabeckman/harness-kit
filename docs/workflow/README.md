@@ -13,11 +13,12 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 
 | Goal | Guide |
 | --- | --- |
+| Understand the end-to-end Agentic SDLC (`run-upstream`, `run-downstream`, Macro/Micro/Nano graphs, and SDLC guardrails) | [SDLC.md](SDLC.md) |
+| Understand Long-Term Memory (`business-memory` + `project-memory`) | [LONG-TERM-MEMORY.md](LONG-TERM-MEMORY.md) |
+| Understand Short-Term Working Memory (`pbb-design`, `scope-refinement`, and `docs/product/`) | [SHORT-TERM-MEMORY.md](SHORT-TERM-MEMORY.md) |
 | Choose and invoke skills for daily work | [PLAYBOOK-DAILY-USE.md](PLAYBOOK-DAILY-USE.md) |
-| Run the sovereign skill-driven loop | [AUTONOMOUS-ORCHESTRATOR.md](AUTONOMOUS-ORCHESTRATOR.md) |
 | Record and improve harness behavior | [META-HARNESS.md](META-HARNESS.md) |
-| Memory as part of the engineering harness rather than as a property of the underlying language model | [Project Memory](PROJECT-MEMORY.md) |
-| Turn lessons from a delivery into tested guidance for future work | [Project Dreaming](PROJECT-DREAMING.md) |
+| Turn lessons from a delivery into tested guidance for future work | [PROJECT-DREAMING.md](PROJECT-DREAMING.md) |
 
 ## Skill groups
 

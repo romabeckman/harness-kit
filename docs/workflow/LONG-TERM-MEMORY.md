@@ -1,0 +1,163 @@
+# 🧠 Long-Term Memory: Business & Project Memory
+
+In HarnessKit, **long-term memory** is not a property of the language model—it is an external, versioned, evidence-grounded engineering artifact stored in Git. It exists so any agent or developer can resume work across sessions, products, and repositories with full architectural and domain awareness without re-scanning codebases or repeating past mistakes.
+
+---
+
+## 1. What Long-Term Memory Means for a Project
+
+HarnessKit separates long-term memory into **two complementary repositories of truth**, plus an **experiential learning loop**:
+
+| Memory Layer | Skill | Where It Lives | What It Preserves |
+| --- | --- | --- | --- |
+| **Upstream Domain Memory** | `business-memory` | Dedicated domain repository (`00`–`05`) | Product vision, `Is / Is Not` boundaries, domain rules, capabilities, business processes, UX baselines, and `change` continuity across multiple services. |
+| **Downstream Technical Memory** | `project-memory` | `<service-repo>/docs/` | Architecture ADRs, test conventions, business intent, feature behavior, code/test micrographs, and grounded domain claims. |
+| **Experiential Memory** | `project-dreaming` + `dream-evaluator` | `docs/harness-history/learning/` → `docs/feature/*.md` | Delivery lessons turned into falsifiable hypotheses, independently evaluated, and published as validated `## RED guidance`. |
+
+```mermaid
+flowchart TD
+    subgraph LTM["LONG-TERM MEMORY"]
+        BM["Business Memory<br/>(Dedicated Domain Repo 00–05)"]
+        PM["Project Memory<br/>(Service Repo docs/)"]
+        EXP["Experiential Memory<br/>(Project Dreaming → RED guidance)"]
+    end
+
+    BM <-->|"Nano Federation (project:* & .local-memory.toml)"| PM
+    EXP -->|"Validated guidance published to feature docs"| PM
+    BM -->|"Context for run-upstream & PBB"| STM["Short-Term Working Memory<br/>(PBB, Scope Refinement, docs/product/)"]
+    PM -->|"ADRs, micrographs & RED guidance"| STM
+    STM -->|"Verified delivery & consolidated decisions"| LTM
+```
+
+> [!IMPORTANT]
+> **Strict Separation of Truth:** Never store business-wide domain memory (`00`–`05`) inside a single service's `docs/` folder, and never mirror service code routes or `docs/product/` task tables inside `business-memory`.
+
+---
+
+## 2. Business Memory (`business-memory`) — Upstream Domain Truth
+
+`business-memory` maintains durable business and product knowledge across initiatives and services.
+
+### Repository Layout (`00`–`05`)
+
+```text
+domain-memory/
+├── AGENTS.md                       # Agent retrieval, ownership, and write rules
+├── README.md                       # Human orientation and area responsibilities
+├── .digest.md                      # Compact orientation (<= 5,000 LF chars, < 60 lines)
+├── .graph.json                     # Macro graph (derived — never hand-edit)
+├── .local-memory.toml              # Optional, gitignored local checkout & actor role map
+├── 00-project-status/              # Overview, roadmap, dependencies, risks, projects/, changes/
+├── 01-business/                    # Strategy (vision, Is/Is Not), glossary, capabilities, rules, policies
+├── 02-processes/<scope>/           # Business flows & per-scope Micro .graph.json
+├── 03-product/                     # Briefs, user journeys, DESIGN.md, EXPERIENCE.md, prototypes/
+├── 04-architecture/                # Strategic domain model, bounded contexts, shared contracts
+└── 05-knowledge/                   # Durable patterns, best practices, lessons, known limitations
+```
+
+### Canonical Record Format & Authority
+
+- **Format:** Every canonical file under `00`–`05` places a single **fenced `memory` JSON block** immediately after the H1 heading (never YAML frontmatter), followed by `## PURPOSE`, `## KNOWLEDGE`, and `## EVIDENCE` (or `change` sections for `00-project-status/changes/`).
+- **Authority Separation:** Distinguishes `hypothesis`, `proposal`, `human-validated decision`, and `effective operational behavior`. Prototypes mirrored to `03-product/design/prototypes/<change-id>/<slug>/` omit the `memory` fence so they stay as linked attachments out of `.graph.json`.
+- **Whole-File Budgets:** Canonical records `<= 20,000` LF chars; `.digest.md <= 5,000` LF chars and `< 60` lines.
+
+### Change Continuity & Archival Gate
+
+Each initiative maps to `00-project-status/changes/<change-id>.md`, which also stores `run-upstream` progress in `## UPSTREAM CHECKPOINT`:
+
+```text
+proposed → discovery → ready_for_refinement → refining → ready_for_implementation → in_development → validated → delivered
+```
+
+- **Continuity Buckets:** Micro graphs classify changes into `pending`, `in_progress`, and `archived`.
+- **Archival Gate:** A `delivered` or `cancelled` change moves to `changes/archived/` only when `blocked: false`, all durable knowledge is promoted to `01`–`05`, and no split pending work remains inside it.
+- **Reopening:** Revisiting an operational capability reopens the archived change (preserving its ID and history) rather than creating fragmented duplicates.
+
+### Operations & `memory_graph.py` CLI
+
+| Operation | Access | Purpose |
+| --- | --- | --- |
+| `setup` | Write | Inventory existing material and initialize `00`–`05` + root orientation. |
+| `retrieve` | Read-only | Fetch scoped guardrails, `must_read` docs, active changes, and `project:*` pointers. |
+| `consolidate` | Write | Promote approved knowledge to `01`–`05` and auto-archive completed changes. |
+| `sync` | Write | Reconcile `DELIVERY PROGRESS` against `run-downstream` and `project-memory` evidence. |
+| `archive` | Write | Archive terminal changes passing the gate, or reopen archived changes. |
+| `review` | Read-only | Audit structural (`--check`), budget, ontology, and evidence compliance. |
+
+```bash
+python scripts/memory_graph.py <domain-root> --retrieve --scope <scope>
+python scripts/memory_graph.py <domain-root> --retrieve --change <change-id>
+python scripts/memory_graph.py <domain-root> --write --expect <id>=<16-hex-fingerprint>
+python scripts/memory_graph.py <domain-root> --check
+```
+
+---
+
+## 3. Project Memory (`project-memory`) — Downstream Technical Truth
+
+`project-memory` lives inside each software repository (`docs/`) and acts as the agent's technical brain for architecture, testing, and feature implementation.
+
+### Repository Layout (`docs/`)
+
+| Artifact | Responsibility |
+| --- | --- |
+| `docs/.digest.md` | Fast executive orientation (`<= 5,000` chars, `< 60` lines) with `ARCHITECTURE`, `TESTS`, `CONSTRAINTS`, `DOCUMENTATION INDEX`, and `ROUTING`. |
+| `docs/.graph.json` | Macro document graph (`nodes[]`, `edges[]`, `related_docs`, `related_projects`). |
+| `docs/README.md` | Human-readable documentation navigation. |
+| `docs/adr/ARCHITECTURE.md` | Mandatory architecture patterns, layers, DI, and constraints (`<= 8,000` chars). |
+| `docs/adr/TESTS.md` | Mandatory test frameworks, commands, conventions, and coverage bars. |
+| `docs/business/intent.md` | Project-level business intent and supported domain requirements. |
+| `docs/feature/*.md` | Feature behavior, contracts, **Micrograph** (exact code/test files), `## RED guidance`, and evidence-grounded `knowledge` claims. |
+
+### Evidence-Grounded Ontology
+
+Feature documents encode domain entities (`Capability`, `Rule`, `Contract`, `Decision`) as claims with explicit support status so agents never confuse a requirement with verified code:
+
+| Claim Status | Meaning |
+| --- | --- |
+| `supported` | Inspected evidence supports the assertion within its stated scope. |
+| `unresolved` | Necessary evidence is missing. |
+| `conflicted` | Available sources disagree. |
+| `stale` | Previously recorded knowledge needs reassessment. |
+
+### 6-Stage Maintenance Lifecycle
+
+1. **Select scope** (targeted by default; full audit only on explicit request)
+2. **Ground knowledge** against code, tests, and execution results
+3. **Update canonical documents** (YAML frontmatter + Markdown)
+4. **Consolidate once** (Dream-inspired deduplication and reconciliation without losing uncertainty)
+5. **Curate `.digest.md`** (promote cross-cutting invariants; demote feature details to owners)
+6. **Validate & synchronize** (`generate_docs_graph.py` + `validate_ontology.py`)
+
+---
+
+## 4. Progressive Disclosure & Graph Routing
+
+Both memory systems follow the exact same **fast-path lookup order** to minimize token usage:
+
+1. **Read `.digest.md`** — Compact orientation and high-impact constraints.
+2. **Query `.graph.json` (Macro)** — 1-hop routing to `must_read` and relevant `optional` documents.
+3. **Open Micro Graph** — Scope continuity (`02-processes/<scope>/.graph.json`) or Feature Micrograph (`docs/feature/*.md`) for exact file paths.
+4. **Follow Nano Federation (if cross-repo)** — Resolve `project:*` / `related_projects` via `.local-memory.toml` only when implementation or sync requires it.
+
+---
+
+## 5. Dreaming & Experiential Learning (`project-dreaming` + `dream-evaluator`)
+
+HarnessKit uses **"Dreaming"** in two distinct, complementary ways to keep long-term memory accurate and continuously improving without retraining model weights:
+
+1. **Dream-Inspired Consolidation (inside `project-memory`):** During Stage 4 of `project-memory`, a bounded consolidation pass reconciles overlapping claims, deduplicates redundant descriptions, preserves unresolved conflicts, and curates `.digest.md` so broadly useful invariants stay visible while feature details remain in their owning documents. It runs only when invoked (never as a background daemon).
+2. **Project Dreaming (`project-dreaming` & `dream-evaluator`):** Not every delivery observation belongs in permanent ADRs. After a verified TDD delivery (interactive or `run-downstream` Phase E / `--dreaming`), `project-dreaming` reviews the episode's requirements, tests, code, and rework attempts to record falsifiable hypotheses in `docs/harness-history/learning/active/<id>.md`.
+
+### How `dream-evaluator` Promotes Learning into Long-Term Memory
+
+On explicit operator request in a fresh session (or via `--dreaming` triage), `dream-evaluator` evaluates a pending hypothesis by `kind` using one of four modes:
+
+| Mode | Kind | Evaluation & Long-Term Memory Outcome |
+| --- | --- | --- |
+| **Mode A** | `red-guidance` | Compares matched baseline vs. variant TDD runs on a distinct task with independent verification. If validated, `project-memory` publishes it into the owning feature's `## RED guidance` section for future TDD runs. |
+| **Mode B** | `memory-rule` | Verifies whether an architectural/testing invariant or bug-derived rule is already enforced. Archives codified rules as `codified`, or hands off uncodified rules to `project-memory` (`codify_rule`). |
+| **Mode C** | `feature-evolution` | Verifies capability or safeguard gaps (e.g., missing security controls) and saves a structured proposal under `docs/harness-history/learning/proposals/<id>.md` for `run-upstream`, `pbb-design`, or `scope-refinement`. |
+| **Mode D** | `qa-scenario` | Verifies runtime/E2E/CLI/browser checks that unit tests miss and promotes a reusable scenario to `docs/harness-history/learning/qa-scenarios/<id>.md` for `qa-orchestrator` (`hrns qa`). |
+
+Refuted, inconclusive, or superseded hypotheses remain recorded in `docs/harness-history/learning/archived/` with their evidence—never polluting canonical ADRs or feature specifications. See [Project Dreaming](PROJECT-DREAMING.md) for the complete workflow and release-review triage.

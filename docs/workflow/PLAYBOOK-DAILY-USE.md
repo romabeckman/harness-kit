@@ -96,9 +96,17 @@ The skill may write `docs/adr/**`, `docs/feature/**`, `docs/README.md`, `docs/.d
 
 Expect changed paths, material corrections, digest promotions/demotions, checks actually run, and explicit gaps. Equivalent documents and dates stay unchanged; synchronize indexes only when affected. Report partial evidence coverage separately from blocked validation.
 
-## Flow 2: business and technical refinement (optional)
+## Flow 2: upstream discovery and technical refinement (optional)
 
 Use this flow for complex scenarios where business intent, domain boundaries, interacting rules, or technical decisions need refinement. Developers may skip this flow and invoke `tdd-orchestrator` directly when the requirement and acceptance criteria are clear enough for implementation guided by project memory.
+
+### 2.0 Collaborative upstream orchestration: Run Upstream (`run-upstream`)
+
+```text
+/harness-kit:run-upstream
+```
+
+For multi-session product discovery, Lean Inception vision/MVP sequencing, PBB, and prototyping backed by persistent [`business-memory`](LONG-TERM-MEMORY.md#2-business-memory-business-memory--upstream-domain-truth), start with `run-upstream`. It orchestrates phases `00` (Bootstrap) through `09` (Handoff), persisting resumable progress in `00-project-status/changes/<change-id>.md` (`## UPSTREAM CHECKPOINT`), delegating backlog construction to `pbb-design` and prototyping to `ui-prototype`, and producing an authorized handoff to `scope-refinement`, `run-downstream`, or direct development. See [SHORT-TERM-MEMORY.md](SHORT-TERM-MEMORY.md) for PBB and Scope Refinement working artifacts.
 
 ### 2.1 Business refinement: PBB Design
 
@@ -257,7 +265,7 @@ Before starting:
 - State repository restrictions explicitly.
 - Ensure any deployment action is authorized. The orchestrator must skip forbidden staging, commit, push, or deployment actions.
 
-See [AUTONOMOUS-ORCHESTRATOR.md](AUTONOMOUS-ORCHESTRATOR.md).
+See [SDLC.md](SDLC.md).
 
 ## Flow 6: optimize the harness
 
