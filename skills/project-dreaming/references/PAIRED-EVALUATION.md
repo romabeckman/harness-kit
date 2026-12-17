@@ -1,33 +1,27 @@
-# Paired evaluation
+# Paired evaluation (Mode A only)
 
-## Freeze before evaluation
+Load this reference **only** for Mode A (`red-guidance`).
 
-Project Dreaming records the proposed rule, origin, prediction, and refutation. On an explicit invocation, Dream Evaluator freezes that revision and the success criteria in the evaluation attempt before opening any results. Pick the primary acceptance check and any process gain that can confirm the prediction when first-pass results tie. The evaluator selects a different task and owns the held-out cases and raw outputs outside the proposing session and its readable project history. A pilot setup may describe case families openly. Keep the concrete task prompts, starting fixtures, and checks reserved until the freeze.
+## 1. Freeze before evaluation
 
-### Evaluator-derived verification tasks (task-independent mode)
+- Freeze `revision`, `applies_when`, `proposed_action`, `skip_when`, `prediction`, `refutation`, primary acceptance check, and any tie-breaking process gain before opening results.
+- **Task selection (task-independent):** If an external distinct task is supplied, verify it differs from the origin. Otherwise, synthesize a self-contained verification task or fault-injection scenario scoped to the owning feature that directly exercises `applies_when`, `prediction`, and `refutation`.
+- Include `>=1` in-scope case and `>=1` boundary (`skip_when`) case. Keep concrete prompts, starting fixtures, and reserved checks out of proposing-session/project history until freeze (case families may be open in pilot setups).
 
-When no external task is supplied for a `red-guidance` hypothesis, Dream Evaluator does **not** leave the candidate idle. Instead, it synthesizes a **Verification & Validation Plan** before freezing the attempt:
+## 2. Pre-flight, isolation, and run
 
-1. Derive a minimal, self-contained task or fault-injection scenario scoped to the owning feature that directly exercises `applies_when`, `prediction`, and `refutation` (e.g., adding/modifying a parser or handler in an isolated copy where omitting the target guard reproduces the predicted failure).
-2. Include at least one in-scope case and one boundary/exception case (`skip_when`).
-3. Freeze the derived task-set ID, prompts, starting snapshot, and reserved assertions before launching baseline and variant arms, applying the exact same isolation, verification, and tie-breaking rules below.
+- **Isolation:** Start fresh baseline and variant sessions in separate isolated project copies with matched code, snapshot, ACs, specs, mode, model, effort, and budget (for read-only projects, stage in disposable roots; synthetic fixtures test workflow only—publication requires owning-feature evidence).
+- **Orientation injection:** Add the candidate **only** in the variant's routed feature guidance; keep baseline unchanged and candidate out of the canonical feature. Check shared instructions/examples for candidate-equivalent advice before launch.
+- **Reserved starting check (when RED detection is a criterion):** Run the reserved check in a separate copy of the starting snapshot before either arm starts. Confirm setup succeeds and the check fails at the target assertion for the expected reason; record snapshot, result, and locator. If invalid, fix/replace before launch (or mark target-failure comparison unavailable if still useful for other criteria).
+- **Arm symmetry & discard rules:** Discard any pair where unrelated inputs differ, baseline sees the candidate, or either arm sees reserved checks.
+- **Optional cost/time:** Choose a common unit and capture method before launch; measure arm start → first submission, separating Dreaming prep, reconciliation, and verification.
 
-## Run and verify
+## 3. Independent verification & decision
 
-For each case, start baseline and variant in isolated project copies with matching code, acceptance criteria, specs, model, effort, and budget. Use fresh sessions without shared working files or conversation history. Insert the candidate as the only added orientation in the variant feature document. Leave the baseline's feature and normal TDD path as they were. Before running, check shared instructions and examples for candidate-equivalent advice. Keep the candidate outside the canonical feature during evaluation. Discard pairs that differ in unrelated inputs or that expose the candidate to baseline or the reserved checks to either arm.
-
-If a criterion depends on RED detecting a known failure, the evaluator runs a reserved check before either arm starts, in a separate copy of their shared starting snapshot. Verify that setup succeeds and the check reaches the target assertion and fails for the expected reason. Record the snapshot, observed result, and verification locator in the sanitized summary. If the check stops earlier or cannot reproduce the failure, fix or replace the case before launch. If the case still runs for other criteria, report its target-failure comparison as unavailable.
-
-Cost and time measurement are optional. If collecting either, choose a common unit and capture method before launch. Measure each arm from session start through its first submission. Record available Dreaming preparation, reconciliation, and independent verification measurements separately.
-
-An evaluator independent of both implementations runs the same checks against their first submitted artifacts, before any rework. Check actual test selection, RED command/output, final behavior, and whether the guidance was applied within its scope. Credit detection of a known failure only when the arm's recorded RED on the verified starting snapshot reaches that specific failure. Record post-delivery replays separately as evidence of test sensitivity. Include at least one in-scope case and one boundary case. Track duplicate tests and lost coverage when an existing test should suffice. Compare the interactive and autonomous RED paths as applicable, and hold the mode fixed within each pair.
-
-For a read-only source project, stage both evaluation runs in disposable project roots. A synthetic fixture can verify the evaluation workflow. Publication requires evidence from a comparison that applies to the owning feature.
-
-## Record a decision
-
-The evaluator returns a sanitized summary with the frozen digest/revision, task-set ID, distinct task IDs, paired setup/model/effort/budget and verifier IDs. For each arm and case report first delivery `pass`, `fail`, or `unknown`, detected failures before review, boundary misuse, guidance decision with test references, and verification locators. Include independent verification of the controls and any comparison gaps. When available, report execution measurements with their unit and source.
-
-Aggregate number of cases and verified first-pass approvals, detected failures, and boundary misapplications for each arm. If comparable measurements cover the required inputs, report total cost and cost per verified first-pass approval. Include Dreaming preparation and reconciliation in the variant total. With zero approvals, cost per approval is undefined. Keep any partial measurements and omit unavailable cost fields or mark them `unknown`. Missing measurements leave a predeclared cost criterion inconclusive. Evaluate the other criteria from their own evidence.
-
-Validate a revision only if at least one applicable task distinct from the origin demonstrates the predicted gain, the controls pass, and the evidence supports the stated scope. Tied primary results require a predeclared and observed process gain to validate. If a tie satisfies the frozen refutation condition, archive the hypothesis as refuted with the evidence. Counterexamples within scope refute the hypothesis. Missing or incomparable evidence needed for the decision makes the result inconclusive. Report the next specific trigger if another attempt can resolve the uncertainty.
+- **Verifier checks:** An independent verifier runs identical checks on both **first submissions before rework**, checking actual test selection, RED command/output, final behavior, scope adherence, duplicate tests, lost coverage, and interactive vs. autonomous RED parity (mode fixed per pair).
+- **Credit rules:** Credit known-failure detection only when the pre-flight check reproduced it and the arm's starting-snapshot RED reached that exact assertion. Record post-delivery replays separately as test-sensitivity evidence only.
+- **Sanitized summary:** Record frozen digest/revision, task-set ID, distinct task IDs, setup/model/effort/budget, verifier IDs, per-case arm outcomes (`pass` | `fail` | `unknown`), early detections, boundary misuse, guidance decisions + refs/locators, controls, and comparison gaps. Aggregate approvals, detections, and misuse by arm (and total cost including Dreaming prep/reconciliation in variant total + cost/verified approval if complete; `0` approvals = undefined; missing cost makes only the cost criterion inconclusive).
+- **Decision rules:**
+  - **Validated:** `>=1` distinct task confirms predicted gain, controls pass, and scope holds (tied primary result requires a predeclared, observed process gain).
+  - **Refuted:** in-scope counterexample, or tie satisfying frozen `refutation` → archive with evidence.
+  - **Inconclusive:** missing/incomparable required evidence → record gap and next specific trigger.

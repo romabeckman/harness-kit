@@ -5,121 +5,101 @@ description: Independently evaluate a named Project Dreaming hypothesis against 
 
 # Dream Evaluator
 
-Orchestrate an independent evaluation of one named hypothesis revision in a session separate from the proposing episode. An explicit request is required and normally comes from the project operator, TDD orchestrator, or autonomous Memory phase. The owning project and hypothesis ID are required. A distinct external task is **optional**: when none is supplied, Dream Evaluator generates a self-contained Verification & Validation Plan according to the hypothesis `kind`. The requester may also identify a distinct task, an existing evaluation to resume, or a triage referral for an existing hypothesis.
+Evaluate one named hypothesis revision in a session separate from the proposing episode (invoked by operator, TDD orchestrator, or autonomous Memory). Requires owning project + hypothesis ID; an external task is **optional** (Modes A–D run task-independently when omitted). Follow Stages 1–7 → 9 for new evaluations; enter Stage 8 only for counterevidence to published guidance. Load only the needed sections of [CONTRACTS.md](../project-dreaming/references/CONTRACTS.md) (`Hypothesis record`, `States and reconciliation`, and your Mode's output section). Load [PAIRED-EVALUATION.md](../project-dreaming/references/PAIRED-EVALUATION.md) **only for Mode A**.
 
-Follow Stages 1–7 in order for a new evaluation (branching by evaluation mode in Stages 2–7), then report in Stage 9. Stage 8 is only for review of counterevidence to published guidance. Resume and withdrawal paths enter at the stage indicated below. The [hypothesis and state contracts](../project-dreaming/references/CONTRACTS.md) and [paired evaluation protocol](../project-dreaming/references/PAIRED-EVALUATION.md) govern the records and comparison; do not substitute this overview for those contracts.
+## Invariants
 
-## Boundaries that apply throughout
+- **Ownership:** Project Dreaming owns proposals/origins/revisions; Dream Evaluator owns attempts/decisions/receipts; Project Memory owns canonical doc edits.
+- **State safety:** Recheck revision and disk contents before every mutation/transition; reconcile concurrent changes by ID; preserve prior origins, revisions, and attempts; use atomic writes and same-project moves.
+- **Isolation & integrity:** Keep reserved checks and raw results outside both implementation arms. Never publish unevaluated/inconclusive revisions or invent missing evidence (report missing item + next trigger).
+- **Paths:** Use project-relative paths only in records, evidence, handoffs, and reports; never persist machine-specific absolute paths.
 
-- Project Dreaming owns proposals, origins, and revisions. Dream Evaluator owns evaluation attempts, decisions, and publication or withdrawal receipts on the hypothesis record. Project Memory owns canonical feature edits.
-- Preserve other origins, revisions, and attempts. Before each mutation or state transition, recheck the revision and on-disk contents; reconcile concurrent changes by ID and use the contract's atomic update and move rules.
-- Keep reserved checks and raw results outside both implementation sessions. Never publish an unevaluated or inconclusive revision. Use project-relative paths in records, evidence, handoffs, and reports; never persist machine-specific absolute paths.
-- If a required input, independent session, matched starting snapshot, or applicable task is unavailable, report the missing item and the next action or trigger. Do not invent evidence or a decision.
+## Stage 1 — Resolve & select mode
 
-## Stage 1 — Resolve the hypothesis and choose the path
+1. **Resolve record & memory:** Locate ID in `docs/harness-history/learning/{active,archived}/` (following aliases). Verify project, feature owner, revision, requirements, origins, prediction, refutation, `kind` (default `red-guidance`, or infer `memory-rule` / `feature-evolution` / `qa-scenario`), and `tags`. In parallel, check canonical Project Memory (`docs/adr/**`, `docs/.digest.md`, owning `docs/feature/**`) to see if the rule is already codified. Resolve any interrupted/superseded transition first.
+2. **Route by state:**
+   - Pending withdrawal → **Stage 8** (using persisted `## Outcome` handoff, even if canonical orientation was removed).
+   - `in_evaluation` → resume frozen attempt at next unfinished stage (mark interrupted/incomparable before opening a new attempt).
+   - `validated` → **Stage 7** using existing handoff (do not rerun).
+   - Terminal (`published`, `codified`, `promoted_to_feature`, `qa_promoted`, `refuted`, `obsolete`) → **Stage 9** unless new revision or counterevidence (→ **Stage 8**).
+   - `candidate` → select Mode below and enter **Stage 2**:
 
-1. Resolve the ID in the owning project's `docs/harness-history/learning/{active,archived}/` records, following aliases to the canonical record. Verify the project, feature owner, revision, current requirements, origin evidence, prediction, refutation, `kind` (default `red-guidance` if omitted, or infer `memory-rule` / `feature-evolution` / `qa-scenario` when evidence shows a cross-cutting invariant, missing capability, or runtime/E2E/packaging check), and `tags`.
-2. Reconcile against canonical Project Memory (`docs/adr/**`, `docs/.digest.md`, and the owning `docs/feature/**`): check whether the hypothesis rule or invariant is already codified there.
-3. Inspect the current state and decision history. Check for a pending withdrawal that still applies before taking the status-based path:
-   - Pending withdrawal: resume Stage 8 from the persisted handoff in `## Outcome`, including when the canonical orientation has already been removed.
-   - `candidate`: select the Evaluation Mode (`Mode A: Paired Evaluation` for `red-guidance`, `Mode B: Invariant & Memory Verification` for `memory-rule` or already-codified rules, `Mode C: Feature Evolution Assessment` for `feature-evolution`, `Mode D: Runtime / E2E / Packaging Verification` for `qa-scenario`) and continue to Stage 2.
-   - `in_evaluation`: resume the frozen attempt by ID at its next unfinished stage. Record an interrupted or incomparable attempt as such before starting another.
-   - `validated`: retry publication/codification at Stage 7, using the existing validated revision and handoff; do not rerun the evaluation solely to retry publication.
-   - Terminal revision (`published`, `codified`, `promoted_to_feature`, `qa_promoted`, `refuted`, `obsolete`): report the recorded outcome unless the operator supplies a new revision or credible counterevidence. For counterevidence to a published revision, follow Stage 8.
-4. Resolve any interrupted or superseded transition under the state contract before proceeding. Do not overwrite a prior attempt or its frozen revision.
+| `kind` | Mode | Load Reference | External Task? | Target Outcome |
+|---|---|---|---|---|
+| `red-guidance` | **A** (Paired TDD) | `PAIRED-EVALUATION.md`, `#project-memory-handoff` | Optional (synthesize if absent) | `published` / `refuted` |
+| `memory-rule` (or already-codified rule) | **B** (Memory & Audit) | `#project-memory-handoff` (only if uncodified) | No | `codified` / `refuted` |
+| `feature-evolution` | **C** (Gap & Proposal) | `#feature-evolution-proposal` | No | `promoted_to_feature` |
+| `qa-scenario` | **D** (Runtime/E2E) | `#qa-scenario-artifact` | No | `qa_promoted` |
 
-**Exit:** the canonical ID, revision, state, and next stage are identified, or the missing input and action are reported.
+**<exit>** Canonical ID, revision, state, mode, and next stage identified (or missing prerequisite reported).
 
 ## Stage 2 — Build a Verification & Validation Plan (task-independent)
 
-Always produce a concrete **Verification & Validation Plan** before opening results, using the selected Evaluation Mode:
+Prepare the concrete plan before consulting any results (if prerequisites are unavailable, keep pending with trigger):
 
-- **Mode A (`red-guidance` — Paired Evaluation):**
-  1. If an operator-supplied task is distinct from the origin and applicable, use it. Otherwise, **synthesize a self-contained evaluator-derived verification task** (or fault-injection micro-task) scoped to the owning feature that directly exercises `applies_when`, `prediction`, and `refutation` in isolated copies.
-  2. Identify a shared starting snapshot, applicable requirements, at least one in-scope case, and one boundary (`skip_when`) case. Check shared instructions and examples for advice equivalent to the candidate.
-  3. Choose the primary acceptance check and any process gain that may confirm the prediction when first-pass results tie.
-- **Mode B (`memory-rule` — Invariant & Memory Verification):**
-  1. Plan a 3-part verification without requiring an external task or paired TDD arms: (a) **Memory check** in `docs/adr/**`, `docs/.digest.md`, and owning `docs/feature/**`; (b) **Codebase & sibling audit** checking whether existing paths enforce the invariant or have unguarded gaps; (c) **Test verification** running the cited and sibling test suites.
-- **Mode C (`feature-evolution` — Capability Gap & Proposal Assessment):**
-  1. Plan a gap assessment without paired TDD arms: (a) verify against `docs/business/intent.md`, owning `docs/feature/**`, and code that the capability/safeguard is genuinely absent (e.g., missing brute-force rate limiting); (b) classify impact and `tags` (e.g., `[security, authentication]`); (c) define the **Validation plan** that will verify the capability once implemented.
-  2. Note: if during Mode A planning the evaluator discovers the hypothesis actually requires an unbuilt capability rather than a test-selection rule, switch to Mode C and record the reason.
-- **Mode D (`qa-scenario` — Runtime / E2E / Packaging Verification):**
-  1. Plan a runtime/E2E/packaging verification without requiring an external ticket or paired TDD arms: (a) identify the target profile (`api`, `browser`, `cli`, `mcp`, `packaging`, or `e2e`) and verify whether existing E2E or `hrns qa` plans already cover it; (b) specify runtime prerequisites (build, server/target readiness, isolated temp dir or clean tarball install); (c) define positive and negative runtime assertions that source-level unit tests cannot establish.
+- **Mode A (`red-guidance`):** Use supplied distinct task if applicable; otherwise synthesize a self-contained micro-task/fault-injection scenario scoped to the owning feature exercising `applies_when`, `prediction`, and `refutation`. Plan `>=1` in-scope + `>=1` boundary (`skip_when`) case, shared snapshot, primary check, tie process gain, and optional cost unit. Check shared instructions/examples for equivalent advice and leakage risks. *(If planning reveals an unbuilt capability is required, switch to Mode C and record why.)*
+- **Mode B (`memory-rule`):** Plan (a) canonical Memory check (`docs/adr/**`, `.digest.md`, `docs/feature/**`), (b) codebase & sibling path audit for enforcement/gaps, and (c) cited + sibling test execution.
+- **Mode C (`feature-evolution`):** Plan (a) gap check against `docs/business/intent.md`, `docs/feature/**`, and code confirming the safeguard/capability is absent, (b) risk/impact & `tags` classification, and (c) future acceptance/validation plan.
+- **Mode D (`qa-scenario`):** Plan (a) target profile (`api|browser|cli|mcp|packaging|e2e`) and existing E2E/`hrns qa` coverage check, (b) runtime prerequisites (build, target readiness, isolated dir/tarball), and (c) positive + negative runtime assertions beyond unit tests.
 
-If independent verification prerequisites (e.g., accessible source project or runnable checks) are unavailable, leave the candidate pending and report the missing prerequisite and next trigger.
+**<exit>** Plan, mode, controls, snapshot, and criteria selected without reading results.
 
-**Exit:** the Verification & Validation Plan, mode, controls, starting snapshot, and criteria are selected without consulting evaluation results.
+## Stage 3 — Freeze and record attempt
 
-## Stage 3 — Freeze and record the attempt
+1. Assign evaluation ID; persist frozen revision, snapshot/digest, condition, action, exception, prediction, refutation, criteria, opaque task-set ID, and matched setup (spec rev, mode, model, effort, budget). Keep concrete prompts, fixtures, and reserved checks protected.
+2. Recheck revision, set `in_evaluation`, preserve the freeze when later adding results, and confirm saved attempt + state are mutually consistent before dispatch (invalid/contradictory started attempt → mark interrupted/incomparable and start a new attempt).
 
-1. Before opening results, assign an evaluation ID and record the frozen revision and immutable snapshot or digest, exact condition, action, exception, prediction, refutation, success criteria, and opaque task-set ID.
-2. Record the planned matched setup, including requirements or specification revision, mode, model, effort, and budget. Keep concrete task prompts, starting fixtures, and reserved checks protected as specified by the paired protocol.
-3. Recheck the hypothesis revision, persist the freeze in the evaluation attempt, and mark it `in_evaluation` before launching either arm. Preserve the freeze when later adding results.
-4. Re-read the saved attempt and canonical state before dispatch. Confirm the frozen revision/digest, primary check, process-gain criterion (or its absence), original refutation and tie handling are mutually consistent and the state is `in_evaluation`. Resolve contradictions before launch. If an arm has already started with an invalid setup, preserve the attempt as interrupted or incomparable and prepare a new attempt under the state contract.
+**<exit>** Frozen attempt persisted and state is `in_evaluation`.
 
-**Exit:** the frozen attempt is recorded and the revision is `in_evaluation`.
+## Stage 4 — Execute Verification & Validation Plan
 
-## Stage 4 — Execute the Verification & Validation Plan
+- **Modes B, C, D:** Run the frozen plan in an isolated read/check pass, isolated runtime copy, or sandboxed `hrns qa` / E2E run (keeping `docs/harness-history/` out of canonical edits). Record inspected code/doc locators, sibling findings, and command/runtime output.
+- **Mode A (follow `PAIRED-EVALUATION.md`):**
+  1. Stage isolated baseline & variant copies + fresh sessions (candidate added **only** in variant feature guidance; exclude learning/evaluator materials).
+  2. Run reserved starting check in a separate copy before either arm starts; verify every reserved assertion against an AC and supported runtime interfaces (including browser globals for simulated browsers). Fix/replace invalid setup pre-launch (or mark target-failure comparison unavailable). If a check needs post-results repair, preserve original output + rationale, apply identical repair to both first artifacts, and adjust supported criteria (repaired replay cannot establish predeclared early detection).
+  3. Delegate same task to both arms without disclosing assignment; require both to return first submission, RED evidence, and validation result and **stop before post-task Dreaming, Memory, or evaluator**. Discard contaminated/mismatched pairs.
 
-- **For Mode B (`memory-rule`), Mode C (`feature-evolution`), and Mode D (`qa-scenario`):** Execute the frozen Verification & Validation Plan directly in an isolated read/check pass, isolated runtime copy, or sandboxed `hrns qa` / E2E run, keeping `docs/harness-history/` out of any canonical edits. Record the inspected code/doc locators, sibling audit findings, and observed command/runtime output, then proceed to Stage 5/6.
-- **For Mode A (`red-guidance` — Paired TDD sessions):**
+**<exit>** Comparable first submissions/RED evidence (Mode A) or verified plan execution evidence (Modes B–D) collected.
 
-1. Create isolated project copies and fresh sessions for baseline and variant. Match code, starting snapshot, acceptance criteria, specifications, TDD mode, model, effort, and budget. Do not share working files or conversation history.
-2. Insert the candidate as the only added orientation in the variant's routed feature guidance. Leave the baseline's feature and normal TDD path unchanged. Keep the candidate out of the canonical feature. Exclude learning records and evaluator materials that would reveal the candidate to baseline or reserved checks to either arm.
-3. If a criterion depends on detecting a known failure in RED, run the reserved starting check in a separate copy before either arm starts. Verify setup reaches the target assertion and fails for the expected reason. Fix or replace an invalid case before launch; if the case is still useful for other criteria, mark its target-failure comparison unavailable.
-   Before dispatch, also check every reserved assertion against an acceptance criterion and exercise the harness against its supported runtime interfaces, including browser globals when using a simulated browser. Remove unsupported expectations and resolve setup errors before opening arm results. If a check requires repair after results are opened, preserve its original output and repair rationale, apply the same repair to both first artifacts, and identify which comparison criteria remain supported. A repaired replay alone cannot establish predeclared early detection.
-4. Delegate the same task to both TDD sessions. Explicitly identify each session as a paired evaluation arm without disclosing its assignment. Give both the same stop instruction: after final validation, return the first submission, observed RED evidence and validation result, then end before post-task Dreaming, Memory or evaluator delegation. When collecting costs, measure each arm from session start through first submission and record available preparation, reconciliation, and verification costs separately.
-5. Discard a pair if unrelated inputs differ, the baseline sees the candidate, or either arm sees reserved checks. Record the reason and follow the interrupted or incomparable attempt rules rather than treating the pair as evidence.
+## Stage 5 — Independently verify
 
-**Exit:** each usable case has two comparable first submissions and RED evidence, or the attempt records why a comparison is unavailable.
+- **Mode A (follow `PAIRED-EVALUATION.md`):** Independent verifier checks first submissions before rework (test selection, RED command/output, final behavior, scope, in-scope/boundary controls, duplicate/lost coverage, interactive vs. autonomous parity). Credit known-failure detection only on verified starting-snapshot RED; keep replays separate. Historical TDD runs alone cannot establish comparison.
+- **Modes B, C, D:** Independently confirm cited file locators, command outputs, and coverage gaps without relying on unverified summaries.
 
-## Stage 5 — Independently verify the submissions and controls
+**<exit>** Results, controls, and gaps independently verified or marked `unknown`.
 
-1. Have a verifier independent of both implementations run the same checks against their first submitted artifacts before rework. Check actual test selection, RED commands and output, final behavior, and whether the candidate was applied within its scope.
-2. Verify the in-scope and boundary controls. Check for duplicate tests, lost coverage, and equivalent existing coverage. Compare interactive and autonomous RED paths when applicable, keeping the mode fixed within each pair.
-3. Credit detection of a known failure only when the reserved starting check reproduced that failure and the arm's recorded RED reached that specific assertion on the verified snapshot. Record post-delivery replays separately as test-sensitivity evidence.
-4. Record per-case baseline and variant outcomes, guidance decisions, test and execution locators, control results, verifier identities, comparison gaps, and available measurements. A historical TDD run alone cannot establish the paired comparison.
+## Stage 6 — Decide and persist outcome
 
-**Exit:** the first submissions, controls, and evidence gaps have independently verified results or are explicitly unknown.
+Compare verified results to frozen criteria, recheck revision, and persist sanitized summary preserving prior attempts:
 
-## Stage 6 — Decide and persist the outcome
+- **Validated (`red-guidance` or `memory-rule`):** Mode A confirms predicted gain on `>=1` distinct task, controls pass, and scope holds (tie requires predeclared observed process gain). Mode B confirms invariant holds and is uncodified (→ `codify_rule` in Stage 7).
+- **Codified (`memory-rule`):** Mode B confirms invariant is **already** in canonical Project Memory + code/tests comply → record `codified_in` locators and proceed to Stage 7 (`codified`).
+- **Promoted to Feature (`feature-evolution`):** Mode C confirms capability/safeguard is absent → proceed to Stage 7 (`promoted_to_feature`).
+- **QA Promoted (`qa-scenario`):** Mode D confirms runtime/E2E/packaging boundary check → proceed to Stage 7 (`qa_promoted`).
+- **Refuted:** In-scope counterexample or frozen refutation verified → archive as `refuted` with evidence.
+- **Inconclusive:** Missing/incomparable required evidence → record gap + next trigger (or archive per state contract).
 
-1. Compare verified results to the frozen prediction, refutation, and decision criteria. Aggregate first-pass approvals, early detections, and boundary misuse by arm; handle optional cost measurements as specified in the paired protocol.
-2. Apply the decision rules:
-   - **Validated (`red-guidance` or `memory-rule`):**
-     - For `red-guidance`: at least one applicable task distinct from the origin (operator-supplied or evaluator-derived) demonstrates the predicted gain, controls pass, and evidence supports the proposed scope. A tied primary result requires a predeclared and observed process gain.
-     - For `memory-rule`: the codebase/sibling audit and test execution confirm the invariant holds (or identify a concrete rule to codify in `docs/adr/**` / `graph.knowledge`). If the rule is **already codified** in canonical Project Memory with matching verified code/test locators, record the `codified_in` locators and transition directly to `codified` in Stage 7.
-   - **Promoted to Feature (`feature-evolution`):** gap verification confirms the capability/safeguard is absent and requires a new feature or scope change; proceed to Stage 7 to persist the Feature Evolution Proposal and archive as `promoted_to_feature`.
-   - **QA Promoted (`qa-scenario`):** runtime/E2E/packaging execution confirms the scenario checks a real boundary not covered by unit tests (or uncovers a packaging/runtime defect); proceed to Stage 7 to persist the reusable QA scenario and archive as `qa_promoted`.
-   - **Refuted:** an in-scope counterexample or the frozen refutation condition is verified. Archive the revision with the counterexample and rationale.
-   - **Inconclusive:** required evidence is missing or incomparable. Record the gap and follow the state contract's retry or archive rule; identify a specific next trigger when another attempt can resolve it.
-3. Recheck the revision and persist the sanitized evidence summary and decision on the frozen attempt. Preserve prior attempts and their results. Proceed to Stage 7 for `validated`, `codified`, `promoted_to_feature`, or `qa_promoted`; otherwise report under Stage 9.
+**<exit>** Decision, locators, controls, gaps, and trigger recorded; Stage 7 only for `validated`, `codified`, `promoted_to_feature`, or `qa_promoted`.
 
-**Exit:** the decision, supporting locators, controls, gaps, and any next trigger are recorded.
+## Stage 7 — Publish, codify, or promote
 
-## Stage 7 — Publish, codify, or promote outcome
+1. **`codified` (already in memory):** Verify `codified_in` locators resolve in `docs/adr/**`, `.digest.md`, or `docs/feature/**`; record in frontmatter/`## Outcome`; move to `archived/<id>.md` (`status: codified`).
+2. **`promoted_to_feature`:** Write `docs/harness-history/learning/proposals/<id>.md` per `#feature-evolution-proposal`; link in `## Outcome`; move to `archived/<id>.md` (`status: promoted_to_feature`).
+3. **`qa_promoted`:** Write `docs/harness-history/learning/qa-scenarios/<id>.md` per `#qa-scenario-artifact` (or record verified E2E locator); link in `## Outcome`; move to `archived/<id>.md` (`status: qa_promoted`).
+4. **`publish` (`red-guidance`) or `codify_rule` (uncodified `memory-rule`):**
+   - Discard superseded requests; on retry reuse original handoff + ID. Atomically save handoff JSON under `docs/harness-history/learning/handoffs/<id>/r<revision>-<operation>.json` and record locator + retry trigger in `## Outcome` before dispatch (evidence outside harness history/`docs/product/`).
+   - Invoke [Project Memory](../project-memory/SKILL.md). Verify receipt **and** actual canonical doc via `.graph.json`: `publish` requires single matching ID + deep equality with orientation + resolving sources; `codify_rule` requires rule/claim + locators in target ADR or `graph.knowledge`. Check prose for contradictions and record the actual comparison/checks before archiving as `published` (or `codified`). On conflict/interruption, keep `validated` + retry trigger (never claim from receipt alone).
 
-1. **Already-codified `memory-rule` (`codified`):** Verify the `codified_in` locators resolve in `docs/adr/**`, `docs/.digest.md`, or `docs/feature/**`, record them in frontmatter and `## Outcome`, and atomically move the hypothesis to `docs/harness-history/learning/archived/<id>.md` with `status: codified`.
-2. **Feature evolution (`promoted_to_feature`):** Write the structured Feature Evolution Proposal (including `tags`, gap evidence, and validation plan) to `docs/harness-history/learning/proposals/<id>.md` under the [proposal contract](../project-dreaming/references/CONTRACTS.md#feature-evolution-proposal), record its path in `## Outcome`, and atomically move the hypothesis to `docs/harness-history/learning/archived/<id>.md` with `status: promoted_to_feature`.
-3. **QA scenario (`qa_promoted`):** Write the reusable QA scenario specification to `docs/harness-history/learning/qa-scenarios/<id>.md` under the [QA scenario contract](../project-dreaming/references/CONTRACTS.md#qa-scenario-artifact-qa-scenario) (or record the verified E2E test locator), record its path in `## Outcome`, and atomically move the hypothesis to `docs/harness-history/learning/archived/<id>.md` with `status: qa_promoted`.
-4. **New `red-guidance` (`publish`) or uncodified `memory-rule` (`codify_rule`):**
-   - Recheck the decision history and revision. Discard superseded requests; when retrying a pending transition, use its original handoff and ID.
-   - Prepare and persist the scoped [publication handoff](../project-dreaming/references/CONTRACTS.md#project-memory-handoff), including checkable evaluation evidence accessible outside harness history. Record its locator and pending retry condition in `## Outcome` before dispatch. On resume, load the recorded handoff and check canonical state before dispatch. Keep reserved raw materials with the evaluator.
-   - Invoke [Project Memory](../project-memory/SKILL.md) in the owning project. It grounds the evidence, checks the expected revision, and owns the canonical ADR/feature edit.
-   - Check the receipt and resolve the destination through the graph. For `publish`, require exactly one matching ID and deep equality with the handoff's complete orientation object; for `codify_rule`, verify the rule/claim and locators appear in the target ADR or feature `graph.knowledge`. Check affected prose for contradictions before archiving as `published` (or `codified`).
-   - On conflict, unresolved evidence, or interruption, preserve `validated` and record the publication retry trigger. Do not claim publication from a receipt alone.
+**<exit>** Outcome verified and archived, or pending with retry trigger.
 
-**Exit:** publication, codification, or feature promotion is verified and archived, or remains pending with a reason and retry trigger.
+## Stage 8 — Review counterevidence and withdraw
 
-## Stage 8 — Review counterevidence and withdraw published guidance
+1. Verify changed requirement/contradiction against accessible sources and published ID/revision (on resume, load original handoff + verify canonical state).
+2. Atomically save withdrawal handoff (`expected_published_revision`, reason, inspectable counterevidence) and record locator + retry trigger in `## Outcome` before dispatch; reuse payload on resume.
+3. Invoke `project-memory`; verify receipt **and** canonical removal via feature route, recording reason and verified receipt. On conflict/interruption, keep pending withdrawal + trigger. Replacements require a newly evaluated revision.
 
-1. For a new withdrawal, verify the changed requirement or contradiction against accessible sources and identify the published ID and revision affected. For a pending withdrawal, resolve the original handoff and check canonical state before dispatch.
-2. Persist a new withdrawal handoff and its locator and retry condition in `## Outcome` before dispatch. Supply Project Memory with the expected published revision, reason, and directly inspectable counterevidence through the same handoff contract. Reuse the original payload on resume.
-3. Check the receipt and independently verify canonical removal through the feature route. Record the reason and verified receipt. If the operation conflicts or is interrupted, preserve the pending withdrawal and its retry trigger.
-4. A replacement requires a newly evaluated revision before publication.
-
-**Exit:** withdrawal is verified and recorded, remains pending with a reason and trigger, or the counterevidence is insufficient to request it.
+**<exit>** Withdrawal verified, pending with trigger, or counterevidence insufficient.
 
 ## Stage 9 — Report
 
-Report the owning project, canonical hypothesis ID and revision, evaluation ID when available, decision and supporting locators, publication or withdrawal outcome, and any pending action or trigger. Distinguish an unevaluated pending candidate from an inconclusive completed attempt, and a validated revision awaiting publication from verified `published` guidance. Use project-relative paths throughout.
+Report (project-relative paths only): `project`, `hypothesis_id`, `revision`, `evaluation_id` (if any), `mode` (`A|B|C|D`), `decision` + supporting locators, canonical outcome (`published|codified|promoted_to_feature|qa_promoted|withdrawn|pending`), and next action/trigger. Distinguish unevaluated `candidate` vs. `inconclusive`, and `validated` awaiting publication vs. verified `published`.
