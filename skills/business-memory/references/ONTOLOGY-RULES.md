@@ -25,13 +25,13 @@ Minimal business profile of the [project-memory ontology](../../project-memory/r
 | `observation` | Verified delivery result or cited `project-memory` claim |
 | `hypothesis` | PBB assumption, prototype behavior, model suggestion, or inference |
 
-- **REQUIRED:** A `supported` `requirement` cites at least one `request`, `specification`, or `decision` evidence record. Delivery or code evidence never establishes business authority.
+- **REQUIRED:** A `supported` `requirement` cites at least one `request`, `specification`, or `decision` evidence record. Delivery or code evidence never establishes business authority; `ai-agent` alone never establishes business authority.
 - **REQUIRED:** A `hypothesis` is never `supported`; repetition across generated artifacts never promotes it. Never tag a `## KNOWLEDGE` line citing a `hypothesis` or non-`supported` claim as `[Effective]` — use `[Pending decision]`, `[Hypothesis]`, or `[Pending delivery: change:<id>]`.
 - **REQUIRED:** When delivery contradicts intent, keep `requirement` and `observation` as separate claims.
 
 ## Evidence
 
-Each evidence entry has exact keys `kind`, `source`, `locator`, `snapshot` (`snapshot` may be `null`):
+Each evidence entry has exact keys `kind`, `source`, `locator`, `snapshot` (`snapshot` may be `null`), plus optional `role` (a canonical role slug per [document contract](DOCUMENT-CONTRACT.md#canonical-roles-and-lgpd-attribution)):
 
 | Kind | Source |
 | --- | --- |

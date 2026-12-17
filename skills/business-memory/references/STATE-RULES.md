@@ -58,7 +58,7 @@ When an existing feature, rule, or capability is revisited (e.g., modifying an o
 
 Path: `00-project-status/changes/<id>.md` — one canonical record per demand, never duplicate records for the same scope.
 
-- **Metadata extensions (`memory` JSON):** Required `state`, `blocked` (boolean), `projects` (unique existing project IDs, may be `[]`), **non-empty `edges` targeting at least one non-status domain record** (e.g., `capability:*`, `rule:*`, `requirement:*`), and optional `priority` (string or `null`). Use a meaningful title and stable ID such as `change:chg-001`.
+- **Metadata extensions (`memory` JSON):** Required `state`, `blocked` (boolean), `projects` (unique existing project IDs, may be `[]`), **non-empty `edges` targeting at least one non-status domain record** (e.g., `capability:*`, `rule:*`, `requirement:*`), optional `priority` (string or `null`), and optional `roles` (unique canonical slugs per [document contract](DOCUMENT-CONTRACT.md#canonical-roles-and-lgpd-attribution)). Use a meaningful title and stable ID such as `change:chg-001`.
 
 Example (illustrative only):
 
@@ -94,7 +94,7 @@ None observed in assessed scope, or list impediment, impact and next action.
 Recoverable sources with revision and what each supports. Qualify unknowns.
 
 ## HISTORY
-Dated material transitions and rationale, preserving superseded evidence. Do not duplicate runtime logs.
+Dated material transitions and rationale with canonical role attribution (`- YYYY-MM-DD [<role>]: ...`, defaulting to `unknown` when omitted; never personal data), preserving superseded evidence. Do not duplicate runtime logs.
 ````
 
 - **Checkpointing rules:** `DELIVERY PROGRESS` is a checkpoint for independently verifiable slices, not a runtime ledger. Overall `validated`/`delivered` requires all required in-scope slices at that level or an explicit supported exclusion; never compute percentages without a meaningful denominator. For mixed slices, state the conservative aggregate and list exceptions. Update only on verified change/evidence. A `deferred` task never satisfies a dependency.

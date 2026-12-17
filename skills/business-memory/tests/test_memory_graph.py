@@ -1945,5 +1945,65 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertIn('change:done', [c['id'] for c in imp['impacted_changes']])
         self.assertIn('change:done', [x['id'] for x in m.find_plan(self.root, ['done'])['matches']])
 
+    def test_canonical_roles_on_records_and_find(self):
+        self.record('01-business/capabilities/payment.md', {
+            'id': 'capability:payment', 'type': 'capability', 'scopes': ['payment'],
+            'roles': ['product-owner', 'business-analyst'],
+        })
+        self.record('00-project-status/projects/payment.md', {
+            'id': 'project:payment', 'type': 'project', 'scopes': ['payment'],
+            'repository': 'company/payment', 'roles': ['developer', 'qa-engineer'],
+        }, ('RESPONSIBILITY', 'CURRENT STATE', 'EVIDENCE'))
+        self.record('00-project-status/changes/chg-roles.md', {
+            'id': 'change:chg-roles', 'type': 'change', 'scopes': ['payment'],
+            'state': 'discovery', 'blocked': False, 'projects': ['project:payment'],
+            'roles': ['product-owner', 'ux-designer'],
+            'edges': [{'target': 'capability:payment', 'relation': 'evolves'}],
+        }, ('OBJECTIVE', 'CURRENT STATE', 'TRACEABILITY', 'DELIVERY PROGRESS', 'NEXT ACTION', 'BLOCKERS', 'EVIDENCE', 'HISTORY'))
+        m.build(self.root)
+        po_hits = {x['id'] for x in m.find_plan(self.root, ['product-owner'])['matches']}
+        self.assertEqual({'capability:payment', 'change:chg-roles'}, po_hits)
+        dev_hits = {x['id'] for x in m.find_plan(self.root, ['developer'])['matches']}
+        self.assertEqual({'project:payment'}, dev_hits)
+
+    def test_invalid_or_duplicate_roles_rejected(self):
+        self.record('01-business/rules/r1.md', {
+            'id': 'rule:r1', 'type': 'rule', 'scopes': ['payment'],
+            'roles': ['john.doe@example.com'],
+        })
+        with self.assertRaisesRegex(ValueError, 'invalid roles'):
+            m.build(self.root)
+        self.record('01-business/rules/r1.md', {
+            'id': 'rule:r1', 'type': 'rule', 'scopes': ['payment'],
+            'roles': ['product-owner', 'product-owner'],
+        })
+        with self.assertRaisesRegex(ValueError, 'invalid roles'):
+            m.build(self.root)
+
+    def test_optional_role_on_knowledge_evidence(self):
+        p = self.root / '01-business/rules/refund.md'
+        p.parent.mkdir(parents=True, exist_ok=True)
+        meta = {
+            'id': 'rule:refund', 'type': 'rule', 'scopes': ['payment'],
+            'knowledge': {
+                'schema_version': 1,
+                'claims': [{
+                    'id': 'claim:refund-window', 'subject': 'rule:refund',
+                    'relation': None, 'object': None,
+                    'statement': 'Refunds within 7 days.',
+                    'kind': 'requirement', 'status': 'supported',
+                    'evidence': [{'kind': 'decision', 'source': 'decision:fin-12', 'locator': 'Minute 12', 'snapshot': None, 'role': 'product-owner'}],
+                    'derived_from': [], 'gap': None,
+                }],
+            },
+        }
+        p.write_text('# Refund\n\n```memory\n' + json.dumps(meta) + '\n```\n\n## PURPOSE\nP.\n\n## KNOWLEDGE\n- **R1** `[Effective]` `[claim:refund-window]`\n\n## EVIDENCE\n- decision:fin-12 — minute.\n', encoding='utf-8')
+        m.build(self.root)
+
+        meta['knowledge']['claims'][0]['evidence'][0]['role'] = 'ceo-personal-name'
+        p.write_text('# Refund\n\n```memory\n' + json.dumps(meta) + '\n```\n\n## PURPOSE\nP.\n\n## KNOWLEDGE\n- **R1** `[Effective]` `[claim:refund-window]`\n\n## EVIDENCE\n- decision:fin-12 — minute.\n', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'invalid evidence role'):
+            m.build(self.root)
+
 
 if __name__ == '__main__': unittest.main()

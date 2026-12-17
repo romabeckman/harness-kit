@@ -121,6 +121,7 @@ Material gaps only; omit if none.
 | `type` | Required | Lowercase slug. |
 | `scopes` | Required | Array of unique lowercase slugs; empty `[]` allowed only for domain-wide records. **Mandatory `scopes: []`** for `00-project-status/{overview,roadmap,dependencies,risks}.md`, `01-business/strategy/*`, and `01-business/glossary/*`; also use `scopes: []` for cross-product `03-product/design/{DESIGN,EXPERIENCE}.md` and cross-cutting governance rules. |
 | `tags` | Optional | Unique lowercase slugs. |
+| `roles` | Optional | Unique canonical role slugs from [Canonical roles](#canonical-roles-and-lgpd-attribution) (participating profiles, never personal names/emails). |
 | `edges` | Optional (Required on `change`) | Objects `{"target":"<canonical-id>","relation":"<lowercase-slug>"}`. Use hyphenated `lowercase-slug` relations (`aligns-with`, `constrained-by`), never `snake_case`. On `type: "change"`, **required non-empty targeting at least one non-status domain record**. |
 | `routing` | Optional | Scope-keyed object: `{"<scope>":{"read":"must"}}` or `{"<scope>":{"read":"optional","when":"<nonempty <=300 chars>"}}`. Absent policy defaults to optional with a relevance condition. |
 | `knowledge` | Optional (`01`–`05` only) | Business ontology claims per [ontology rules](ONTOLOGY-RULES.md). |
@@ -140,6 +141,21 @@ Material gaps only; omit if none.
   - Explicitly note mutable, unavailable, or unpinned source limits. Use exact wording for human decisions when material.
   - **PROHIBITED:** Treat model suggestions or repeated summaries as independent confirmation; copy secrets or unnecessary personal data.
 - **Budgets and single ownership:** Apply [whole-file write limits](../SKILL.md#whole-file-write-limits) and `WRITING RULES` below to all authored and compacted Markdown. Keep one canonical owner per claim; derived `overview`, `roadmap`, `dependencies`, and `risks` files link to owners instead of acting as independent ledgers.
+
+### Canonical roles and LGPD attribution
+
+Track **functional roles** instead of personal identities so domain memory stays LGPD-compliant while preserving decision and change attribution:
+
+| Category | Canonical role slugs |
+| --- | --- |
+| Agile & Product | `product-owner`, `product-manager`, `business-analyst`, `domain-expert`, `scrum-master` |
+| Design & UX | `ux-designer`, `ui-designer`, `ux-researcher` |
+| Engineering & Architecture | `software-architect`, `tech-lead`, `developer`, `backend-developer`, `frontend-developer`, `qa-engineer`, `devops-engineer` |
+| Governance & Data | `security-dpo`, `data-specialist` |
+| System & Fallback | `ai-agent`, `unknown` |
+
+- **REQUIRED:** Use `roles` (array of unique canonical slugs) in `memory` JSON when mapping which profiles acted on a `project`, `change`, or domain record, and `[<role>]` (or `unknown` when omitted) in `## HISTORY` / `## EVIDENCE` attributions.
+- **PROHIBITED:** Store personal names, email addresses, phone numbers, or user IDs in `roles`, `## HISTORY`, or `## EVIDENCE`, or read `git config user.name` / `user.email` as attribution. Resolve an optional default role from `.local-memory.toml` if present; otherwise use `unknown`.
 
 ## WRITING RULES
 

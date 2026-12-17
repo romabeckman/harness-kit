@@ -47,6 +47,14 @@ CLAIM_FIELDS = {'id', 'subject', 'relation', 'object', 'statement', 'kind', 'sta
 EVIDENCE_KINDS = {'request', 'specification', 'decision', 'execution', 'project_memory'}
 TECHNICAL_EVIDENCE = {'code', 'configuration', 'test_definition'}
 AUTHORITY_EVIDENCE = {'request', 'specification', 'decision'}
+ROLES = {
+    'product-owner', 'product-manager', 'business-analyst', 'domain-expert', 'scrum-master',
+    'ux-designer', 'ui-designer', 'ux-researcher',
+    'software-architect', 'tech-lead', 'developer', 'backend-developer', 'frontend-developer',
+    'qa-engineer', 'devops-engineer',
+    'security-dpo', 'data-specialist',
+    'ai-agent', 'unknown',
+}
 CLAIM_ID = re.compile(r'claim:[a-z0-9][a-z0-9_-]*\Z')
 DIGEST_LIMIT = 5_000
 DIGEST_LINE_LIMIT = 60
@@ -562,12 +570,17 @@ def validate_knowledge(data, sections):
                 or (c['relation'] in RELATIONS and text(c['object'])), f'{cid}: invalid relation/object pair')
         require(isinstance(c['evidence'], list), f'{cid}: evidence must be an array')
         for e in c['evidence']:
-            require(isinstance(e, dict) and set(e) == {'kind', 'source', 'locator', 'snapshot'}, f'{cid}: invalid evidence fields')
+            require(isinstance(e, dict)
+                    and {'kind', 'source', 'locator', 'snapshot'} <= set(e)
+                    and set(e) <= {'kind', 'source', 'locator', 'snapshot', 'role'},
+                    f'{cid}: invalid evidence fields')
             require(e['kind'] not in TECHNICAL_EVIDENCE,
                     f'{cid}: technical evidence kind {e["kind"]!r} is prohibited; cite the project claim with project_memory')
             require(e['kind'] in EVIDENCE_KINDS, f'{cid}: invalid evidence kind')
             require(text(e['source']) and text(e['locator']) and (e['snapshot'] is None or text(e['snapshot'])),
                     f'{cid}: invalid evidence source/locator/snapshot')
+            if 'role' in e:
+                require(isinstance(e['role'], str) and e['role'] in ROLES, f'{cid}: invalid evidence role')
             if e['kind'] == 'project_memory':
                 require('#' in e['locator'], f'{cid}: project_memory locator must be a qualified <node_id>#<claim-id>')
         require(isinstance(c['derived_from'], list) and all(map(text, c['derived_from'])), f'{cid}: invalid derived_from')
@@ -629,9 +642,11 @@ def read_record(root, path, snapshot=None):
         require(slug(d.get('type')), 'invalid type')
         require(unique_strings(d.get('scopes'), slug), 'invalid scopes')
         require(unique_strings(d.get('tags', []), slug), 'invalid tags')
+        if 'roles' in d:
+            require(unique_strings(d['roles'], lambda r: isinstance(r, str) and r in ROLES), 'invalid roles')
         if rel in GLOBAL_STATUS_PATHS or rel.startswith(GLOBAL_PREFIXES):
             require(not d['scopes'], 'domain-wide strategy, glossary, and root status views must use scopes: []')
-        base = {'id', 'type', 'scopes', 'tags', 'edges', 'routing'}
+        base = {'id', 'type', 'scopes', 'tags', 'edges', 'routing', 'roles'}
         extra = {'state', 'blocked', 'projects', 'priority'} if d['type'] == 'change' else {'repository', 'memory'} if d['type'] == 'project' else set()
         if rel.startswith(KNOWLEDGE_AREAS):
             extra = extra | {'knowledge'}
@@ -880,7 +895,7 @@ def find_plan(root, terms):
     require(needles, 'Empty --find term')
     hits = []
     for i, r in sorted(records.items()):
-        hay = ' '.join([i, r['title'], r['type'], *r.get('tags', []), *r['scopes']]).lower()
+        hay = ' '.join([i, r['title'], r['type'], *r.get('tags', []), *r.get('roles', []), *r['scopes']]).lower()
         if all(n in hay for n in needles):
             hits.append(entry(records, i, 'type', 'title', 'path', 'scopes'))
     return {'mode': 'find', 'terms': needles, 'matches': hits}
