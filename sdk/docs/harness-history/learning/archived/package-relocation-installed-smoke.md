@@ -2,7 +2,9 @@
 schema_version: 1
 id: package-relocation-installed-smoke
 revision: 1
-status: candidate
+status: qa_promoted
+kind: qa-scenario
+tags: [package, smoke, packaging]
 feature_node_id: "feature:sdk_package"
 phase: before-red
 applies_when: "A change relocates build inputs or generated entrypoints in the SDK package."
@@ -19,8 +21,13 @@ review_trigger: "The next task that relocates package build inputs, generated en
 
 ## Evaluations
 
-None yet.
+### eval-mode-d-20261217
+
+- Revision and freeze: 1, 2026-12-17, Mode D (Runtime / E2E / Packaging Verification)
+- Verification & Validation Plan: Build clean tarball via `npm pack`, unpack in isolated temp directory, verify public API (`require('@romabeckman/hrns')`) and direct CLI entry (`dist/cli/run.js --help`).
+- Observed results: `npm pack` packaged 947 files (516.4 kB); isolated unpack verified `EXPORTS: 57` and `dist/cli/run.js --help` exited 0 (`@romabeckman/harness-kit — autonomous orchestrator`). Source-level unit tests (`t15-public-api.test.ts`, `t35-source-reorganization.test.ts`) do not exercise the tarball boundary.
+- Decision and rationale: `qa_promoted` — verified packaging boundary outside source-level unit tests.
 
 ## Outcome
 
-Candidate pending an independent evaluation on a distinct applicable task.
+Archived as `qa_promoted` on 2026-12-17. QA scenario: `docs/harness-history/learning/qa-scenarios/package-relocation-installed-smoke.md`.

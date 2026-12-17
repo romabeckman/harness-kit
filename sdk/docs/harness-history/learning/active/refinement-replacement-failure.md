@@ -3,6 +3,8 @@ schema_version: 1
 id: refinement-replacement-failure
 revision: 1
 status: candidate
+kind: red-guidance
+tags: [refinement, atomic-write]
 feature_node_id: "feature:sdk_core"
 phase: before-red
 applies_when: "A change modifies publication or replacement of a persisted refinement document."
@@ -23,4 +25,8 @@ No independent evaluation yet.
 
 ## Outcome
 
-Candidate awaiting the next applicable change.
+Candidate awaiting Mode A paired evaluation.
+
+## Triage
+
+- 2026-12-17, rev 1: Classified as `kind: red-guidance` (`Mode A`). Verified origin suite `RefinementAtomicWrite.test.ts` passes (1/1). Mode A Verification & Validation Plan ready (derived fault-injection: overwrite prior refinement on `EPERM` rename failure); awaiting paired baseline/variant TDD arms.

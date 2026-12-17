@@ -3,6 +3,8 @@ schema_version: 1
 id: debug-snapshot-raw-bytes
 revision: 1
 status: candidate
+kind: red-guidance
+tags: [debug, diagnostics, raw-bytes]
 feature_node_id: "feature:sdk_core"
 phase: before-red
 applies_when: "A change affects preservation of agent-written diagnostic artifacts that may be malformed or normalized."
@@ -24,4 +26,8 @@ No independent evaluation yet.
 
 ## Outcome
 
-Candidate awaiting the next applicable distinct task.
+Candidate awaiting Mode A paired evaluation.
+
+## Triage
+
+- 2026-12-17, rev 1: Classified as `kind: red-guidance` (`Mode A`). Verified origin suite `PhaseBHandler.test.ts` passes (27/27). Mode A Verification & Validation Plan ready (derived fault-injection: normalize/parse artifact before debug copy); awaiting paired baseline/variant TDD arms.

@@ -3,6 +3,8 @@ schema_version: 1
 id: pbb-unique-id-collision-retry
 revision: 1
 status: candidate
+kind: red-guidance
+tags: [refinement, pbb, collision-retry]
 feature_node_id: "feature:sdk_refinement"
 phase: before-red
 applies_when: "A task changes PBB directory reservation, unique-ID generation, or EEXIST collision-retry logic in saveRefinement."
@@ -25,4 +27,8 @@ No independent evaluation recorded.
 
 ## Outcome
 
-Candidate awaiting a distinct task that meets the review trigger.
+Candidate awaiting Mode A paired evaluation.
+
+## Triage
+
+- 2026-12-17, rev 1: Classified as `kind: red-guidance` (`Mode A`). Verified origin suite `RefinementPublication.test.ts` passes (34/34). Mode A Verification & Validation Plan ready (derived fault-injection: force `EEXIST` on `mkdirSync` in `saveRefinement`); awaiting paired baseline/variant TDD arms.

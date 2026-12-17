@@ -3,6 +3,8 @@ schema_version: 1
 id: review-prompt-independent-gate
 revision: 1
 status: candidate
+kind: red-guidance
+tags: [review, prompt-isolation, gate]
 feature_node_id: "feature:sdk_core"
 phase: before-red
 applies_when: "A change affects reviewer prompt inputs or the internal completion gate for TDD output."
@@ -24,4 +26,8 @@ No independent evaluation yet.
 
 ## Outcome
 
-Candidate awaiting the next applicable distinct task.
+Candidate awaiting Mode A paired evaluation.
+
+## Triage
+
+- 2026-12-17, rev 1: Classified as `kind: red-guidance` (`Mode A`). Verified origin suite `ReviewHandler.test.ts` passes (41/41). Mode A Verification & Validation Plan ready (derived fault-injection: incomplete report with approving reviewer stubs); awaiting paired baseline/variant TDD arms.

@@ -3,6 +3,8 @@ schema_version: 1
 id: atomic-replacement-cleanup-failure
 revision: 1
 status: candidate
+kind: red-guidance
+tags: [state, atomic-write, cleanup]
 feature_node_id: "feature:sdk_state"
 phase: before-red
 applies_when: "A change modifies error handling around temporary-file cleanup after atomic replacement."
@@ -23,4 +25,8 @@ None yet.
 
 ## Outcome
 
-Candidate pending an independent evaluation on a distinct applicable task.
+Candidate pending an independent Mode A paired evaluation on a distinct applicable task.
+
+## Triage
+
+- 2026-12-17, rev 1: Classified as `kind: red-guidance` (`Mode A`). Verified origin suite `src/infrastructure/file-system/__tests__/AtomicFileWriter.test.ts` passes (5/5). Mode A Verification & Validation Plan ready (derived fault-injection: mask rename error with cleanup error in isolated copy); awaiting paired baseline/variant TDD arms.

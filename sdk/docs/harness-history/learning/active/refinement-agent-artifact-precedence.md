@@ -3,6 +3,8 @@ schema_version: 1
 id: refinement-agent-artifact-precedence
 revision: 1
 status: candidate
+kind: red-guidance
+tags: [refinement, artifact-precedence]
 feature_node_id: "feature:sdk_core"
 phase: before-red
 applies_when: "A refinement task changes how the handler obtains a result that the agent must write to a file."
@@ -25,4 +27,8 @@ No independent evaluation recorded.
 
 ## Outcome
 
-Candidate awaiting a distinct task that meets the review trigger.
+Candidate awaiting Mode A paired evaluation.
+
+## Triage
+
+- 2026-12-17, rev 1: Classified as `kind: red-guidance` (`Mode A`). Verified origin suites `RefinementPublication.test.ts` (34/34) and `RefinementAtomicWrite.test.ts` (1/1) pass. Mode A Verification & Validation Plan ready (derived fault-injection: disagreeing agent response vs staged file); awaiting paired baseline/variant TDD arms.
