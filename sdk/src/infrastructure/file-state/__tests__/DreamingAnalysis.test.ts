@@ -59,4 +59,52 @@ describe('Project Dreaming analysis receipts', () => {
     const result = validateDreamingReceipt(JSON.stringify({ episode_id: 'ep-legacy', status: 'recorded', hypothesis_id: 'legacy-rule' }), root, 'ep-legacy', ['ep-legacy'])
     expect(result).toMatchObject({ status: 'recorded', hypotheses: [{ id: 'legacy-rule', disposition: 'already_linked', origin_episode_ids: ['ep-legacy'] }] })
   })
+
+  it('guides classification and memory reconciliation in buildDreamingPrompt and validates kind/tags on receipts', () => {
+    const prompt = buildDreamingPrompt({ episode_id: 'ep-sec' }, false)
+    expect(prompt).toContain('red-guidance')
+    expect(prompt).toContain('memory-rule')
+    expect(prompt).toContain('feature-evolution')
+    expect(prompt).toContain('qa-scenario')
+    expect(prompt).toContain('docs/adr/')
+
+    const archived = join(root, 'docs/harness-history/learning/archived')
+    mkdirSync(archived, { recursive: true })
+    writeFileSync(join(archived, 'utf8-bom-rule.md'), '---\nid: utf8-bom-rule\nstatus: codified\nkind: memory-rule\ntags: [encoding, bug-fix]\nfeature_node_id: "feature:sdk_core"\napplies_when: parser reads text\nproposed_action: strip BOM\nskip_when: already stripped\nprediction: catches BOM failure\nrefutation: baseline catches it\nreview_trigger: next parser change\n---\n## Origin evidence\nep-bom')
+
+    const valid = validateDreamingReceipt(JSON.stringify({
+      episode_id: 'ep-bom',
+      project: root,
+      feature: 'feature:sdk_core',
+      inspected_episode_ids: ['ep-bom'],
+      status: 'recorded',
+      evidence_refs: ['src/Parser.ts#stripBom'],
+      hypotheses: [{ id: 'utf8-bom-rule', disposition: 'created', kind: 'memory-rule', tags: ['encoding', 'bug-fix'], origin_episode_ids: ['ep-bom'] }],
+    }), root, 'ep-bom', ['ep-bom'])
+    expect(valid.status).toBe('recorded')
+    expect(valid.hypotheses?.[0]).toMatchObject({ id: 'utf8-bom-rule', kind: 'memory-rule', tags: ['encoding', 'bug-fix'] })
+
+    const validQa = validateDreamingReceipt(JSON.stringify({
+      episode_id: 'ep-bom',
+      project: root,
+      feature: 'feature:sdk_core',
+      inspected_episode_ids: ['ep-bom'],
+      status: 'recorded',
+      evidence_refs: ['src/Parser.ts#stripBom'],
+      hypotheses: [{ id: 'utf8-bom-rule', disposition: 'already_linked', kind: 'qa-scenario', tags: ['packaging'], origin_episode_ids: ['ep-bom'] }],
+    }), root, 'ep-bom', ['ep-bom'])
+    expect(validQa.status).toBe('recorded')
+    expect(validQa.hypotheses?.[0]).toMatchObject({ id: 'utf8-bom-rule', kind: 'qa-scenario' })
+
+    const invalidKind = validateDreamingReceipt(JSON.stringify({
+      episode_id: 'ep-bom',
+      project: root,
+      feature: 'feature:sdk_core',
+      inspected_episode_ids: ['ep-bom'],
+      status: 'recorded',
+      evidence_refs: ['src/Parser.ts#stripBom'],
+      hypotheses: [{ id: 'utf8-bom-rule', disposition: 'created', kind: 'unknown-kind', origin_episode_ids: ['ep-bom'] }],
+    }), root, 'ep-bom', ['ep-bom'])
+    expect(invalidKind.status).toBe('incomplete')
+  })
 })

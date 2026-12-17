@@ -18,3 +18,12 @@ python3 <skill-directory>/../project-dreaming/scripts/red_orientation.py <projec
 ```
 
 The helper checks structural preconditions. The six Project Memory stages govern evidence and final validation. If the helper cannot be used, apply the same revision and verification conditions in the document workflow and use an atomic replacement.
+
+## Memory-rule codification handoffs (`codify_rule`)
+
+When Dream Evaluator sends a `codify_rule` handoff (an architectural invariant, testing standard, or bug-derived rule with `rule_summary` and `evidence`):
+
+1. **Select scope.** Resolve the target ADR (`docs/adr/ARCHITECTURE.md`, `docs/adr/SECURITY.md`, `docs/adr/TESTS.md`, etc.) or owning feature (`docs/feature/*.md`) via `docs/.graph.json`.
+2. **Ground.** Inspect the supplied evidence outside harness history. Check whether an equivalent rule or claim already exists; if so, return `already_current` with its exact locator so Dream Evaluator can archive the hypothesis as `codified`.
+3. **Update & Consolidate.** Record the rule in the owning ADR's `## PATTERNS` (`REQUIRED:` / `PROHIBITED:`) or feature's `graph.knowledge`, respecting the 20,000-character limit and updating `docs/.digest.md` if broadly relevant.
+4. **Validate.** Return a receipt with `operation: "codify_rule"`, `destination`, `hypothesis_id`, `revision`, `result` (`written`, `already_current`, or `conflict`), and the verified locator.

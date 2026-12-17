@@ -4,6 +4,14 @@
 
 Project Dreaming records the proposed rule, origin, prediction, and refutation. On an explicit invocation, Dream Evaluator freezes that revision and the success criteria in the evaluation attempt before opening any results. Pick the primary acceptance check and any process gain that can confirm the prediction when first-pass results tie. The evaluator selects a different task and owns the held-out cases and raw outputs outside the proposing session and its readable project history. A pilot setup may describe case families openly. Keep the concrete task prompts, starting fixtures, and checks reserved until the freeze.
 
+### Evaluator-derived verification tasks (task-independent mode)
+
+When no external task is supplied for a `red-guidance` hypothesis, Dream Evaluator does **not** leave the candidate idle. Instead, it synthesizes a **Verification & Validation Plan** before freezing the attempt:
+
+1. Derive a minimal, self-contained task or fault-injection scenario scoped to the owning feature that directly exercises `applies_when`, `prediction`, and `refutation` (e.g., adding/modifying a parser or handler in an isolated copy where omitting the target guard reproduces the predicted failure).
+2. Include at least one in-scope case and one boundary/exception case (`skip_when`).
+3. Freeze the derived task-set ID, prompts, starting snapshot, and reserved assertions before launching baseline and variant arms, applying the exact same isolation, verification, and tie-breaking rules below.
+
 ## Run and verify
 
 For each case, start baseline and variant in isolated project copies with matching code, acceptance criteria, specs, model, effort, and budget. Use fresh sessions without shared working files or conversation history. Insert the candidate as the only added orientation in the variant feature document. Leave the baseline's feature and normal TDD path as they were. Before running, check shared instructions and examples for candidate-equivalent advice. Keep the candidate outside the canonical feature during evaluation. Discard pairs that differ in unrelated inputs or that expose the candidate to baseline or the reserved checks to either arm.

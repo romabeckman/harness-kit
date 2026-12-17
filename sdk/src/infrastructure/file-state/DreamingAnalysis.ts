@@ -7,6 +7,8 @@ import { projectFile } from './DreamingEpisodeStore'
 import type { DreamingEpisode } from './DreamingEpisodeStore'
 import { toForwardSlashes } from '../../shared/pathUtils'
 
+export type HypothesisKind = 'red-guidance' | 'memory-rule' | 'feature-evolution' | 'qa-scenario'
+
 export interface DreamingReceipt {
   episode_id: string
   project: string
@@ -14,11 +16,19 @@ export interface DreamingReceipt {
   inspected_episode_ids: string[]
   status: 'recorded' | 'no_hypothesis' | 'incomplete'
   evidence_refs: string[]
-  hypotheses?: { id: string; disposition: 'created' | 'updated' | 'already_linked'; origin_episode_ids: string[] }[]
+  hypotheses?: {
+    id: string
+    disposition: 'created' | 'updated' | 'already_linked'
+    kind?: HypothesisKind
+    tags?: string[]
+    origin_episode_ids: string[]
+  }[]
   reason?: string
   step?: string
   required_input?: string
 }
+
+const HYPOTHESIS_KINDS: readonly string[] = ['red-guidance', 'memory-rule', 'feature-evolution', 'qa-scenario']
 
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(text)
@@ -56,7 +66,8 @@ export function buildDreamingPrompt(payload: Record<string, unknown>, collection
     'Explicitly invoke harness-kit:project-dreaming. Read and apply its contract for this project and feature.',
     'Inspect only the supplied task sources and related attempts in chronological order. Attribute each observation to its project and attempt; do not invent evidence. Classified findings are optional.',
     'Treat sourceIssues as unresolved provenance. Do not guess the owner or use an ambiguous path as evidence. If an issue blocks necessary inspection, return incomplete and name its path and the required input; otherwise continue from independent verified sources.',
-    'Find zero, one, or several distinct falsifiable choices of test selection, ordering, or reuse. One verifiable episode is sufficient, even without observed impact or a future ticket. Reconcile equivalent decisions and origins under existing IDs.',
+    'Find zero, one, or several distinct falsifiable choices of test selection, ordering, or reuse, architectural/testing invariants, runtime/E2E/packaging checks, or capability/safeguard gaps. One verifiable episode is sufficient, even without observed impact or a future ticket. Reconcile equivalent decisions and origins under existing IDs.',
+    'Classify each hypothesis with kind (red-guidance, memory-rule, feature-evolution, or qa-scenario) and lowercase tags (e.g., security, architecture, bug-fix, packaging). Check canonical Project Memory (docs/adr/, docs/.digest.md, docs/feature/) for already-codified rules so confirmed invariants are archived as codified rather than left pending.',
     'Use only the owning project for learning records. Inspect cited test contents and distinguish observed facts from predictions. Read metadata.md, steps.md, verdict.md and score.md from supplied trace paths when present.',
     collectionOnly ? 'Only collect and reconcile hypotheses; do not evaluate, publish, or withdraw.' : [
       'Keep this review focused on collecting hypotheses. Evaluation belongs to the separate Dream Evaluator.',
@@ -96,6 +107,8 @@ export function validateDreamingReceipt(raw: string, root: string, episodeId: st
     if (!entry || typeof entry !== 'object') return incomplete('Invalid hypothesis entry.')
     const item = entry as Record<string, unknown>
     if (!text(item.id) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.id) || !['created', 'updated', 'already_linked'].includes(String(item.disposition)) || !strings(item.origin_episode_ids) || !item.origin_episode_ids.length || item.origin_episode_ids.some(id => !inspected.includes(id))) return incomplete('Invalid hypothesis ID, disposition, or origin.')
+    if (item.kind !== undefined && (!text(item.kind) || !HYPOTHESIS_KINDS.includes(item.kind))) return incomplete('Invalid hypothesis kind.')
+    if (item.tags !== undefined && !strings(item.tags)) return incomplete('Invalid hypothesis tags.')
     const path = ['active', 'archived'].map(queue => projectFile(root, `docs/harness-history/learning/${queue}/${item.id}.md`)).find(Boolean)
     if (!path) return incomplete(`The reported hypothesis ${item.id} was not found in the owning project.`)
     try {

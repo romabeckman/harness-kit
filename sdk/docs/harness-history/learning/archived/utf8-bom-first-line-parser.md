@@ -2,7 +2,18 @@
 schema_version: 1
 id: utf8-bom-first-line-parser
 revision: 1
-status: candidate
+status: codified
+kind: memory-rule
+tags: [encoding, parser, bug-fix]
+origin_type: bug-fix
+target_destination: "adr:architecture"
+codified_in:
+  - path: "docs/adr/ARCHITECTURE.md"
+    locator: "REQUIRED: Read and write all JSON files as UTF-8 without a byte order mark (BOM); strip a leading \\uFEFF when reading agent-written or external files"
+  - path: "docs/adr/ARCHITECTURE.md"
+    locator: "PROHIBITED: Emit a UTF-8 BOM (\\uFEFF) when writing JSON or text state artifacts"
+  - path: "docs/.digest.md"
+    locator: "read/write UTF-8 JSON without BOM and strip leading `\\uFEFF` on external/agent-written files"
 feature_node_id: "feature:sdk_core"
 phase: before-red
 applies_when: "A change in sdk_core adds or modifies a parser or validator that reads an agent-written or external text/Markdown file using start-of-file or line-prefix matching."
@@ -21,8 +32,16 @@ review_trigger: "The next distinct sdk_core task that adds or modifies a line-or
 
 ## Evaluations
 
-No independent evaluation yet.
+### eval-mode-b-20261217
+
+- Revision and freeze: 1, 2026-12-17, Mode B (Invariant & Memory Verification)
+- Frozen condition, action and exception: Line-oriented or text-file parser reading agent-written or external files strips leading `\uFEFF`; skip if already handled or BOM rejected by contract.
+- Verification & Validation Plan: (1) Check canonical Project Memory (`docs/adr/ARCHITECTURE.md`, `docs/.digest.md`); (2) Verify `ScopeReviewBatch.ts` / `PhaseFileUtils.ts` / `TddOutputService.ts` alignment; (3) Re-run `ScopeReviewBatch.test.ts` and `ScopeReviewHandler.test.ts`.
+- Observed results:
+  - Canonical memory check: Confirmed codified in `docs/adr/ARCHITECTURE.md` (REQUIRED and PROHIBITED UTF-8 BOM rules) and `docs/.digest.md`.
+  - Regression test verification: `npx vitest run src/downstream/orchestrator/services/__tests__/ScopeReviewBatch.test.ts src/downstream/orchestrator/phases/__tests__/ScopeReviewHandler.test.ts` passed 2 files, 31/31 tests.
+- Decision and rationale: `codified` — invariant is already documented in canonical Project Memory and covered by passing regression tests.
 
 ## Outcome
 
-Candidate awaiting the next distinct task that meets the review trigger.
+Archived as `codified` on 2026-12-17. Codified in `docs/adr/ARCHITECTURE.md` and `docs/.digest.md`.

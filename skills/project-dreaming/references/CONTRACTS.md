@@ -10,6 +10,10 @@ schema_version: 1
 id: statement-export-page-boundary
 revision: 1
 status: candidate
+kind: red-guidance
+tags: [pagination, export]
+origin_type: first-pass-gap
+target_destination: "feature:statement_export#RED-guidance"
 feature_node_id: "feature:statement_export"
 phase: before-red
 applies_when: "A task changes ordering in a paginated statement export."
@@ -20,6 +24,14 @@ refutation: "The baseline catches the same failure or the extra test duplicates 
 review_trigger: "Next task changing pagination or the statement export ordering."
 ---
 ```
+
+Optional classification fields (keep all required `schema_version: 1` fields above for compatibility; legacy records without `kind` default to `red-guidance`):
+
+- `kind`: `red-guidance` (test-selection/ordering heuristic for `## RED guidance`), `memory-rule` (architectural invariant, testing standard, or bug-derived rule targeting `docs/adr/*.md`, `docs/.digest.md`, or `graph.knowledge`), `feature-evolution` (missing capability, security safeguard, or cross-cutting enhancement requiring a new feature or scope change), or `qa-scenario` (runtime, E2E, browser, CLI, Docker, or installed-package verification that source-level unit tests cannot catch).
+- `tags`: list of lowercase kebab-case domain/quality tags (e.g., `[security, authentication]`, `[encoding, parser, bug-fix]`, `[resilience]`).
+- `origin_type`: `bug-fix`, `review-finding`, `first-pass-gap`, or `risk-analysis`.
+- `target_destination`: canonical target identifier, e.g., `feature:<slug>#RED-guidance`, `adr:architecture`, `adr:security`, `adr:tests`, or `backlog:new-feature`.
+- `codified_in`: list of `{path, locator}` objects populated when the invariant is already recorded or published in canonical Project Memory.
 
 Use these three headings:
 
@@ -65,6 +77,9 @@ Use this record for each paired attempt. Complete the freeze before the evaluato
 | `in_evaluation` | Active with frozen revision and a selected evaluation. Inconclusive attempts need a new trigger to stay active. |
 | `validated` | Active until the canonical publication is confirmed. |
 | `published` | Archived with the verified publication link and evaluation. |
+| `codified` | Archived after verifying the rule/invariant is already recorded in canonical Project Memory (`docs/adr/**`, `docs/.digest.md`, or `docs/feature/**`) and supported by codebase/test evidence; record `codified_in` locators in frontmatter and `## Outcome`. |
+| `promoted_to_feature` | Archived after verifying a capability/safeguard gap that cannot be solved by test selection or a doc rule alone; linked to a persisted feature-evolution proposal under `docs/harness-history/learning/proposals/<id>.md`. |
+| `qa_promoted` | Archived after verifying a runtime, E2E, or packaging check and persisting a reusable QA scenario under `docs/harness-history/learning/qa-scenarios/<id>.md` (or linking a verified E2E test) for `qa-orchestrator` / `hrns qa`. |
 | `refuted` | Archived with counterexample and rationale. |
 | `obsolete`, `inconclusive` | Close when the contract/backlog changes or evaluation has ended without useful evidence and a next trigger. Archive when evaluated, published, or externally referenced. Preserve verifiable origins with a recorded disposition if retained. |
 | `duplicate` | Merge distinct evidence into the canonical record first. Remove the redundant record only after verifying absence of references. Otherwise archive the ID with a pointer. |
@@ -160,7 +175,43 @@ Deliver a JSON object inline or in a temporary file outside harness history, wit
 }
 ```
 
-Use an orientation object for publish. For `withdraw`, omit `orientation`, send the revision being withdrawn and expect that same canonical revision, and give the reason and directly inspectable counterevidence. For replacement, retain the ID and use the previous canonical revision as the expected revision. The evidence summary must provide checkable support directly. It may cite the ID of an independent evaluation for correlation. Keep raw reserved materials with Dream Evaluator. Project Dreaming owns candidate proposals, revisions and origins. Dream Evaluator owns the evaluation, outcome and publication receipt in the same record. Project Memory receives the scoped handoff and stays outside harness history. A factual correction is handled by Project Memory's normal claim and evidence workflow.
+Use an orientation object for publish. For `withdraw`, omit `orientation`, send the revision being withdrawn and expect that same canonical revision, and give the reason and directly inspectable counterevidence. For `codify_rule` (a validated `memory-rule` not yet in canonical Project Memory), set `destination` to `docs/adr/<DOC>.md` or `docs/feature/<DOC>.md`, omit `orientation`, and include `rule_summary` (`applies_when`, `statement`, `section`, `tags`) plus `evidence` so Project Memory can ground and record it under its ADR/ontology rules. For replacement, retain the ID and use the previous canonical revision as the expected revision. The evidence summary must provide checkable support directly. It may cite the ID of an independent evaluation for correlation. Keep raw reserved materials with Dream Evaluator. Project Dreaming owns candidate proposals, revisions and origins. Dream Evaluator owns the evaluation, outcome and publication receipt in the same record. Project Memory receives the scoped handoff and stays outside harness history. A factual correction is handled by Project Memory's normal claim and evidence workflow.
+
+## Feature evolution proposal
+
+When Dream Evaluator (or triage) determines a `feature-evolution` hypothesis requires a new capability or scope change (e.g., brute-force login protection under `security`), write a proposal under `docs/harness-history/learning/proposals/<id>.md` in the owning project (never directly into `docs/feature/`, which owns implemented behavior):
+
+```yaml
+---
+id: <hypothesis-id>
+source_hypothesis_id: <hypothesis-id>
+revision: <revision>
+status: proposed
+tags: [security, authentication]
+affected_features: ["feature:login"]
+recommended_next_skill: pbb-design
+---
+```
+
+Include these sections: `## Problem and risk`, `## Proposed capability`, `## Gap verification` (project-relative code/doc locators confirming the safeguard is absent), and `## Validation plan` (concrete acceptance and test criteria to verify the capability once implemented). Archive the source hypothesis as `promoted_to_feature` with the proposal's project-relative path in `## Outcome`.
+
+## QA scenario artifact (`qa-scenario`)
+
+When Dream Evaluator validates a `qa-scenario` hypothesis (runtime, E2E, browser, CLI, Docker, or installed-package behavior), persist a reusable scenario specification under `docs/harness-history/learning/qa-scenarios/<id>.md` (ready for `qa-orchestrator` / `hrns qa run`) or link the verified E2E test locator:
+
+```yaml
+---
+id: <hypothesis-id>
+source_hypothesis_id: <hypothesis-id>
+revision: <revision>
+status: ready
+profile: cli # api | browser | cli | mcp | packaging | e2e
+tags: [packaging, smoke]
+affected_features: ["feature:sdk_package"]
+---
+```
+
+Include `## Target and prerequisites`, `## Scenario steps (Given / When / Then)`, and `## Verified runtime evidence`. Archive the source hypothesis as `qa_promoted` with the scenario's project-relative path in `## Outcome`.
 
 Before dispatch, Dream Evaluator atomically saves the exact JSON object under `docs/harness-history/learning/handoffs/<id>/r<revision>-<operation>.json` in the owning project. Record that relative locator, operation, expected revision and next retry condition in `## Outcome` before calling Project Memory. Use the same file for identical re-entry. Reconcile differing content against the recorded decision before proceeding, and preserve any superseded request as history. Keep the referenced verification evidence reachable across sessions outside harness history and `docs/product/`. Send Project Memory a copy of the JSON inline or via a temporary file.
 

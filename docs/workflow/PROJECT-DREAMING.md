@@ -69,7 +69,12 @@ Open a fresh session and give the evaluator the owning project and hypothesis ID
 
 > Use `$dream-evaluator` to evaluate the hypothesis `login-threshold-boundary` in the login project.
 
-The evaluator reads the saved record and selects an applicable task distinct from the original delivery. For example, it can ask both TDD sessions to change the default limit from three to five in their own copies of the project. The task need not have a Jira issue or a planned feature, but the comparison and its evidence must apply to the owning feature. The simulated code change stays in the evaluation copies.
+The evaluator reads the saved record, checks canonical Project Memory (`docs/adr/**`, `docs/.digest.md`, `docs/feature/**`), and selects an evaluation mode by `kind`—without blocking on an external ticket:
+
+- **Mode A (`red-guidance`):** Uses an external distinct task if supplied, or synthesizes a self-contained verification task in isolated copies. Runs baseline vs. variant TDD arms and an independent verifier.
+- **Mode B (`memory-rule`):** Verifies whether an architectural/testing invariant or bug-derived rule is already codified in Project Memory and enforced across code and tests. Archives already-codified rules as `codified`, or hands off uncodified rules to Project Memory (`codify_rule`).
+- **Mode C (`feature-evolution`):** Verifies capability/safeguard gaps (e.g., missing brute-force login protection tagged `security`), generates a structured Feature Evolution Proposal with a validation plan under `docs/harness-history/learning/proposals/<id>.md`, and archives the hypothesis as `promoted_to_feature` for `pbb-design` or `scope-refinement`.
+- **Mode D (`qa-scenario`):** Verifies runtime, E2E, browser, CLI, Docker, or installed-package checks that source-level unit tests cannot catch, saves a reusable QA scenario under `docs/harness-history/learning/qa-scenarios/<id>.md` for `qa-orchestrator` / `hrns qa`, and archives the hypothesis as `qa_promoted`.
 
 Provide the project path and hypothesis ID. Optionally provide a distinct applicable task. The evaluator prepares the comparison, including matched copies and independent verification. If it cannot obtain a suitable task, independent sessions, or a comparable starting snapshot, it reports the missing prerequisite and a next action; the candidate remains pending.
 
