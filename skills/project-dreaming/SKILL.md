@@ -33,7 +33,7 @@ Accept a feature node/path, episode or session ID, trace, test locator, rework e
 
 ## 2. Formulate or reconcile a hypothesis
 
-1. **Deduplicate & check memory:** Inspect `active/`, `archived/`, published `## RED guidance`, and canonical Project Memory (`docs/adr/**`, `docs/.digest.md`, feature `graph.knowledge`). Match decision/condition/exception to reuse ID; append new origins by locator (same origin = no-op); follow aliases.
+1. **Deduplicate & check memory:** Inspect `active/`, `archived/`, `proposals/`, `qa-scenarios/`, published `## RED guidance`, and canonical Project Memory (`docs/adr/**`, `docs/.digest.md`, feature `graph.knowledge`). Match decision/condition/exception to reuse ID; append new origins by locator (same origin = no-op); follow aliases.
 2. **Classify `kind` & `tags` (keeping required `schema_version: 1` fields):**
 
 | `kind` | When to use | Target & special rule |
@@ -55,5 +55,8 @@ Accept a feature node/path, episode or session ID, trace, test locator, rework e
 ## 4. Triage pending work (release or scoped review)
 
 1. **Scope:** Review `active/` records, unresolved publish/withdraw handoffs, and published records with counterevidence or changed contracts/sources (including features without recent deliveries). Missing task/source leaves item pending with concrete next condition.
-2. **Memory Reconciliation Pass:** Cross-check each `active/` candidate against `docs/adr/**`, `docs/.digest.md`, and `docs/feature/**` (`graph.knowledge`, `## RED guidance`). If already codified and supported by code/tests, record `codified_in` in `## Triage` and refer ID to Dream Evaluator to archive as `codified`. Classify untyped legacy candidates (`kind` + `tags`) for task-independent evaluation.
+2. **Memory Reconciliation, Reaper & Purge Pass:**
+   - Cross-check each `active/` candidate against `docs/adr/**`, `docs/.digest.md`, and `docs/feature/**` (`graph.knowledge`, `## RED guidance`). If already codified and supported by code/tests, record `codified_in` in `## Triage` and refer ID to Dream Evaluator to archive as `codified`. Classify untyped legacy candidates (`kind` + `tags`) for task-independent evaluation.
+   - Reap `docs/harness-history/learning/proposals/*.md` (`status: proposed`) and `qa-scenarios/*.md` (`status: ready`): mark `implemented`/`superseded` (or prune if terminal) any proposal already absorbed into `docs/feature/**` or `docs/pbb/**`, and mark `qa-scenarios` `superseded` if covered by `tests/e2e/` or withdrawn.
+   - **Purge `archived/` after review:** Verify graduated `archived/<id>.md` records have their live target (`## RED guidance`, `codified_in`, `proposals/<id>.md`, or `qa-scenarios/<id>.md`) and no pending withdrawal/handoff, then **delete `archived/<id>.md`**. Also delete `obsolete`/`duplicate` (zero inbound refs) and `refuted` records once release review confirms them.
 3. **Record & refer:** Append a dated `## Triage` entry (trigger/source, disposition, next action/trigger). Keep valid guidance; refer met triggers, interrupted handoffs by original locator, and credible counterevidence (for withdrawal or newly evaluated replacement) to Dream Evaluator (same project + ID in a separate session). Report items referred vs. waiting.

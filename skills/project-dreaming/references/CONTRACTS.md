@@ -80,7 +80,7 @@ Paired evaluation attempt template (omit optional cost fields/column if unavaila
 | `obsolete`, `inconclusive` | Close when contract/backlog changes or evaluation yields no useful evidence and no trigger; archive if evaluated, published, or externally referenced; keep verifiable origins if retained. |
 | `duplicate` | Merge distinct evidence into canonical record first; delete only after confirming zero references, else archive with alias pointer. |
 
-- **Retention & Concurrency:** Never delete a verifiable origin due to age or missing ticket. Delete an unsupported draft only after confirming zero evidence, evaluations, inbound refs, and testable tasks (else retain with check as trigger). Before editing, verify revision and disk state; reload/reconcile concurrent edits by stable ID (merging only compatible evidence); use atomic writes and same-project moves; reconcile dual copies from interrupted edits before removing redundancy; keep record until publication/withdrawal is independently verified; re-entry must be idempotent.
+- **Retention, Purge & Concurrency:** `archived/` is a **review-stage buffer**, not permanent storage. Never delete a verifiable origin in `active/` due to age or missing ticket. During release review / triage, after verifying the destination memory/artifact exists and no handoff/withdrawal is pending, **delete** graduated `archived/<id>.md` records (`published`, `codified`, `promoted_to_feature`, `qa_promoted`), `obsolete`/`duplicate` records with zero inbound refs, and `refuted` records after review confirmation. Delete an unsupported draft only after confirming zero evidence, evaluations, inbound refs, and testable tasks (else retain with check as trigger). Before editing, verify revision and disk state; reload/reconcile concurrent edits by stable ID (merging only compatible evidence); use atomic writes and same-project moves; reconcile dual copies from interrupted edits before removing redundancy; keep record until publication/withdrawal is independently verified; re-entry must be idempotent.
 
 ## Analysis receipt
 
@@ -159,7 +159,7 @@ Deliver JSON inline or via temp file outside harness history:
 ```
 
 - **Operations:** `publish` uses `orientation` (replacement retains ID and sets `expected_published_revision` to prior canonical revision). `withdraw` omits `orientation`, sets `revision` == `expected_published_revision`, and supplies reason + inspectable counterevidence. `codify_rule` (uncodified `memory-rule`) sets `destination` to `docs/adr/<DOC>.md` or `docs/feature/<DOC>.md`, omits `orientation`, and supplies `rule_summary` (`applies_when`, `statement`, `section`, `tags`) + `evidence`. Factual corrections use Project Memory's normal claim workflow.
-- **Dispatch & Resume:** Keep raw reserved materials with Dream Evaluator and cited evidence outside harness history and `docs/product/`. Before dispatch, atomically save exact JSON to `docs/harness-history/learning/handoffs/<id>/r<revision>-<operation>.json` and record its locator, operation, expected revision, and retry condition in `## Outcome`. Reuse same file on identical re-entry; reconcile differing content and preserve superseded requests. On resume, resolve by ID/revision, check supersession, load original payload (or recover legacy from verified artifacts, else stay pending), and verify canonical state; replaying an already-completed match can recover its receipt. Preserve confirmed receipt and handoff locator in the archived record.
+- **Dispatch & Resume:** Keep raw reserved materials with Dream Evaluator and cited evidence outside harness history and `docs/product/`. Before dispatch, atomically save exact JSON to `docs/harness-history/learning/handoffs/<id>/r<revision>-<operation>.json` and record its locator, operation, expected revision, and retry condition in `## Outcome`. Reuse same file on identical re-entry; reconcile differing content and preserve superseded requests. On resume, resolve by ID/revision, check supersession, load original payload (or recover legacy from verified artifacts, else stay pending), and verify canonical state; replaying an already-completed match can recover its receipt. **In-flight only:** once `published`, `codified`, or `withdrawn` is verified and the receipt summary is recorded in `archived/<id>.md`, delete the completed handoff JSON (and empty `<id>/` dir) so `handoffs/` holds only pending work.
 - **Receipt:** Project Memory returns `operation`, `destination`, `feature_node_id`, `hypothesis_id`, `revision`, `result` (`written` | `already_current` | `conflict`), and `checks` (must meet the [20,000-character file limit](../../project-memory/SKILL.md#total-context-budget)). Conflict (including equal revision with different content) or unresolved evidence stays pending; check supersession before retry.
 
 ## Feature evolution proposal
@@ -178,7 +178,7 @@ recommended_next_skill: pbb-design
 ---
 ```
 
-Sections: `## Problem and risk`, `## Proposed capability`, `## Gap verification` (project-relative locators proving absence), `## Validation plan` (acceptance/test criteria). Archive hypothesis as `promoted_to_feature` with proposal path in `## Outcome`.
+Sections: `## Problem and risk`, `## Proposed capability`, `## Gap verification` (project-relative locators proving absence), `## Validation plan` (acceptance/test criteria). Statuses: `proposed` (surfaced at `run-upstream` / `pbb-design` intake) | `accepted` | `rejected` | `implemented` | `superseded` (reaped by `project-dreaming` triage). Archive hypothesis as `promoted_to_feature` with proposal path in `## Outcome`.
 
 ## QA scenario artifact
 
@@ -196,7 +196,7 @@ affected_features: ["feature:sdk_package"]
 ---
 ```
 
-Sections: `## Target and prerequisites`, `## Scenario steps (Given / When / Then)`, `## Verified runtime evidence`. Archive hypothesis as `qa_promoted` with scenario path in `## Outcome`.
+Sections: `## Target and prerequisites`, `## Scenario steps (Given / When / Then)`, `## Verified runtime evidence`. Statuses: `ready` (consumed by `qa-orchestrator` during `INTAKE` / `SCENARIO_DESIGN` for matching scope/profile) | `executed` | `superseded`. Archive hypothesis as `qa_promoted` with scenario path in `## Outcome`.
 
 ## TDD use
 

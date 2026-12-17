@@ -88,15 +88,15 @@ Compare verified results to frozen criteria, recheck revision, and persist sanit
 3. **`qa_promoted`:** Write `docs/harness-history/learning/qa-scenarios/<id>.md` per `#qa-scenario-artifact` (or record verified E2E locator); link in `## Outcome`; move to `archived/<id>.md` (`status: qa_promoted`).
 4. **`publish` (`red-guidance`) or `codify_rule` (uncodified `memory-rule`):**
    - Discard superseded requests; on retry reuse original handoff + ID. Atomically save handoff JSON under `docs/harness-history/learning/handoffs/<id>/r<revision>-<operation>.json` and record locator + retry trigger in `## Outcome` before dispatch (evidence outside harness history/`docs/product/`).
-   - Invoke [Project Memory](../project-memory/SKILL.md). Verify receipt **and** actual canonical doc via `.graph.json`: `publish` requires single matching ID + deep equality with orientation + resolving sources; `codify_rule` requires rule/claim + locators in target ADR or `graph.knowledge`. Check prose for contradictions and record the actual comparison/checks before archiving as `published` (or `codified`). On conflict/interruption, keep `validated` + retry trigger (never claim from receipt alone).
+   - Invoke [Project Memory](../project-memory/SKILL.md). Verify receipt **and** actual canonical doc via `.graph.json`: `publish` requires single matching ID + deep equality with orientation + resolving sources; `codify_rule` requires rule/claim + locators in target ADR or `graph.knowledge`. Check prose for contradictions and record the actual comparison/checks before archiving as `published` (or `codified`), then delete the completed `handoffs/<id>/r<revision>-<operation>.json` file (and empty `<id>/` dir). On conflict/interruption, keep `validated`, handoff file, and retry trigger (never claim from receipt alone).
 
 **<exit>** Outcome verified and archived, or pending with retry trigger.
 
 ## Stage 8 — Review counterevidence and withdraw
 
-1. Verify changed requirement/contradiction against accessible sources and published ID/revision (on resume, load original handoff + verify canonical state).
+1. Verify changed requirement/contradiction against accessible sources and published ID/revision (resolving directly from canonical `docs/feature/*.md` `## RED guidance` if `archived/<id>.md` was already purged after review; on resume, load original handoff + verify canonical state).
 2. Atomically save withdrawal handoff (`expected_published_revision`, reason, inspectable counterevidence) and record locator + retry trigger in `## Outcome` before dispatch; reuse payload on resume.
-3. Invoke `project-memory`; verify receipt **and** canonical removal via feature route, recording reason and verified receipt. On conflict/interruption, keep pending withdrawal + trigger. Replacements require a newly evaluated revision.
+3. Invoke `project-memory`; verify receipt **and** canonical removal via feature route, recording reason and verified receipt, then delete the completed withdrawal handoff JSON. On conflict/interruption, keep pending withdrawal, handoff file, and trigger. Replacements require a newly evaluated revision.
 
 **<exit>** Withdrawal verified, pending with trigger, or counterevidence insufficient.
 

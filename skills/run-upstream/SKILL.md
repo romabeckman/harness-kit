@@ -49,7 +49,7 @@ The flow is iterative and non-linear: prototype or review findings may reopen `D
 
 Execute [00-bootstrap.md](references/phases/00-bootstrap.md) first on every session start or resume, then run each selected phase through one facilitation loop:
 
-1. **Retrieve context & baseline.** Run `memory_graph.py --retrieve --change <change-id>` (or `--retrieve --scope <scope>` during bootstrap), recording `baseline_fingerprint` and expected 16-hex `fingerprint`s for the `change` and touched domain records.
+1. **Retrieve context & baseline.** Run `memory_graph.py --retrieve --change <change-id>` (or `--retrieve --scope <scope>` during bootstrap), recording `baseline_fingerprint` and expected 16-hex `fingerprint`s for the `change` and touched domain records. When targeting an existing work repository during bootstrap/discovery, also check `docs/harness-history/learning/proposals/*.md` (`status: proposed`) as unapproved candidate inputs to surface for acceptance, deferral, or rejection.
 2. **Facilitate decision or artifact.** Drive the active phase one material question at a time, delegating backlog/prototype construction to `pbb-design` and `ui-prototype` per their contracts without duplicating PBB methodology.
 3. **Review with participant.** Present proposed outcomes, uncertainties, and impact. Iterate on revisions, or record acceptance, deferral, waiver, or explicit unknown.
 4. **Persist working artifacts.** Write authorized `docs/pbb/<pbb-id>/` updates, preserving stable IDs. Determine recoverable VCS revision and set `Artifact availability` (`shared`, `local_only`, `unavailable`, or `none`).
