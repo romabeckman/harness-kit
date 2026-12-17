@@ -6,7 +6,7 @@ Use this reference for the final discovery step in [PBB Design](../SKILL.md). Us
 
 Run the assessment if the scope identifies a frontend, someone requests a prototype, or discovery finds a concrete question that a prototype could help answer. Tie each candidate to a review goal and the affected `FNxx`, `PBIxx`, or `FLxx` records, as applicable. For example, a wireframe can compare two layouts, or a scripted prototype can make a proposed handoff understandable. Frontend scope alone does not justify generating an artifact. If an existing mockup answers the question, reuse it as evidence instead of creating a duplicate; reading a supplied mockup is not, by itself, a request to generate one. When a generated prototype is requested or decided and a visual source is supplied, use `read-ui-prototype` first to capture it as a structural Markdown specification.
 
-Record the disposition and its basis: **not needed**, **reuse existing evidence**, **generate**, or **pending/deferred**. For each prototype to generate, establish:
+Record the disposition and its basis: **not needed** (waived with explicit justification), **reuse existing evidence**, **generate**, or **pending/deferred**. Never treat a waived or deferred prototype as an executed validation. For each prototype to generate, establish:
 
 - The question or review objective, the screens or journey in scope, and the relevant evidence and record IDs.
 - The visual fidelity (low, medium, high) and the behavior level (static, scripted, functional) separately. Recommend the least elaborate combination that answers the question. Never infer authorization for functional behavior from design fidelity or product requirements.

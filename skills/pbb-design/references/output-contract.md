@@ -31,6 +31,13 @@ identity when combining products. When splitting a PBI, give each successor a
 new ID, set `Origin` to the retired PBI ID, and update live references before
 publishing. Reserve retired IDs. `Origin` is historical.
 
+During incremental execution (for example, saving an early `discovery` or
+`personas` slice before `Functionalities` and `Product Backlog` are elaborated),
+keep all nine headings in order with `PBB-Contract: 2` in `## 1. Product`: use
+`[]` as the body of any not-yet-populated record section (`## 2`–`## 6`,
+`## 8`) and a header-only `## 7. Traceability` table when no PBIs exist yet. Never
+fabricate placeholder personas, functionalities, or PBIs to fill unvisited sections.
+
 ## Records and fields
 
 | Section | Required content |

@@ -107,6 +107,13 @@ commercial order and operational dependencies. Record pending outcomes
 with no plannable feature in the decision log.
 For unmarked scope, use the existing synthesis.
 
+**Upstream handoff intake (`run-upstream` → `run-downstream`).** When the scope arrives as a `run-upstream` handoff packet (`change:<id>`, pinned `<repo>@<rev>:docs/pbb/<pbb-id>/PBB.md`, `Selected PBIs`, `Handoff target: run-downstream`, `Handoff authorization: authorized (...)`), verify before importing features:
+
+1. The package carries `PBB-Contract: 2`, is readable at the pinned revision, and every selected `pbb:<pbb-id>:PBIxx` exists with `Refinement state: ready_for_refinement`. If the business root is supplied, run `memory_graph.py "<domain-root>" --retrieve --change <change-id>` read-only and require `reconciliation.handoff_stale: false`. On any failure, stop at Step 0 and report the blocking item; do not import a partial or stale scope.
+2. Import **only** `Selected PBIs` (all PBIs when `all`). Never plan, implement, or rank `Deferred PBIs`; record them once with `PRODUCT decision --feature "-" --decision "Deferred upstream PBIs excluded" --rationale "change:<id>; <deferred IDs>" --once`.
+3. Record the origin mapping for every imported feature with `PRODUCT decision --feature <id> --decision "Origin change:<id>" --rationale "<pinned PBB locator>; PBIs <ids>" --once`, alongside the standard PBI mapping. Do not copy or mirror `UPSTREAM CHECKPOINT` into `docs/product/`.
+4. Stay inside the authorized boundaries: selected PBIs, approved rules and acceptance criteria. New business questions discovered during execution are logged as pending outcomes, not resolved by the orchestrator.
+
 **1.3 Create files (Initialize by copying templates):**
 
 For each required product file in `docs/product/`, if it does not already exist, copy it from the template model located in `skills/run-downstream/models/`:
@@ -510,6 +517,7 @@ inputs:
     - Ready Project Dreaming handoffs for each owning project, when present. Apply and verify each through the RED orientation procedure, recording confirmed receipts and leaving conflicts pending.
     - Key decisions logged in DECISIONS.md this cycle
     - Current ${completedCycles} value
+    - Origin `change:<id>` and PBI mapping per COMPLETED feature (from `DECISIONS.md`), when the scope came from a `run-upstream` handoff
   instructions:
     - REQUIRED: Validate references against Project Memory's document contract. In each project's generated documents, REFERENCES links resolve only to managed Markdown under docs/adr/, docs/business/, or docs/feature/.
     - REQUIRED: Apply Project Memory's business rules within the documentation scope. Create missing docs/business/intent.md and update relevant business documents when the cycle establishes a supported business decision.
@@ -522,6 +530,8 @@ inputs:
     - REQUIRED: Update each target project's `docs/.digest.md` and `docs/.graph.json` after topic documentation
     - PROHIBITED: Reading or modifying `docs/harness-history/`
 ```
+
+**E3b. Upstream delivery feedback.** When features originate from a `run-upstream` handoff, report each COMPLETED, BLOCKED or FAILED feature with its origin `change:<id>`, PBI IDs, project ID, revision and validation result in the final summary so `business-memory sync` can update that change's `DELIVERY PROGRESS`. Do not write to the business repository from `run-downstream`; feature validation is not evidence of deployment or business adoption.
 
 **E4. Transition:**
 

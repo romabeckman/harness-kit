@@ -26,7 +26,7 @@ Minimal business profile of the [project-memory ontology](../project-memory/refe
 | `hypothesis` | PBB assumption, prototype behavior, model suggestion or inference |
 
 - REQUIRED: A `supported` requirement cites at least one `request`, `specification` or `decision` evidence record. Delivery or code evidence never establishes business authority.
-- REQUIRED: A hypothesis is never `supported`. Repetition across generated artifacts never promotes it.
+- REQUIRED: A hypothesis is never `supported`. Repetition across generated artifacts never promotes it. Never tag a `## KNOWLEDGE` line citing a `hypothesis` or non-`supported` claim as `[Effective]`; use `[Pending decision]`, `[Hypothesis]`, or `[Pending delivery: change:<id>]` as appropriate.
 - REQUIRED: When delivery contradicts intent, keep the requirement and the observation as separate claims.
 
 ## Evidence

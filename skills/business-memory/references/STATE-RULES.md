@@ -81,6 +81,44 @@ Dated material transitions and rationale, preserving superseded evidence. Do not
 
 The table is a checkpoint, not a new runtime ledger. Record independently verifiable slices only when useful for continuity. Overall validated/delivered requires all in-scope required slices at that level or a supported explicit scope exclusion; do not derive percentages without a meaningful denominator. For mixed progress record the aggregate conservatively and show exceptions. Update only on actual change or verified new material evidence. If a task is deferred, do not assume its dependency is satisfied. `overview.md`, `roadmap.md`, `dependencies.md` and `risks.md` are compact views of canonical records and established priorities, not competing status fields. Report stale or partial coverage; use links rather than copying full state.
 
+## Upstream checkpoint and milestones
+
+A `change` record optionally includes `## UPSTREAM CHECKPOINT` (typically after `## CURRENT STATE`) as the sole persistent orchestration ledger for collaborative upstream work (`run-upstream`). Existing changes without it remain valid. `UPSTREAM CHECKPOINT` is prohibited outside `type: "change"`, adds no keys to the v1 `memory` JSON block, and stores orchestration metadata and references only—domain decisions remain in `01`–`05`. Never create `docs/upstream/`, `workspaces/upstream/`, `UPSTREAM-STATE.json`, `UPSTREAM.md`, or `MVP-CANVAS.md` in any repository.
+
+Required bullet fields (`- Label: value`) followed by a canonical 9-row phase table (`| Phase | Status |` or `| Phase | Status | Notes |`):
+
+- `Mode`: `full` | `discovery` | `vision` | `design` | `assessment` | `sequencing` | `prototype` | `review` | `resume` | `handoff`.
+- `Scope`: comma-separated lowercase scope slugs contained in `memory.scopes`.
+- `Current phase`: `bootstrap` | `discovery` | `vision` | `personas` | `design` | `assessment` | `sequencing` | `prototyping` | `synthesis` | `handoff`.
+- `Baseline revision`: pinned domain revision or explicit `provisional:<token>` / `unpinned:<reason>` (never `none` or `null`).
+- `Last reconciled revision`: verified reconciled domain revision, or `none` | `unreconciled` | `provisional[:<token>]` when shared reconciliation is pending or remote baseline is unavailable.
+- `Latest milestone`: `M00`–`M09` (`none` valid only during `bootstrap`), optionally qualified with `(partial)`, `(waived)`, `(reopened)` and/or `— <label>`. Milestones are non-linear review events (`M00` Context loaded, `M01` Discovery reviewed, `M02` Vision reviewed, `M03` Users and journeys reviewed, `M04` PBB reviewed, `M05` Assessment reviewed, `M06` MVP sequenced, `M07` Prototype reviewed, `M08` Synthesis reviewed, `M09` Handoff recorded), not mandatory maturity gates.
+- `Checkpoint revision`: positive integer (`>= 1`) incremented per checkpoint write (informational sequence; enforce optimistic concurrency via VCS revision and `--expect <id>=<fingerprint>`).
+- `PBB ID`: `none` or active PBB Contract 2 package slug (`<= 20` characters, lowercase ASCII/digits/hyphens). `change-id` and `pbb-id` need not match; reference any secondary packages in `## TRACEABILITY` without ambiguity over the active package.
+- `Artifact`: `none` or primary working-artifact locator (`[repo:]<repo>@<rev>:<path>` or `unpinned:<path>`); must reference `docs/pbb/<pbb-id>/` when `PBB ID` != `none`.
+- `Artifact availability`: `none` (requires `Artifact: none` and `PBB ID: none`) | `shared` (requires immutable `[repo:]<repo>@<rev>:<path>`, never `unpinned:` or mutable `HEAD`/`local`/`provisional`) | `local_only` | `unavailable`.
+- `Consolidation`: `not_applicable` | `pending` | `partial` | `consolidated` | `conflict_blocked` | `failed`.
+
+Optional bullet fields: `Baseline snapshots` (`none` | comma-separated `<record-id>=<16-hex-fingerprint>` tracking consulted domain record fingerprints for selective `stale` invalidation), `Sync` (`not_applicable` | `local_only` | `pending` | `synced` | `failed`), `Prototype` (`none` | `waived (<justification>)` | `<locator> (<low|medium|high>, <static|scripted|functional>[, <pending_review|reviewed|changes_requested>])`), `Selected PBIs` (`none` | `all` | comma-separated `pbb:<pbb-id>:PBIxx`), `Deferred PBIs` (`none` | comma-separated `pbb:<pbb-id>:PBIxx` disjoint from `Selected PBIs`), `Handoff target` (`none` | `pause` | `scope-refinement` | `run-downstream` | `direct-development`), and `Handoff authorization` (`none` | `pending` | `authorized (<decision-or-evidence-locator>)`).
+
+Canonical phase rows in fixed order: `Discovery`, `Vision`, `Personas`, `Design`, `Assessment`, `Sequencing`, `Prototyping`, `Synthesis`, `Handoff`. Valid phase statuses: `pending`, `in_progress`, `awaiting_review`, `completed`, `skipped`, `deferred`, `blocked`, `stale`.
+
+Enforced invariants (`memory_graph.py --check`):
+1. Separate **Checkpoint** (working continuity, unconfirmed hypotheses, open conflicts), **Consolidation** (authorized promotion of durable knowledge to `01`–`05`), and **Sync** (shared publication). Record checkpoints even on pause, conflict, or consolidation failure without claiming false shared completion. When an original PBB/prototype is `unavailable`, resume business context from semantic synthesis in the change, mark unavailability explicitly, and resolve artifact access before operations requiring the original file.
+2. Every `skipped` phase requires explicit justification in table `Notes`, `Prototype: waived (...)`, or `## HISTORY`; a `waived` prototype cannot mark `Prototyping` as `completed`.
+3. Any `blocked` phase or `blocked: true` change requires an active impediment in `## BLOCKERS`.
+4. Completing `Sequencing` (`M06` unless `(partial)`/`(reopened)`) when `PBB ID` != `none` requires non-empty `Selected PBIs` (`all` or `pbb:<pbb-id>:PBIxx`). Partial handoff (`Deferred PBIs` != `none`) keeps unselected PBIs in discovery; `change.state` cannot advance past `discovery` unless deferred PBIs are split into a separate linked `change:*` record.
+5. Completed `Handoff` (or `M09` unless `(reopened)`) requires reconciled baseline (`Last reconciled revision` not `none`/`unreconciled`/`provisional`, matching live scope `baseline_fingerprint` when a 16-hex fingerprint is used, and every `Baseline snapshots` entry matching its live domain record fingerprint), non-failed/non-conflicted `Consolidation`/`Sync`, `shared` availability for any referenced `Artifact` (and pinned locator for any generated `Prototype`), no `blocked` or `stale` phases, non-`none` `Handoff target`, explicit `authorized (...)` `Handoff authorization` for `scope-refinement`/`run-downstream`/`direct-development`, and a PBB package plus `Selected PBIs` when targeting `run-downstream`. Handoff gate approval never auto-promotes delivery lifecycle without matching execution evidence.
+
+## Parallel changes and optimistic reconciliation
+
+Multiple active changes may target the same scope and baseline concurrently (such as two checkout discoveries with distinct `change:*` IDs, checkpoints, and `docs/pbb/<pbb-id>/` packages). Read the shared domain baseline without duplicating domain files per initiative.
+
+Reconcile mandatory checkpoints on resume, before consolidating domain records, before declaring shared knowledge updated, and before handoff:
+1. Run `--retrieve --change <change-id>` (and `--retrieve --impact <record-id>` for touched records) to compare `Baseline revision` / `Last reconciled revision` and 16-hex content fingerprints against current canonical records and `concurrent_changes` (`shared_scopes`, `shared_targets`).
+2. Classify concurrent mutations: consolidate `independent` updates; merge `complementary` updates without loss; block conflicting promotion on `contradictory` rules/decisions, keeping each proposal in its own change pending human decision; mark only genuinely affected phases `stale` on `outdated_baseline`; link `dependent` changes and recheck sequencing; propose human coordination on scope `overlap` (never auto-merge initiatives); allow provisional work when remote baseline is unavailable without declaring reconciliation or final handoff complete.
+3. Protect concurrent edits to the same change or domain records via expected-revision checks (`--expect <id>=<fingerprint>` and non-forced VCS push/CAS). When working artifacts and business memory live in separate repositories, publish the recoverable artifact revision first, then record its `shared` reference in the change, logging any partial failure for reconciliation on resume.
+
 ## Wave sequencer (`00-project-status/roadmap.md`)
 
 Structure `roadmap.md` as a lightweight Lean Inception **Wave Sequencer** (`Wave 1 — MVP`, `Wave 2`, `Wave 3…`, plus `Deferred`) linking `change:*` and `capability:*` IDs across successive increments:

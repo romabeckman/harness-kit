@@ -1,0 +1,30 @@
+# Handoff Contract
+
+The upstream handoff is **not** a new standalone document. It is the verified, reconciled set of canonical references already persisted across the `change` record (`00-project-status/changes/<id>.md`), consolidated `01`–`05` domain records, and—when applicable—the working PBB Contract 2 package (`docs/pbb/<pbb-id>/PBB.md` and companions).
+
+## Required handoff record fields
+
+Before recording `M09 — Handoff recorded` (`Handoff: completed`), ensure the `change` record (`## UPSTREAM CHECKPOINT`, `## OBJECTIVE`, `## CURRENT STATE`, `## TRACEABILITY`, `## NEXT ACTION`, `## BLOCKERS`, `## EVIDENCE`, `## HISTORY`) explicitly captures:
+
+1. **Identity & objective:** `change:<id>`, target business outcome, and product/vision boundaries.
+2. **Scope selection:** `Selected PBIs` (`all` or explicit `pbb:<pbb-id>:PBIxx` list) and `Deferred PBIs` (any PBIs remaining in discovery on partial handoff).
+3. **Working package & prototype provenance:** `PBB ID`, immutable `Artifact` locator (`[repo:]<repo>@<rev>:docs/pbb/<pbb-id>/PBB.md`) with `Artifact availability: shared` whenever a working package applies, and `Prototype` disposition (`none`, `waived (<justification>)`, or `<locator> (<fidelity>, <behavior>, <review_status>)` explicitly marked non-production).
+4. **Domain baseline & rules:** reconciled `Baseline revision` and `Last reconciled revision`, canonical `capability:*`, `rule:*`, `requirement:*`, `process:*`, and `design:*` IDs, governing atomic obligations/exceptions, and acceptance criteria.
+5. **Risks, dependencies & accepted open items:** unresolved non-blocking assumptions/questions explicitly accepted for downstream refinement, plus cross-change/project dependencies.
+6. **Destination & explicit authorization:** `Handoff target` (`pause`, `scope-refinement`, `run-downstream`, or `direct-development`) and `Handoff authorization` (`authorized (<human-decision-or-request-locator>)` required for any target other than `pause`).
+
+## Destination gate matrix
+
+| `Handoff target` | Mandatory gate conditions | Lifecycle & consumer behavior |
+| --- | --- | --- |
+| `pause` (final vision / parked review) | Progress reviewed, checkpoint persisted, open gaps and next action explicit. | Stops cleanly without invoking downstream skills or implying implementation readiness. |
+| `scope-refinement` | Bounded domain scope and business evidence sufficient for DDD Strategic/Tactical refinement; remaining technical/context gaps explicitly listed; reconciled baseline; `Handoff authorization: authorized (...)`. | Passes `change-id`, `business-memory` retrieve packet, and PBB references (if present). Promotes `change.state` to `ready_for_refinement` only when no `Deferred PBIs` remain in discovery on the same change. |
+| `run-downstream` | Valid PBB Contract 2 package (`Artifact availability: shared`), explicit `Selected PBIs` (`all` or `pbb:<id>:PBIxx`), no blocking business decisions (`needs_clarification`) on selected PBIs, reconciled baseline, and `Handoff authorization: authorized (...)`. | Passes selected PBI scope, pinned PBB locator, and `change-id` traceability without duplicating upstream state inside `docs/product/`. |
+| `direct-development` | Scope small/well-understood enough that no mandatory architectural/DDD refinement is omitted; acceptance criteria, business rules/exceptions, and dependencies resolved or explicitly accepted; reconciled baseline; `Handoff authorization: authorized (...)`. | Records explicit human authorization separately from `change.state`; never bypasses required testing or code-review gates. |
+
+## Hard prohibitions at handoff
+
+- **Never** declare implementation readiness or `Handoff: completed` while `Consolidation` is `conflict_blocked` or `failed`, `Sync` is `failed`, `Last reconciled revision` is `none`/`unreconciled`/`provisional`, any phase is `blocked` or `stale`, essential working artifacts are `local_only` or `unavailable`, or mandatory business rules remain unknown.
+- **Never** treat handoff gate approval as automatic downstream execution: invoke `scope-refinement`, `run-downstream`, or implementation **only** if the operator explicitly asked to continue immediately into that downstream stage; otherwise emit the verified handoff packet and stop.
+- **Downstream feedback loop:** downstream refinement, validation, and delivery updates flow back into `business-memory` (`sync` / `consolidate`) against the originating `change:<id>` (or explicitly split sibling changes), preserving end-to-end traceability from discovery to delivery.
+- **Consumer intake contracts:** [scope-refinement](../../scope-refinement/SKILL.md) (`Upstream handoff intake`) and [run-downstream](../../run-downstream/SKILL.md) (`Upstream handoff intake`, `E3b`) re-verify the gate read-only, consume only `Selected PBIs`, record `change:<id>` origin, and never write `UPSTREAM CHECKPOINT`.

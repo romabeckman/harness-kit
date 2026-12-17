@@ -1,0 +1,84 @@
+# Business Memory Integration
+
+`run-upstream` delegates all domain retrieval, canonical formatting, ontology validation, and index maintenance to `business-memory` ([SKILL.md](../../business-memory/SKILL.md)). Resolve `MEMORY_GRAPH` as `skills/business-memory/scripts/memory_graph.py`.
+
+## CLI operations used by `run-upstream`
+
+```bash
+# 1. Unknown scope catalog or keyword lookup (never scan directories recursively)
+python "<MEMORY_GRAPH>" "<business-root>" --retrieve
+python "<MEMORY_GRAPH>" "<business-root>" --find <term> [<term>...]
+
+# 2. Scoped bootstrap retrieval (returns baseline_fingerprint, guardrails, must_read, changes)
+python "<MEMORY_GRAPH>" "<business-root>" --retrieve --scope <scope>
+
+# 3. Initiative resumption & concurrent-change overlap check
+python "<MEMORY_GRAPH>" "<business-root>" --retrieve --change <change-id>
+
+# 4. Impact detection before modifying or reconciling canonical domain records
+python "<MEMORY_GRAPH>" "<business-root>" --retrieve --impact <record-id> [<record-id>...]
+
+# 5. Pre-write optimistic concurrency check (before overwriting edited files)
+python "<MEMORY_GRAPH>" "<business-root>" --check --expect <id>=<read-16-hex-fingerprint> [...]
+
+# 6. Post-write index rebuild & structural verification
+python "<MEMORY_GRAPH>" "<business-root>" --write --expect <id>=<written-16-hex-fingerprint> [...]
+python "<MEMORY_GRAPH>" "<business-root>" --check
+```
+
+## Change record layout with `UPSTREAM CHECKPOINT`
+
+Keep the v1 `memory` JSON block strictly limited to `id`, `type`, `scopes`, `state`, `blocked`, `projects`, `priority`, `edges`, and optional `tags`/`routing`. Place `## UPSTREAM CHECKPOINT` inside `00-project-status/changes/<id>.md` alongside the required `change` H2 sections (`OBJECTIVE`, `CURRENT STATE`, `TRACEABILITY`, `DELIVERY PROGRESS`, `NEXT ACTION`, `BLOCKERS`, `EVIDENCE`, `HISTORY`):
+
+```markdown
+## UPSTREAM CHECKPOINT
+
+- Mode: discovery
+- Scope: checkout
+- Current phase: discovery
+- Baseline revision: a1b2c3d4e5f60718
+- Last reconciled revision: a1b2c3d4e5f60718
+- Latest milestone: M01 (partial)
+- Checkpoint revision: 2
+- PBB ID: checkout-fast
+- Artifact: product-design-repo@9f8e7d6:docs/pbb/checkout-fast/PBB.md
+- Artifact availability: shared
+- Consolidation: pending
+- Sync: synced
+
+| Phase | Status | Notes |
+| --- | --- | --- |
+| Discovery | in_progress | Problem framing confirmed; fraud exception open |
+| Vision | pending | |
+| Personas | pending | |
+| Design | pending | |
+| Assessment | pending | |
+| Sequencing | pending | |
+| Prototyping | pending | |
+| Synthesis | pending | |
+| Handoff | pending | |
+```
+
+### Cross-session semantic synthesis rule
+
+To let a different participant or machine resume without relying on private chat history or local-only files:
+
+- Summarize confirmed objective, scope boundaries, accepted decisions (with source/decision IDs), active hypotheses, open questions, and concrete next question/action across `## OBJECTIVE`, `## CURRENT STATE`, `## NEXT ACTION`, `## BLOCKERS`, `## EVIDENCE`, and `## HISTORY`.
+- Do **not** dump full PBB tables, raw HTML prototypes, or dialogue logs into the `change` record.
+- Measure whole-file normalized LF Unicode length before writing: `<= 20,000` characters for any canonical Markdown record and `<= 5,000` characters (`< 60` lines) for `.digest.md`, obeying `business-memory` `WRITING RULES`.
+
+## Progressive consolidation routing (`01`–`05` and status views)
+
+Promote durable, human-validated knowledge progressively at milestones without treating target future behavior as currently operational:
+
+| Upstream output | Canonical `business-memory` owner | Authority & status rule |
+| --- | --- | --- |
+| Product/change vision & `Is / Is Not / Does / Does Not` | `01-business/strategy/<doc>.md` (`scopes: []`) | Promote only human-reviewed guardrails; keep unapproved drafts in the `change`. |
+| Reusable domain problems & actor profiles | `03-product/product-briefs/<doc>.md` | Reusable domain facts only; initiative-specific framing stays in PBB/`change`. |
+| Business & product expectations/outcomes | `01-business/requirements/` or `03-product/requirements/` | Numbered atomic obligations (`R1`, `R2`, …); mark incoming clauses `[Pending delivery: change:<id>]`. |
+| Capabilities & feature evolution | `01-business/capabilities/<capability>.md` | Update living capability in place, separating operational slices from in-progress/pending slices. |
+| Business flows & process handoffs | `02-processes/<scope>/<flow>.md` | Durable domain flows only, never service-internal code details. |
+| Business rules, policies & governance decisions | `01-business/rules/`, `policies/`, `governance/` | Decompose compound rules into top-first atomic clauses (`R1…`); cite `knowledge` `claim:*` IDs per ontology rules (`requirement` needs `request`/`specification`/`decision` evidence; unapproved assumptions stay `hypothesis` with `status: "unresolved"` and concrete `gap`). |
+| Validated reusable UX baselines | `03-product/design/` (`DESIGN.md`, `EXPERIENCE.md`, attachments) | Require explicit authority, visual fidelity, behavior level, provisional markers, and intentional omissions. Exploratory prototypes stay in `docs/pbb/<pbb-id>/ui-prototype/`. |
+| MVP & wave sequencing | `00-project-status/roadmap.md` (`scopes: []`) + `change` | Update Wave Sequencer (`Wave 1 — MVP`, `Wave 2…`, `Deferred`) only when sequencing is approved; never create `MVP-CANVAS.md`. |
+| Cross-change risks & dependencies | `00-project-status/risks.md`, `dependencies.md` | Link owning `change:*` and `capability:*` IDs without duplicating ledgers. |

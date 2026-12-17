@@ -18,6 +18,7 @@
   "skills": [
     "adversarial-qa",
     "business-memory",
+    "run-upstream",
     "run-downstream",
     "autonomous-orchestrator",
     "harness-evaluator",

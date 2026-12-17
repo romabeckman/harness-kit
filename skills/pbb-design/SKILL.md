@@ -30,6 +30,22 @@ prior human answers, deferrals, and unknowns entry by entry. Apply an explicit
 human decision to the affected records even when it replaces a prior decision
 or contradicts the suggestion. Record which decision it revises.
 
+## Execution Scope: Full, Incremental, Resume, and Selective Review
+
+Run the full nine-step process end-to-end by default when invoked standalone without a stage selector. When invoked incrementally (such as by `run-upstream` or a targeted operator request), execute only the requested slice while keeping `docs/pbb/{unique-id}/PBB.md` valid under PBB Contract 2:
+
+| Slice | Active steps | Required behavior |
+| --- | --- | --- |
+| `full` (default) | Steps 1–9 | Complete discovery, backlog decomposition, traceability, gap review, and UI prototype assessment. |
+| `discovery` | Steps 1–3, 8 | Author or update `1. Product`, `2. Problems`, `3. Expectations`, `8. Assumptions`, and `9. Open Questions`. Keep unelaborated sections (`4`–`7`) present with empty `[]` bodies (or header-only `Traceability` table) rather than inventing placeholder personas or PBIs. |
+| `personas` | Steps 4, 8 (+ `flows/`) | Reuse grounded `Product`, `Problems`, and `Expectations`; author or revise `4. Personas` (`PE01…`) and warranted `flows/FLxx.md` companions. |
+| `design` | Steps 5–8 (+ companions) | Author or revise `5. Functionalities` (`FN01…`), `6. Product Backlog` (`PBI01…`), `7. Traceability`, and warranted `rules.md`, `details/FNxx.md`, `decisions.md`, and `coverage.md`. |
+| `sequencing` | Step 6 (ranking), 7–8 | Update `Delivery rank`, `Priority status`, `Priority reason`, and affected `Decision refs` / `Refinement state` without rewriting unrelated behavior. |
+| `prototype` | Step 9 (+ Steps 7–8 if findings change behavior) | Assess or execute UI prototyping (`ui-prototype` / `read-ui-prototype`) against existing PBB or supplied upstream context, or record an explicit waiver/disposition. |
+| `selective-review` | Targeted records + Steps 7–8 | Revise or audit specified records/companions (`PBIxx`, `FNxx`, `FLxx`, `rules.md`, `Qxx`) and re-verify bidirectional traceability on affected items without disturbing independent verified records. |
+
+When resuming an existing `docs/pbb/{unique-id}/` package (or an explicit `{unique-id}` supplied by `run-upstream`), load `PBB.md` and only relevant linked companions. Preserve all assigned IDs, retired `Origin` history, and human answer provenance (`Answered by`). If a referenced existing package is inaccessible on disk, stop file edits and report the package as `unavailable` rather than reconstructing IDs from conversation summary.
+
 </execution_mode>
 
 <objective>
@@ -49,7 +65,7 @@ Use the supplied product or feature scope as the primary input. Use additional
 project context and decision history when relevant. Keep each material claim
 tied to evidence or marked as unknown or provisional.
 
-If the caller supplies a `business-memory retrieve` packet, use the relevant canonical rules, decisions, qualified sources, and evidence gaps before asking discovery questions. If only an authorized domain-repository root is supplied, use `business-memory retrieve` read-only for the selected scope. Do not infer a domain root or edit it. Keep business authority distinct from project implementation evidence; surface material contradictions.
+If the caller supplies a `business-memory retrieve` packet (or `run-upstream` change context with `change:<id>`, vision guardrails, and prior decisions), use the relevant canonical rules, living capabilities, UX baselines (`03-product/design/`), decisions, qualified sources, and evidence gaps before asking discovery questions. If only an authorized domain-repository root is supplied, use `business-memory retrieve` read-only for the selected scope. Do not infer a domain root or edit it. Keep business authority distinct from project implementation evidence; surface material contradictions between the requested scope, existing PBB records, and canonical domain rules.
 
 When refining an existing project, read `docs/business/intent.md` if present.
 Read other business documents only when they inform the backlog, such as
@@ -365,6 +381,15 @@ diagrams and asset references, with the supplied material for fidelity.
 Report the entry point, generated prototype links or applicable disposition,
 coverage gaps, and decisions still needed. Never claim complete coverage from
 section counts or successful parsing alone.
+
+## Structured Return Summary (Orchestrator & Caller Handoff)
+
+At the end of every full, incremental, resumed, or selective-review run, return a concise structured summary so `run-upstream`, `business-memory`, or a human operator can persist checkpoints and consolidate approved knowledge without re-parsing the entire package:
+
+- **Package identity & slice:** `pbb_id` (`{unique-id}`, `<= 20` chars), executed slice (`full` | `discovery` | `personas` | `design` | `sequencing` | `prototype` | `selective-review`), complexity (`Low` | `Medium` | `High`), entry path `docs/pbb/{unique-id}/PBB.md`, and touched companion paths.
+- **Record & readiness delta:** created, updated, and retired (`Origin`) IDs; PBIs in `ready_for_refinement` vs. `needs_clarification`; priority states (`confirmed`, `proposed`, `pending`).
+- **Decisions, hypotheses & evidence:** human-validated `Qxx` answers eligible for durable domain consolidation, provisional model assumptions / `Axx` hypotheses, unresolved or deferred `Qxx` items categorized by **Business / UX / Technical** impact, and qualified `Sxx` evidence locators.
+- **Prototype disposition:** `not_needed` / `waived` (with explicit justification), `reused_evidence` (locator), `generated` (`docs/pbb/{unique-id}/ui-prototype/{slug}/index.html` with `fidelity`, `behavior`, and `review_status`), or `deferred` (next action).
 
 </validation>
 

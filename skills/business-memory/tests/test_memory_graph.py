@@ -617,4 +617,1230 @@ class OntologyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'non-empty'): m.build(self.root)
 
 
+class UpstreamCheckpointTests(unittest.TestCase):
+    setUp = GraphTests.setUp
+    record = GraphTests.record
+    default_change_edges = GraphTests.default_change_edges
+
+    def checkout_domain(self):
+        self.record('01-business/capabilities/checkout.md', {
+            'id': 'capability:checkout', 'type': 'capability', 'scopes': ['checkout'],
+            'routing': {'checkout': {'read': 'must'}},
+        })
+        self.record('01-business/rules/checkout-eligibility.md', {
+            'id': 'rule:checkout-eligibility', 'type': 'rule', 'scopes': ['checkout'],
+            'edges': [{'target': 'capability:checkout', 'relation': 'governs'}],
+            'routing': {'checkout': {'read': 'must'}},
+        })
+
+    def checkpoint_block(self, overrides=None, phases=None, extra_bullets=(), include_notes=False):
+        fields = {
+            'Mode': 'design',
+            'Scope': 'checkout',
+            'Current phase': 'design',
+            'Baseline revision': 'abc123',
+            'Last reconciled revision': 'abc456',
+            'Latest milestone': 'M03',
+            'Checkpoint revision': '7',
+            'PBB ID': 'checkout-fast',
+            'Artifact': 'product-design-repo@def789:docs/pbb/checkout-fast/PBB.md',
+            'Artifact availability': 'shared',
+            'Consolidation': 'pending',
+        }
+        if overrides:
+            for k, v in overrides.items():
+                if v is None:
+                    fields.pop(k, None)
+                else:
+                    fields[k] = v
+        phase_map = {
+            'Discovery': 'completed',
+            'Vision': 'completed',
+            'Personas': 'completed',
+            'Design': 'in_progress',
+            'Assessment': 'pending',
+            'Sequencing': 'pending',
+            'Prototyping': 'pending',
+            'Synthesis': 'pending',
+            'Handoff': 'pending',
+        }
+        notes_map = {}
+        if phases:
+            for k, v in phases.items():
+                if isinstance(v, tuple):
+                    phase_map[k], notes_map[k] = v
+                else:
+                    phase_map[k] = v
+        lines = [f'- {k}: {v}' for k, v in fields.items()]
+        lines.extend(extra_bullets)
+        lines.append('')
+        if include_notes or notes_map:
+            lines.append('| Phase | Status | Notes |')
+            lines.append('| --- | --- | --- |')
+            for name, status in phase_map.items():
+                lines.append(f'| {name} | {status} | {notes_map.get(name, "")} |')
+        else:
+            lines.append('| Phase | Status |')
+            lines.append('| --- | --- |')
+            for name, status in phase_map.items():
+                lines.append(f'| {name} | {status} |')
+        return '\n'.join(lines)
+
+    def write_upstream_change(self, rel='00-project-status/changes/chg-001.md', cid='change:chg-001',
+                              title='Simplified checkout', state='discovery', blocked=False,
+                              scopes=None, edges=None, checkpoint=None, blockers='None observed.',
+                              delivery='- No implementation started.', history='- M01: discovery reviewed.\n- M03: personas reviewed.'):
+        scopes = ['checkout'] if scopes is None else scopes
+        if edges is None:
+            edges = [
+                {'target': 'capability:checkout', 'relation': 'evolves'},
+                {'target': 'rule:checkout-eligibility', 'relation': 'updates'},
+            ]
+        meta = {
+            'id': cid, 'type': 'change', 'scopes': scopes,
+            'state': state, 'blocked': blocked, 'projects': [], 'priority': None, 'edges': edges,
+        }
+        cp = self.checkpoint_block() if checkpoint is None else checkpoint
+        p = self.root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        sections = [
+            f'# {title}',
+            '',
+            '```memory',
+            json.dumps(meta),
+            '```',
+            '',
+            '## OBJECTIVE',
+            'Simplify checkout flow.',
+            '',
+            '## CURRENT STATE',
+            state,
+        ]
+        if cp != '':
+            sections.extend(['', '## UPSTREAM CHECKPOINT', '', cp])
+        sections.extend([
+            '',
+            '## TRACEABILITY',
+            '- capability:checkout, rule:checkout-eligibility',
+            '',
+            '## DELIVERY PROGRESS',
+            delivery,
+            '',
+            '## NEXT ACTION',
+            'Validate payment exceptions with business owner.',
+            '',
+            '## BLOCKERS',
+            blockers,
+            '',
+            '## EVIDENCE',
+            '- repo:product-design-repo@def789:docs/pbb/checkout-fast/PBB.md — working PBB package.',
+            '',
+            '## HISTORY',
+            history,
+            '',
+        ])
+        p.write_text('\n'.join(sections), encoding='utf-8')
+        return p
+
+    def test_legacy_change_without_upstream_checkpoint_remains_valid(self):
+        self.checkout_domain()
+        self.write_upstream_change(checkpoint='')
+        graphs = m.build(self.root)
+        self.assertNotIn('upstream', json.dumps(graphs))
+        self.assertNotIn('fingerprint', json.dumps(graphs))
+        plan = m.retrieve_plan(self.root, ['checkout'])
+        chg = plan['changes']['in_progress'][0]
+        self.assertEqual('change:chg-001', chg['id'])
+        self.assertNotIn('upstream', chg)
+        self.assertRegex(chg['fingerprint'], r'^[0-9a-f]{16}$')
+
+    def test_plan_section_6_upstream_checkpoint_valid_and_parsed(self):
+        self.checkout_domain()
+        path = self.write_upstream_change()
+        rec = m.read_record(self.root, path)
+        up = rec['upstream']
+        self.assertEqual('design', up['mode'])
+        self.assertEqual(['checkout'], up['scopes'])
+        self.assertEqual('design', up['current_phase'])
+        self.assertEqual('abc123', up['baseline_revision'])
+        self.assertEqual('abc456', up['last_reconciled_revision'])
+        self.assertEqual('M03', up['milestone'])
+        self.assertIsNone(up['milestone_qualifier'])
+        self.assertEqual(7, up['checkpoint_revision'])
+        self.assertEqual('checkout-fast', up['pbb_id'])
+        self.assertEqual('product-design-repo@def789:docs/pbb/checkout-fast/PBB.md', up['artifact'])
+        self.assertEqual('shared', up['artifact_availability'])
+        self.assertEqual('pending', up['consolidation'])
+        self.assertTrue(up['shared_complete'])
+        self.assertEqual('in_progress', up['phases']['design'])
+        self.assertEqual('completed', up['phases']['discovery'])
+        m.reconcile(self.root, write=True)
+        self.assertEqual(([], []), m.reconcile(self.root))
+        self.assertNotIn('UPSTREAM', (self.root / '.graph.json').read_text(encoding='utf-8'))
+
+    def test_upstream_checkpoint_prohibited_outside_change_records(self):
+        self.checkout_domain()
+        rule_path = self.root / '01-business/rules/checkout-eligibility.md'
+        rule_path.write_text(
+            rule_path.read_text(encoding='utf-8') + '\n## UPSTREAM CHECKPOINT\n\n' + self.checkpoint_block() + '\n',
+            encoding='utf-8',
+        )
+        with self.assertRaisesRegex(ValueError, 'UPSTREAM CHECKPOINT is allowed only in change records'):
+            m.build(self.root)
+
+    def test_upstream_checkpoint_field_and_table_validations(self):
+        self.checkout_domain()
+        bad_cases = [
+            ({'Mode': 'waterfall'}, None, 'invalid upstream Mode'),
+            ({'Scope': 'billing'}, None, 'Scope must belong to change scopes'),
+            ({'Current phase': 'coding'}, None, 'invalid Current phase'),
+            ({'Baseline revision': 'none'}, None, 'invalid Baseline revision'),
+            ({'Latest milestone': 'M12'}, None, 'invalid Latest milestone'),
+            ({'Checkpoint revision': '0'}, None, 'Checkpoint revision must be a positive integer'),
+            ({'PBB ID': 'checkout-fast-over-twenty-chars'}, None, 'PBB ID must be none or a valid slug <= 20 chars'),
+            ({'Consolidation': 'done'}, None, 'invalid Consolidation'),
+            (None, {'Design': 'running'}, 'invalid status for phase Design'),
+        ]
+        for over, ph, err in bad_cases:
+            with self.subTest(err=err):
+                self.write_upstream_change(checkpoint=self.checkpoint_block(over, ph))
+                with self.assertRaisesRegex(ValueError, err):
+                    m.build(self.root)
+
+        # Qualified milestones and bootstrap phase with none PBB/Artifact are valid.
+        self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Mode': 'discovery',
+            'Current phase': 'bootstrap',
+            'Latest milestone': 'M00 — Context loaded',
+            'Last reconciled revision': 'none',
+            'PBB ID': 'none',
+            'Artifact': 'none',
+            'Artifact availability': 'none',
+            'Consolidation': 'not_applicable',
+        }, {'Discovery': 'pending', 'Vision': 'pending', 'Personas': 'pending', 'Design': 'pending'}))
+        rec = m.read_record(self.root, self.root / '00-project-status/changes/chg-001.md')
+        self.assertEqual('M00', rec['upstream']['milestone'])
+
+        # Duplicate key or stray prose inside UPSTREAM CHECKPOINT is rejected.
+        self.write_upstream_change(checkpoint=self.checkpoint_block(extra_bullets=['- Mode: full']))
+        with self.assertRaisesRegex(ValueError, 'duplicate upstream key'):
+            m.build(self.root)
+        self.write_upstream_change(checkpoint='Freeform paragraph not allowed.\n\n' + self.checkpoint_block())
+        with self.assertRaisesRegex(ValueError, 'invalid line in UPSTREAM CHECKPOINT'):
+            m.build(self.root)
+
+    def test_artifact_availability_prevents_false_shared_checkpoint(self):
+        self.checkout_domain()
+        # Shared cannot use unpinned or HEAD revision.
+        for bad_art in (
+            'unpinned:docs/pbb/checkout-fast/PBB.md',
+            'docs/pbb/checkout-fast/PBB.md',
+            'product-design-repo@HEAD:docs/pbb/checkout-fast/PBB.md',
+        ):
+            with self.subTest(artifact=bad_art):
+                self.write_upstream_change(checkpoint=self.checkpoint_block({'Artifact': bad_art, 'Artifact availability': 'shared'}))
+                with self.assertRaisesRegex(ValueError, 'shared Artifact requires'):
+                    m.build(self.root)
+
+        # PBB ID mismatch in Artifact path rejected.
+        self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Artifact': 'product-design-repo@def789:docs/pbb/other-pkg/PBB.md',
+        }))
+        with self.assertRaisesRegex(ValueError, 'Artifact path must reference docs/pbb/checkout-fast/'):
+            m.build(self.root)
+
+        # local_only allows unpinned working path and marks shared_complete False.
+        p = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Artifact': 'unpinned:docs/pbb/checkout-fast/PBB.md',
+            'Artifact availability': 'local_only',
+        }))
+        rec = m.read_record(self.root, p)
+        self.assertFalse(rec['upstream']['shared_complete'])
+
+    def test_skipped_phase_and_waived_prototype_require_justification(self):
+        self.checkout_domain()
+        # Skipped without note, waived Prototype, or history justification fails.
+        self.write_upstream_change(checkpoint=self.checkpoint_block(phases={'Prototyping': 'skipped'}))
+        with self.assertRaisesRegex(ValueError, 'skipped phase Prototyping requires explicit justification'):
+            m.build(self.root)
+
+        # Waived prototype cannot mark Prototyping completed.
+        self.write_upstream_change(checkpoint=self.checkpoint_block(
+            phases={'Prototyping': 'completed'},
+            extra_bullets=['- Prototype: waived (Backend-only eligibility rule)'],
+        ))
+        with self.assertRaisesRegex(ValueError, 'waived Prototype cannot mark Prototyping as completed'):
+            m.build(self.root)
+
+        # Waived prototype with Prototyping skipped succeeds.
+        self.write_upstream_change(checkpoint=self.checkpoint_block(
+            {'Latest milestone': 'M07 (waived)'},
+            phases={'Prototyping': 'skipped'},
+            extra_bullets=['- Prototype: waived (Backend-only eligibility rule)'],
+        ))
+        rec = m.read_record(self.root, self.root / '00-project-status/changes/chg-001.md')
+        self.assertEqual('waived', rec['upstream']['milestone_qualifier'])
+
+        # Valid generated prototype descriptor succeeds.
+        self.write_upstream_change(checkpoint=self.checkpoint_block(
+            {'Latest milestone': 'M07'},
+            phases={'Prototyping': 'completed'},
+            extra_bullets=['- Prototype: product-design-repo@def789:docs/pbb/checkout-fast/ui-prototype/main/index.html (medium, scripted, reviewed)'],
+        ))
+        m.build(self.root)
+
+    def test_blocked_phase_partial_handoff_and_handoff_gates(self):
+        self.checkout_domain()
+        # Blocked phase cannot leave BLOCKERS claiming none.
+        self.write_upstream_change(
+            blocked=True,
+            blockers='- Nenhum bloqueio ativo.',
+            checkpoint=self.checkpoint_block(phases={'Design': 'blocked'}),
+        )
+        with self.assertRaisesRegex(ValueError, 'BLOCKERS must describe active impediment'):
+            m.build(self.root)
+
+        # Partial handoff with Deferred PBIs cannot promote entire change past discovery.
+        partial_cp = self.checkpoint_block(
+            {'Mode': 'handoff', 'Current phase': 'handoff', 'Latest milestone': 'M09', 'Consolidation': 'consolidated'},
+            phases={
+                'Assessment': 'completed', 'Sequencing': 'completed',
+                'Prototyping': ('skipped', 'No UI change'), 'Synthesis': 'completed', 'Handoff': 'completed',
+                'Design': 'completed',
+            },
+            extra_bullets=[
+                '- Selected PBIs: pbb:checkout-fast:PBI01',
+                '- Deferred PBIs: pbb:checkout-fast:PBI02',
+                '- Handoff target: run-downstream',
+                '- Handoff authorization: authorized (decision:po-09)',
+            ],
+        )
+        self.write_upstream_change(state='ready_for_refinement', checkpoint=partial_cp)
+        with self.assertRaisesRegex(ValueError, 'Deferred PBIs remain in discovery'):
+            m.build(self.root)
+
+        # Keeping state=discovery on partial handoff succeeds.
+        self.write_upstream_change(state='discovery', checkpoint=partial_cp)
+        m.build(self.root)
+
+        # Handoff completed without authorization, shared artifact, or reconciled baseline fails.
+        for bad_over, bad_extra, err in (
+            ({'Last reconciled revision': 'provisional'}, [
+                '- Selected PBIs: pbb:checkout-fast:PBI01',
+                '- Handoff target: scope-refinement',
+                '- Handoff authorization: authorized (decision:po-09)',
+            ], 'reconciled baseline'),
+            ({'Artifact': 'unpinned:docs/pbb/checkout-fast/PBB.md', 'Artifact availability': 'local_only'}, [
+                '- Selected PBIs: pbb:checkout-fast:PBI01',
+                '- Handoff target: scope-refinement',
+                '- Handoff authorization: authorized (decision:po-09)',
+            ], 'shared Artifact'),
+            ({}, [
+                '- Selected PBIs: pbb:checkout-fast:PBI01',
+                '- Handoff target: direct-development',
+                '- Handoff authorization: pending',
+            ], 'explicit Handoff authorization'),
+        ):
+            with self.subTest(err=err):
+                cp = self.checkpoint_block(
+                    {'Mode': 'handoff', 'Current phase': 'handoff', 'Latest milestone': 'M09', 'Consolidation': 'consolidated', **bad_over},
+                    phases={
+                        'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+                        'Prototyping': ('skipped', 'API only'), 'Synthesis': 'completed', 'Handoff': 'completed',
+                    },
+                    extra_bullets=bad_extra,
+                )
+                self.write_upstream_change(state='discovery', checkpoint=cp)
+                with self.assertRaisesRegex(ValueError, err):
+                    m.build(self.root)
+
+    def test_parallel_changes_retrieve_by_change_and_impact_detection(self):
+        self.checkout_domain()
+        self.write_upstream_change(
+            rel='00-project-status/changes/chg-001.md',
+            cid='change:chg-001',
+            title='Simplified checkout',
+            checkpoint=self.checkpoint_block(),
+        )
+        self.write_upstream_change(
+            rel='00-project-status/changes/chg-002.md',
+            cid='change:chg-002',
+            title='Multi-card payment',
+            checkpoint=self.checkpoint_block({
+                'Mode': 'discovery',
+                'Current phase': 'discovery',
+                'Latest milestone': 'M01',
+                'Checkpoint revision': '2',
+                'PBB ID': 'multi-card',
+                'Artifact': 'product-design-repo@aaa111:docs/pbb/multi-card/PBB.md',
+            }, {
+                'Discovery': 'in_progress', 'Vision': 'pending', 'Personas': 'pending', 'Design': 'pending',
+            }),
+        )
+        scoped = m.retrieve_plan(self.root, ['checkout'])
+        self.assertRegex(scoped['baseline_fingerprint'], r'^[0-9a-f]{16}$')
+        by_id = {c['id']: c for c in scoped['changes']['in_progress']}
+        self.assertEqual('checkout-fast', by_id['change:chg-001']['upstream']['pbb_id'])
+        self.assertEqual('multi-card', by_id['change:chg-002']['upstream']['pbb_id'])
+
+        # Resume by change surfaces target change, impacted records, and sibling concurrent change overlaps.
+        resumed = m.change_plan(self.root, 'change:chg-001')
+        self.assertEqual('change', resumed['mode'])
+        self.assertEqual('change:chg-001', resumed['change']['id'])
+        self.assertEqual({'capability:checkout', 'rule:checkout-eligibility'},
+                         {r['id'] for r in resumed['impacted_records']})
+        self.assertEqual(1, len(resumed['concurrent_changes']))
+        sibling = resumed['concurrent_changes'][0]
+        self.assertEqual('change:chg-002', sibling['id'])
+        self.assertEqual(['checkout'], sibling['shared_scopes'])
+        self.assertEqual(['capability:checkout', 'rule:checkout-eligibility'], sibling['shared_targets'])
+
+        # Impact detection by canonical record identifies both parallel changes and CLI works.
+        impact = m.impact_plan(self.root, ['rule:checkout-eligibility'])
+        self.assertEqual('impact', impact['mode'])
+        self.assertEqual(['checkout'], impact['affected_scopes'])
+        self.assertEqual(['change:chg-001', 'change:chg-002'], [c['id'] for c in impact['impacted_changes']])
+
+        script = str(Path(spec.origin).resolve())
+        cli_chg = subprocess.run([sys.executable, '-B', script, '.', '--retrieve', '--change', 'change:chg-001'],
+                                 cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(0, cli_chg.returncode)
+        self.assertEqual(resumed, json.loads(cli_chg.stdout))
+
+        cli_imp = subprocess.run([sys.executable, '-B', script, '.', '--retrieve', '--impact', 'rule:checkout-eligibility'],
+                                 cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(0, cli_imp.returncode)
+        self.assertEqual(impact, json.loads(cli_imp.stdout))
+
+    def test_optimistic_concurrency_expect_fingerprint_and_crlf_normalization(self):
+        self.checkout_domain()
+        path = self.write_upstream_change()
+        rec_lf = m.read_record(self.root, path)
+        fp = rec_lf['fingerprint']
+        path.write_bytes(path.read_text(encoding='utf-8').replace('\n', '\r\n').encode('utf-8'))
+        self.assertEqual(fp, m.read_record(self.root, path)['fingerprint'])
+
+        script = str(Path(spec.origin).resolve())
+        ok = subprocess.run(
+            [sys.executable, '-B', script, '.', '--write', '--expect', f'change:chg-001={fp}'],
+            cwd=self.root, capture_output=True, text=True,
+        )
+        self.assertEqual(0, ok.returncode)
+
+        # Simulate concurrent edit by second participant.
+        path.write_text(path.read_text(encoding='utf-8').replace('Checkpoint revision: 7', 'Checkpoint revision: 8'), encoding='utf-8')
+        stale = subprocess.run(
+            [sys.executable, '-B', script, '.', '--check', '--expect', f'change:chg-001={fp}'],
+            cwd=self.root, capture_output=True, text=True,
+        )
+        self.assertEqual(2, stale.returncode)
+        self.assertIn('Revision mismatch for change:chg-001', stale.stderr)
+
+    def test_partial_discovery_pause_and_multi_participant_resume(self):
+        self.checkout_domain()
+        # Participant A bootstraps discovery (M00) and pauses mid-discovery at M01 (partial) without PBB yet.
+        initial_bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        chg_path = self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'discovery',
+                'Current phase': 'discovery',
+                'Baseline revision': initial_bfp,
+                'Last reconciled revision': initial_bfp,
+                'Latest milestone': 'M01 (partial)',
+                'Checkpoint revision': '2',
+                'PBB ID': 'none',
+                'Artifact': 'none',
+                'Artifact availability': 'none',
+                'Consolidation': 'not_applicable',
+            }, {
+                'Discovery': ('in_progress', 'Problem framed; fraud rule hypothesis open'),
+                'Vision': 'pending', 'Personas': 'pending', 'Design': 'pending',
+            }),
+            history='- M00: context loaded by participant A.\n- M01 (partial): problem confirmed; paused awaiting fraud policy owner.',
+        )
+        m.reconcile(self.root, write=True)
+        fp_after_pause = m.read_record(self.root, chg_path)['fingerprint']
+
+        # Participant B resumes from business-repository in a separate session via --retrieve --change.
+        resumed = m.change_plan(self.root, 'change:chg-001', expectations=[f'change:chg-001={fp_after_pause}'])
+        self.assertEqual('M01', resumed['change']['upstream']['milestone'])
+        self.assertEqual('partial', resumed['change']['upstream']['milestone_qualifier'])
+        self.assertEqual(2, resumed['change']['upstream']['checkpoint_revision'])
+        self.assertEqual(initial_bfp, resumed['baseline_fingerprint'])
+
+        # Participant B consolidates reusable problem brief, completes Discovery (M01), and guards concurrent edits.
+        self.record('03-product/product-briefs/checkout-friction.md', {
+            'id': 'brief:checkout-friction', 'type': 'brief', 'scopes': ['checkout'],
+        })
+        new_bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        self.write_upstream_change(
+            edges=[
+                {'target': 'capability:checkout', 'relation': 'evolves'},
+                {'target': 'rule:checkout-eligibility', 'relation': 'updates'},
+                {'target': 'brief:checkout-friction', 'relation': 'grounds'},
+            ],
+            checkpoint=self.checkpoint_block({
+                'Mode': 'resume',
+                'Current phase': 'vision',
+                'Baseline revision': initial_bfp,
+                'Last reconciled revision': new_bfp,
+                'Latest milestone': 'M01',
+                'Checkpoint revision': '3',
+                'PBB ID': 'none',
+                'Artifact': 'none',
+                'Artifact availability': 'none',
+                'Consolidation': 'consolidated',
+            }, {
+                'Discovery': 'completed',
+                'Vision': 'pending', 'Personas': 'pending', 'Design': 'pending',
+            }),
+            history=(
+                '- M00: context loaded by participant A.\n'
+                '- M01 (partial): problem confirmed; paused awaiting fraud policy owner.\n'
+                '- M01: resumed by participant B; discovery completed and brief:checkout-friction consolidated.'
+            ),
+        )
+        new_chg_fp = m.read_record(self.root, chg_path)['fingerprint']
+        m.reconcile(self.root, write=True, expectations=[f'change:chg-001={new_chg_fp}'])
+        self.assertEqual(([], []), m.reconcile(self.root))
+
+    def test_run_upstream_skill_tree_links_and_character_budgets(self):
+        import re as _re
+
+        skill_dir = Path(__file__).parents[2] / 'run-upstream'
+        self.assertTrue(skill_dir.is_dir(), 'skills/run-upstream directory must exist')
+        expected_files = {
+            'SKILL.md',
+            'references/execution-modes.md',
+            'references/lifecycle.md',
+            'references/milestone-contract.md',
+            'references/memory-integration.md',
+            'references/concurrency.md',
+            'references/handoff-contract.md',
+            'references/phases/00-bootstrap.md',
+            'references/phases/01-discovery.md',
+            'references/phases/02-vision.md',
+            'references/phases/03-personas.md',
+            'references/phases/04-design.md',
+            'references/phases/05-assessment.md',
+            'references/phases/06-sequencing.md',
+            'references/phases/07-prototyping.md',
+            'references/phases/08-synthesis.md',
+            'references/phases/09-handoff.md',
+        }
+        actual_files = {p.relative_to(skill_dir).as_posix() for p in skill_dir.rglob('*') if p.is_file()}
+        self.assertEqual(expected_files, actual_files)
+
+        link_re = _re.compile(r'\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)')
+        for rel in sorted(actual_files):
+            doc = skill_dir / rel
+            content = doc.read_text(encoding='utf-8').replace('\r\n', '\n').replace('\r', '\n')
+            self.assertLessEqual(len(content), 20_000, f'{rel} exceeds 20,000 LF character budget')
+            for target in link_re.findall(content):
+                if '://' in target:
+                    continue
+                resolved = (doc.parent / target).resolve()
+                self.assertTrue(resolved.is_file(), f'{rel}: broken relative link -> {target}')
+
+    def test_standalone_prototyping_without_pbb_and_incremental_feedback_loop(self):
+        self.checkout_domain()
+        # 1. Standalone prototype mode (PBB ID: none, Discovery..Sequencing pending, local unreviewed prototype).
+        standalone_pending = {
+            'Discovery': 'pending', 'Vision': 'pending', 'Personas': 'pending',
+            'Design': 'pending', 'Assessment': 'pending', 'Sequencing': 'pending',
+            'Prototyping': 'awaiting_review', 'Synthesis': 'pending', 'Handoff': 'pending',
+        }
+        p = self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'prototype',
+                'Current phase': 'prototyping',
+                'Latest milestone': 'M00',
+                'Checkpoint revision': '1',
+                'PBB ID': 'none',
+                'Artifact': 'unpinned:docs/pbb/checkout-ui/ui-prototype/quick/index.html',
+                'Artifact availability': 'local_only',
+                'Consolidation': 'not_applicable',
+            }, standalone_pending, extra_bullets=[
+                '- Prototype: unpinned:docs/pbb/checkout-ui/ui-prototype/quick/index.html (medium, scripted, pending_review)',
+            ]),
+        )
+        rec = m.read_record(self.root, p)
+        self.assertFalse(rec['upstream']['shared_complete'])
+        self.assertEqual('pending_review', rec['upstream']['prototype_detail']['review_status'])
+        self.assertFalse(rec['upstream']['prototype_detail']['pinned'])
+
+        # Cannot mark Prototyping completed while review_status is explicitly pending_review.
+        self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'prototype',
+                'Current phase': 'prototyping',
+                'Latest milestone': 'M07',
+                'Checkpoint revision': '2',
+                'PBB ID': 'none',
+                'Artifact': 'design-repo@def789:docs/pbb/checkout-ui/ui-prototype/quick/index.html',
+                'Artifact availability': 'shared',
+                'Consolidation': 'not_applicable',
+            }, {**standalone_pending, 'Prototyping': 'completed'}, extra_bullets=[
+                '- Prototype: design-repo@def789:docs/pbb/checkout-ui/ui-prototype/quick/index.html (medium, scripted, pending_review)',
+            ]),
+        )
+        with self.assertRaisesRegex(ValueError, 'not pending_review'):
+            m.build(self.root)
+
+        # Standalone prototype reviewed and shared without forcing discovery/PBB completion.
+        p = self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'prototype',
+                'Current phase': 'prototyping',
+                'Latest milestone': 'M07',
+                'Checkpoint revision': '2',
+                'PBB ID': 'none',
+                'Artifact': 'design-repo@def789:docs/pbb/checkout-ui/ui-prototype/quick/index.html',
+                'Artifact availability': 'shared',
+                'Consolidation': 'consolidated',
+            }, {**standalone_pending, 'Prototyping': 'completed'}, extra_bullets=[
+                '- Prototype: design-repo@def789:docs/pbb/checkout-ui/ui-prototype/quick/index.html (medium, scripted, reviewed)',
+            ]),
+        )
+        rec = m.read_record(self.root, p)
+        self.assertTrue(rec['upstream']['shared_complete'])
+        self.assertEqual('reviewed', rec['upstream']['prototype_detail']['review_status'])
+        self.assertEqual('pending', rec['upstream']['phases']['discovery'])
+
+        # 2. Incremental PBB + unpinned local prototype marks shared_complete False and blocks Handoff completed.
+        p = self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'design',
+                'Current phase': 'design',
+                'Latest milestone': 'M04 (reopened)',
+                'Checkpoint revision': '5',
+                'PBB ID': 'checkout-fast',
+                'Artifact': 'product-design-repo@def789:docs/pbb/checkout-fast/PBB.md',
+                'Artifact availability': 'shared',
+                'Consolidation': 'pending',
+            }, {
+                'Design': ('in_progress', 'Reopened from prototype feedback on PBI02'),
+                'Prototyping': 'in_progress',
+            }, extra_bullets=[
+                '- Prototype: unpinned:docs/pbb/checkout-fast/ui-prototype/flow/index.html (high, scripted, changes_requested)',
+            ]),
+        )
+        rec = m.read_record(self.root, p)
+        self.assertFalse(rec['upstream']['shared_complete'])
+        self.assertEqual('changes_requested', rec['upstream']['prototype_detail']['review_status'])
+
+        self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'handoff',
+                'Current phase': 'handoff',
+                'Latest milestone': 'M09',
+                'Checkpoint revision': '6',
+                'Consolidation': 'consolidated',
+            }, {
+                'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+                'Prototyping': 'completed', 'Synthesis': 'completed', 'Handoff': 'completed',
+            }, extra_bullets=[
+                '- Prototype: unpinned:docs/pbb/checkout-fast/ui-prototype/flow/index.html (high, scripted, reviewed)',
+                '- Selected PBIs: pbb:checkout-fast:PBI01',
+                '- Handoff target: run-downstream',
+                '- Handoff authorization: authorized (decision:po-11)',
+            ]),
+        )
+        with self.assertRaisesRegex(ValueError, 'pinned shared Prototype locator'):
+            m.build(self.root)
+
+    def test_pbb_design_and_ui_prototype_relative_links_valid(self):
+        import re as _re
+
+        link_re = _re.compile(r'\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)')
+        skills_root = Path(__file__).parents[2]
+        for skill_name in ('pbb-design', 'ui-prototype'):
+            sdir = skills_root / skill_name
+            self.assertTrue(sdir.is_dir(), f'missing {skill_name}')
+            for doc in sorted(sdir.rglob('*.md')):
+                opened = None
+                outside_fences = []
+                for line in doc.read_text(encoding='utf-8').splitlines():
+                    fence = m.FENCE.fullmatch(line)
+                    if opened is not None:
+                        if fence and fence[1][0] == opened[0] and len(fence[1]) >= len(opened) and not fence[2].strip():
+                            opened = None
+                        continue
+                    if fence:
+                        opened = fence[1]
+                        continue
+                    outside_fences.append(_re.sub(r'`[^`]*`', '', line))
+                for target in link_re.findall('\n'.join(outside_fences)):
+                    if '://' in target:
+                        continue
+                    resolved = (doc.parent / target).resolve()
+                    self.assertTrue(resolved.is_file(), f'{doc.relative_to(skills_root).as_posix()}: broken link -> {target}')
+
+    def test_lean_inception_full_and_selective_progressive_consolidation(self):
+        self.checkout_domain()
+        # 1. Selective vision mode (M02): Discovery omitted -> stays pending; hypothesis cannot be tagged [Effective].
+        vision_claims = [
+            {
+                'id': 'claim:no-crypto-mvp',
+                'subject': 'capability:checkout',
+                'relation': None,
+                'object': None,
+                'statement': 'Checkout Is Not a cryptocurrency wallet and Does Not settle on-chain.',
+                'kind': 'requirement',
+                'status': 'supported',
+                'evidence': [{'kind': 'decision', 'source': 'decision:exec-01', 'locator': 'Vision review M02', 'snapshot': None}],
+                'derived_from': [],
+                'gap': None,
+            },
+            {
+                'id': 'claim:conversion-target',
+                'subject': 'capability:checkout',
+                'relation': None,
+                'object': None,
+                'statement': 'Hypothesis: express checkout increases mobile completion by 12%.',
+                'kind': 'hypothesis',
+                'status': 'unresolved',
+                'evidence': [],
+                'derived_from': [],
+                'gap': 'Awaiting Wave 1 A/B baseline telemetry.',
+            },
+        ]
+        vision_path = self.root / '01-business/strategy/vision.md'
+        vision_path.parent.mkdir(parents=True, exist_ok=True)
+        bad_vision = (
+            '# Product Vision\n\n```memory\n'
+            + json.dumps({'id': 'business:vision', 'type': 'vision', 'scopes': [],
+                          'knowledge': {'schema_version': 1, 'claims': vision_claims}})
+            + '\n```\n\n## PURPOSE\nProduct vision and Is/Is Not/Does/Does Not guardrails.\n\n## KNOWLEDGE\n'
+            + '- **R1** `[Effective]` `[claim:no-crypto-mvp]`\n'
+            + '- **R2** `[Effective]` `[claim:conversion-target]`\n\n'
+            + '## EVIDENCE\n- decision:exec-01 — executive vision sign-off.\n'
+        )
+        vision_path.write_text(bad_vision, encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, r'cannot be marked \[Effective\]'):
+            m.build(self.root)
+
+        vision_path.write_text(
+            bad_vision.replace('- **R2** `[Effective]` `[claim:conversion-target]`',
+                               '- **R2** `[Hypothesis]` `[claim:conversion-target]`'),
+            encoding='utf-8',
+        )
+        bfp_m02 = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'vision',
+                'Current phase': 'vision',
+                'Baseline revision': bfp_m02,
+                'Last reconciled revision': bfp_m02,
+                'Latest milestone': 'M02',
+                'Checkpoint revision': '1',
+                'PBB ID': 'none',
+                'Artifact': 'none',
+                'Artifact availability': 'none',
+                'Consolidation': 'consolidated',
+            }, {
+                'Discovery': 'pending', 'Vision': 'completed', 'Personas': 'pending',
+                'Design': 'pending', 'Assessment': 'pending', 'Sequencing': 'pending',
+                'Prototyping': 'pending', 'Synthesis': 'pending', 'Handoff': 'pending',
+            }),
+        )
+        m.build(self.root)
+
+        # 2. Full progressive consolidation across Personas/Flows (M03), Design (M04), Assessment (M05), Sequencing (M06), Synthesis (M08).
+        self.record('03-product/product-briefs/shopper.md', {'id': 'brief:shopper', 'type': 'brief', 'scopes': ['checkout']})
+        self.record('02-processes/checkout/express-flow.md', {'id': 'process:express-checkout', 'type': 'process', 'scopes': ['checkout']})
+        self.record('00-project-status/risks.md', {'id': 'status:risks', 'type': 'status', 'scopes': []}, ('PURPOSE', 'KNOWLEDGE', 'EVIDENCE'))
+        self.record('00-project-status/dependencies.md', {'id': 'status:dependencies', 'type': 'status', 'scopes': []}, ('PURPOSE', 'KNOWLEDGE', 'EVIDENCE'))
+        roadmap = self.root / '00-project-status/roadmap.md'
+        roadmap.write_text(
+            '# Roadmap Wave Sequencer\n\n```memory\n'
+            + json.dumps({'id': 'status:roadmap', 'type': 'status', 'scopes': [],
+                          'edges': [{'target': 'change:chg-001', 'relation': 'sequences'},
+                                    {'target': 'capability:checkout', 'relation': 'tracks'}]})
+            + '\n```\n\n## Wave 1 — MVP\n- Objective: validate one-tap express checkout (`change:chg-001`, `capability:checkout`, status: `in_progress`).\n'
+            + '\n## Deferred\n- `pbb:checkout-fast:PBI02` — secondary installment split.\n',
+            encoding='utf-8',
+        )
+
+        # Sequencing completed with active PBB ID requires Selected PBIs.
+        self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'sequencing',
+                'Current phase': 'sequencing',
+                'Latest milestone': 'M06',
+                'Consolidation': 'consolidated',
+            }, {
+                'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+            }),
+        )
+        with self.assertRaisesRegex(ValueError, 'completed Sequencing with active PBB package requires Selected PBIs'):
+            m.build(self.root)
+
+        # Valid M08 Synthesis across all 7 canonical Lean Inception owners (zero MVP-CANVAS.md).
+        self.write_upstream_change(
+            edges=[
+                {'target': 'business:vision', 'relation': 'aligns-with'},
+                {'target': 'brief:shopper', 'relation': 'serves'},
+                {'target': 'process:express-checkout', 'relation': 'improves'},
+                {'target': 'capability:checkout', 'relation': 'evolves'},
+                {'target': 'rule:checkout-eligibility', 'relation': 'updates'},
+            ],
+            checkpoint=self.checkpoint_block({
+                'Mode': 'full',
+                'Current phase': 'synthesis',
+                'Baseline revision': bfp_m02,
+                'Last reconciled revision': 'm08-sync',
+                'Latest milestone': 'M08',
+                'Checkpoint revision': '8',
+                'Consolidation': 'consolidated',
+            }, {
+                'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+                'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+                'Prototyping': ('skipped', 'Covered by approved design baseline'),
+                'Synthesis': 'completed', 'Handoff': 'pending',
+            }, extra_bullets=[
+                '- Prototype: waived (Covered by approved design baseline)',
+                '- Selected PBIs: pbb:checkout-fast:PBI01',
+                '- Deferred PBIs: pbb:checkout-fast:PBI02',
+            ]),
+        )
+        bfp_m08 = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        self.assertNotEqual(bfp_m02, bfp_m08)
+        m.reconcile(self.root, write=True)
+        self.assertEqual(([], []), m.reconcile(self.root))
+        plan = m.retrieve_plan(self.root, ['checkout'])
+        self.assertIn('00-project-status/roadmap.md', plan['orientation'])
+        self.assertEqual(['business:vision'], [g['id'] for g in plan['global_guardrails']])
+
+    def test_prohibited_upstream_and_mvp_canvas_files_rejected(self):
+        self.checkout_domain()
+        for bad_rel, is_dir in (
+            ('docs/upstream', True),
+            ('workspaces/upstream', True),
+            ('03-product/upstream', True),
+            ('UPSTREAM-STATE.json', False),
+            ('UPSTREAM.md', False),
+            ('MVP-CANVAS.md', False),
+            ('03-product/MVP-CANVAS.md', False),
+        ):
+            with self.subTest(path=bad_rel):
+                target = self.root / bad_rel
+                if is_dir:
+                    target.mkdir(parents=True, exist_ok=True)
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text('prohibited\n', encoding='utf-8')
+                try:
+                    with self.assertRaisesRegex(ValueError, 'Prohibited standalone upstream'):
+                        m.build(self.root)
+                finally:
+                    if is_dir:
+                        target.rmdir()
+                        if target.parent != self.root and not any(target.parent.iterdir()):
+                            target.parent.rmdir()
+                    else:
+                        target.unlink()
+
+    def test_selective_baseline_drift_invalidates_only_impacted_phases_and_blocks_stale_handoff(self):
+        self.checkout_domain()
+        vision_p = self.record('01-business/strategy/vision.md', {'id': 'business:vision', 'type': 'vision', 'scopes': []})
+        brief_p = self.record('03-product/product-briefs/shopper.md', {'id': 'brief:shopper', 'type': 'brief', 'scopes': ['checkout']})
+        rule_p = self.root / '01-business/rules/checkout-eligibility.md'
+
+        fp_v = m.read_record(self.root, vision_p)['fingerprint']
+        fp_b = m.read_record(self.root, brief_p)['fingerprint']
+        fp_r = m.read_record(self.root, rule_p)['fingerprint']
+        bfp_initial = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        snapshots_line = f'- Baseline snapshots: business:vision={fp_v}, brief:shopper={fp_b}, rule:checkout-eligibility={fp_r}'
+
+        self.write_upstream_change(
+            edges=[
+                {'target': 'business:vision', 'relation': 'aligns-with'},
+                {'target': 'brief:shopper', 'relation': 'serves'},
+                {'target': 'capability:checkout', 'relation': 'evolves'},
+                {'target': 'rule:checkout-eligibility', 'relation': 'updates'},
+            ],
+            checkpoint=self.checkpoint_block({
+                'Mode': 'sequencing',
+                'Current phase': 'sequencing',
+                'Baseline revision': bfp_initial,
+                'Last reconciled revision': bfp_initial,
+                'Latest milestone': 'M06',
+                'Checkpoint revision': '6',
+                'Consolidation': 'consolidated',
+            }, {
+                'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+                'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+                'Prototyping': 'pending', 'Synthesis': 'pending', 'Handoff': 'pending',
+            }, extra_bullets=[
+                snapshots_line,
+                '- Selected PBIs: pbb:checkout-fast:PBI01',
+            ]),
+        )
+
+        # Parallel change updates ONLY rule:checkout-eligibility; vision and brief stay untouched.
+        rule_p.write_text(
+            rule_p.read_text(encoding='utf-8').replace('Example.', '- **R1** `[Effective]`: Cart total > 0.\n- **R2** `[Pending delivery: change:chg-002]`: Allow split card auth.'),
+            encoding='utf-8',
+        )
+        resumed = m.change_plan(self.root, 'change:chg-001')
+        rec_info = resumed['reconciliation']
+        self.assertTrue(rec_info['scope_baseline_drifted'])
+        self.assertEqual(['rule:checkout-eligibility'], [d['id'] for d in rec_info['drifted_records']])
+        # Only rule-governed completed phases (design, assessment, sequencing) are stale candidates; discovery, vision, personas stay valid!
+        self.assertEqual(['design', 'assessment', 'sequencing'], rec_info['stale_phase_candidates'])
+
+        imp = m.impact_plan(self.root, ['rule:checkout-eligibility'])
+        self.assertEqual(['design', 'assessment', 'sequencing'], imp['impacted_changes'][0]['stale_phase_candidates'])
+
+        # Attempting completed M09 Handoff with stale Baseline snapshots or stale 16-hex Last reconciled revision is mechanically blocked.
+        self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'handoff',
+                'Current phase': 'handoff',
+                'Baseline revision': bfp_initial,
+                'Last reconciled revision': bfp_initial,
+                'Latest milestone': 'M09',
+                'Checkpoint revision': '7',
+                'Consolidation': 'consolidated',
+            }, {
+                'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+                'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+                'Prototyping': ('skipped', 'No UI'), 'Synthesis': 'completed', 'Handoff': 'completed',
+            }, extra_bullets=[
+                snapshots_line,
+                '- Selected PBIs: pbb:checkout-fast:PBI01',
+                '- Handoff target: scope-refinement',
+                '- Handoff authorization: authorized (decision:po-20)',
+            ]),
+        )
+        with self.assertRaisesRegex(ValueError, 'stale baseline snapshot for rule:checkout-eligibility'):
+            m.reconcile(self.root, write=True, active_change='change:chg-001')
+
+        # Refreshing snapshots alone while leaving 16-hex Last reconciled revision stale also blocks Handoff.
+        fp_r_new = m.read_record(self.root, rule_p)['fingerprint']
+        fresh_snaps = f'- Baseline snapshots: business:vision={fp_v}, brief:shopper={fp_b}, rule:checkout-eligibility={fp_r_new}'
+        self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'handoff',
+                'Current phase': 'handoff',
+                'Baseline revision': bfp_initial,
+                'Last reconciled revision': bfp_initial,
+                'Latest milestone': 'M09',
+                'Checkpoint revision': '7',
+                'Consolidation': 'consolidated',
+            }, {
+                'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+                'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+                'Prototyping': ('skipped', 'No UI'), 'Synthesis': 'completed', 'Handoff': 'completed',
+            }, extra_bullets=[
+                fresh_snaps,
+                '- Selected PBIs: pbb:checkout-fast:PBI01',
+                '- Handoff target: scope-refinement',
+                '- Handoff authorization: authorized (decision:po-20)',
+            ]),
+        )
+        with self.assertRaisesRegex(ValueError, 'stale against current scope baseline'):
+            m.reconcile(self.root, write=False, active_change='change:chg-001')
+
+        # Reconciling both snapshots and scope baseline_fingerprint lets M09 Handoff succeed.
+        bfp_new = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        chg_p = self.root / '00-project-status/changes/chg-001.md'
+        chg_p.write_text(chg_p.read_text(encoding='utf-8').replace(f'Last reconciled revision: {bfp_initial}', f'Last reconciled revision: {bfp_new}'), encoding='utf-8')
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+
+        # Subsequent domain evolution by chg-002 does NOT break repository compilation, while flagging handoff_stale on chg-001.
+        rule_p.write_text(rule_p.read_text(encoding='utf-8') + '\n- **R3** `[Pending delivery: change:chg-002]`: Max 3 cards.\n', encoding='utf-8')
+        m.reconcile(self.root, write=True)
+        self.assertTrue(m.change_plan(self.root, 'change:chg-001')['reconciliation']['handoff_stale'])
+
+    def test_contradictory_parallel_changes_and_cross_change_dependency_classification(self):
+        self.checkout_domain()
+        # Conflicted ontology claim on rule:checkout-eligibility with two competing sources.
+        conflicted_claim = [{
+            'id': 'claim:guest-limit',
+            'subject': 'capability:checkout',
+            'relation': 'constrained_by',
+            'object': 'rule:checkout-eligibility',
+            'statement': 'Guest checkout threshold under competing proposals ($50 vs $200).',
+            'kind': 'requirement',
+            'status': 'conflicted',
+            'evidence': [
+                {'kind': 'specification', 'source': 'pbb:checkout-fast', 'locator': 'Q03 ($200 cap)', 'snapshot': None},
+                {'kind': 'specification', 'source': 'pbb:multi-card', 'locator': 'Q01 ($50 cap)', 'snapshot': None},
+            ],
+            'derived_from': [],
+            'gap': 'Risk committee must arbitrate guest checkout cap between chg-001 and chg-002.',
+        }]
+        rule_p = self.root / '01-business/rules/checkout-eligibility.md'
+        rule_p.write_text(
+            '# Checkout Eligibility\n\n```memory\n'
+            + json.dumps({
+                'id': 'rule:checkout-eligibility', 'type': 'rule', 'scopes': ['checkout'],
+                'edges': [{'target': 'capability:checkout', 'relation': 'governs'}],
+                'routing': {'checkout': {'read': 'must'}},
+                'knowledge': {'schema_version': 1, 'claims': conflicted_claim},
+            })
+            + '\n```\n\n## PURPOSE\nEligibility rules.\n\n## KNOWLEDGE\n- **R1** `[Conflicted]` `[claim:guest-limit]`\n\n'
+            + '## EVIDENCE\n- pbb:checkout-fast#Q03 — competing cap.\n',
+            encoding='utf-8',
+        )
+        self.write_upstream_change(
+            rel='00-project-status/changes/chg-001.md', cid='change:chg-001',
+            checkpoint=self.checkpoint_block({'Consolidation': 'conflict_blocked'}),
+        )
+        self.write_upstream_change(
+            rel='00-project-status/changes/chg-002.md', cid='change:chg-002',
+            checkpoint=self.checkpoint_block({
+                'PBB ID': 'multi-card',
+                'Artifact': 'product-design-repo@aaa111:docs/pbb/multi-card/PBB.md',
+                'Consolidation': 'conflict_blocked',
+            }),
+        )
+        # Change with ONLY cross-change edge (no 01-05 domain edge) is rejected.
+        chg3_p = self.write_upstream_change(
+            rel='00-project-status/changes/chg-003.md', cid='change:chg-003',
+            edges=[{'target': 'change:chg-001', 'relation': 'depends-on'}],
+            checkpoint=self.checkpoint_block({
+                'PBB ID': 'post-checkout',
+                'Artifact': 'product-design-repo@bbb222:docs/pbb/post-checkout/PBB.md',
+            }),
+        )
+        with self.assertRaisesRegex(ValueError, 'non-status domain record'):
+            m.build(self.root)
+
+        # Adding domain edge alongside cross-change depends-on edge classifies relations accurately.
+        self.write_upstream_change(
+            rel='00-project-status/changes/chg-003.md', cid='change:chg-003',
+            edges=[
+                {'target': 'capability:checkout', 'relation': 'evolves'},
+                {'target': 'change:chg-001', 'relation': 'depends-on'},
+            ],
+            checkpoint=self.checkpoint_block({
+                'PBB ID': 'post-checkout',
+                'Artifact': 'product-design-repo@bbb222:docs/pbb/post-checkout/PBB.md',
+            }),
+        )
+        plan1 = m.change_plan(self.root, 'change:chg-001')
+        by_cid = {c['id']: c for c in plan1['concurrent_changes']}
+        self.assertEqual('contradictory', by_cid['change:chg-002']['classification'])
+        self.assertEqual('dependent', by_cid['change:chg-003']['classification'])
+        self.assertEqual([{'record_id': 'rule:checkout-eligibility', 'claim_id': 'claim:guest-limit',
+                           'gap': 'Risk committee must arbitrate guest checkout cap between chg-001 and chg-002.'}],
+                         plan1['domain_claim_conflicts'])
+        chg3_p.unlink()
+
+    def test_concurrent_same_change_merge_and_explicit_failure_states(self):
+        self.checkout_domain()
+        # Both Participant A and B read chg-001 at Checkpoint revision 2.
+        chg_p = self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'full', 'Current phase': 'vision', 'Latest milestone': 'M01', 'Checkpoint revision': '2',
+            }, {'Discovery': 'completed', 'Vision': 'in_progress', 'Personas': 'pending', 'Design': 'pending'}),
+            history='- M01: discovery confirmed by team.',
+        )
+        fp_base = m.read_record(self.root, chg_p)['fingerprint']
+
+        # Participant B writes Vision completion (Checkpoint revision 3).
+        self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'full', 'Current phase': 'personas', 'Latest milestone': 'M02', 'Checkpoint revision': '3',
+            }, {'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'in_progress', 'Design': 'pending'}),
+            history='- M01: discovery confirmed by team.\n- M02: vision guardrails approved by participant B.',
+        )
+        fp_b = m.read_record(self.root, chg_p)['fingerprint']
+
+        # Participant A runs pre-write optimistic check with stale fp_base -> aborted before overwriting!
+        with self.assertRaisesRegex(ValueError, 'Revision mismatch for change:chg-001'):
+            m.reconcile(self.root, write=False, expectations=[f'change:chg-001={fp_base}'])
+
+        # Participant A reloads fp_b, preserves B's history & Vision completion, adds Personas completion (rev 4).
+        live_text = chg_p.read_text(encoding='utf-8')
+        self.assertIn('approved by participant B', live_text)
+        self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'full', 'Current phase': 'design', 'Latest milestone': 'M03', 'Checkpoint revision': '4',
+            }, {'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed', 'Design': 'in_progress'}),
+            history=(
+                '- M01: discovery confirmed by team.\n'
+                '- M02: vision guardrails approved by participant B.\n'
+                '- M03: reconciled B checkpoint and completed personas by participant A.'
+            ),
+        )
+        fp_merged = m.read_record(self.root, chg_p)['fingerprint']
+        m.reconcile(self.root, write=True, expectations=[f'change:chg-001={fp_merged}'])
+        merged_text = chg_p.read_text(encoding='utf-8')
+        self.assertIn('participant B', merged_text)
+        self.assertIn('participant A', merged_text)
+
+        # Explicit failure / degraded states never claim shared_complete and block M09 Handoff.
+        for over, extra in (
+            ({'Consolidation': 'failed'}, []),
+            ({}, ['- Sync: failed']),
+            ({'Artifact availability': 'unavailable'}, []),
+            ({'Last reconciled revision': 'provisional:offline-1'}, ['- Sync: local_only']),
+        ):
+            with self.subTest(over=over, extra=extra):
+                self.write_upstream_change(checkpoint=self.checkpoint_block(over, extra_bullets=extra))
+                up = m.read_record(self.root, chg_p)['upstream']
+                self.assertFalse(up['shared_complete'])
+
+    def handoff_checkpoint(self, bfp, selected, deferred=None, cp_rev='9', target='run-downstream'):
+        extra = [f'- Selected PBIs: {selected}']
+        if deferred:
+            extra.append(f'- Deferred PBIs: {deferred}')
+        extra += [f'- Handoff target: {target}', '- Handoff authorization: authorized (decision:po-30)']
+        return self.checkpoint_block({
+            'Mode': 'handoff', 'Current phase': 'handoff',
+            'Baseline revision': bfp, 'Last reconciled revision': bfp,
+            'Latest milestone': 'M09', 'Checkpoint revision': cp_rev, 'Consolidation': 'consolidated',
+        }, {
+            'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+            'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+            'Prototyping': ('skipped', 'No UI change'), 'Synthesis': 'completed', 'Handoff': 'completed',
+        }, extra_bullets=extra)
+
+    def test_partial_handoff_downstream_feedback_and_explicit_split(self):
+        self.checkout_domain()
+        bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        progress_header = '| Qualified PBI / work slice | Project ID | State | Evidence / revision |\n| --- | --- | --- | --- |\n'
+
+        # 1. Partial handoff: PBI01 to run-downstream, PBI02 stays in discovery on the same change.
+        chg_p = self.write_upstream_change(
+            state='discovery',
+            checkpoint=self.handoff_checkpoint(bfp, 'pbb:checkout-fast:PBI01', 'pbb:checkout-fast:PBI02'),
+        )
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+        packet = m.change_plan(self.root, 'change:chg-001')
+        up = packet['change']['upstream']
+        self.assertEqual(['pbb:checkout-fast:PBI01'], up['selected_pbis'])
+        self.assertEqual(['pbb:checkout-fast:PBI02'], up['deferred_pbis'])
+        self.assertEqual('run-downstream', up['handoff_target'])
+        self.assertFalse(packet['reconciliation']['handoff_stale'])
+
+        # Promoting the whole change while PBI02 is deferred is rejected.
+        self.write_upstream_change(
+            state='in_development',
+            checkpoint=self.handoff_checkpoint(bfp, 'pbb:checkout-fast:PBI01', 'pbb:checkout-fast:PBI02'),
+        )
+        with self.assertRaisesRegex(ValueError, 'Deferred PBIs remain in discovery'):
+            m.build(self.root)
+
+        # 2. Downstream delivery evidence returns via business-memory sync on the same change (slice-level progress).
+        self.write_upstream_change(
+            state='discovery',
+            checkpoint=self.handoff_checkpoint(bfp, 'pbb:checkout-fast:PBI01', 'pbb:checkout-fast:PBI02', cp_rev='10'),
+            delivery=progress_header
+            + '| pbb:checkout-fast:PBI01 | project:payment | validated | repo:company/payment@abc123:docs/product/DECISIONS.md#F01 |\n'
+            + '| pbb:checkout-fast:PBI02 | project:payment | discovery | change:chg-001 deferred |',
+        )
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+
+        # 3. Explicit human split: PBI02 moves to sibling change; original change may advance.
+        self.write_upstream_change(
+            rel='00-project-status/changes/chg-001b.md', cid='change:chg-001b', title='Installments split',
+            state='discovery',
+            edges=[{'target': 'capability:checkout', 'relation': 'evolves'},
+                   {'target': 'change:chg-001', 'relation': 'split-from'}],
+            checkpoint=self.checkpoint_block({
+                'Mode': 'design', 'Current phase': 'design', 'Latest milestone': 'M04 (partial)',
+                'Checkpoint revision': '1', 'Consolidation': 'pending',
+            }),
+        )
+        self.write_upstream_change(
+            state='in_development',
+            checkpoint=self.handoff_checkpoint(bfp, 'pbb:checkout-fast:PBI01', cp_rev='11'),
+            delivery=progress_header
+            + '| pbb:checkout-fast:PBI01 | project:payment | in_development | repo:company/payment@abc123:docs/product/DECISIONS.md#F01 |',
+            history='- M09: handoff PBI01.\n- Split: PBI02 moved to change:chg-001b by decision:po-31.',
+        )
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+        sib = {c['id']: c for c in m.change_plan(self.root, 'change:chg-001b')['concurrent_changes']}
+        self.assertIn('change:chg-001', sib)
+        self.assertIn('split-from', sib['change:chg-001']['relations'])
+
+        # 4. run-downstream handoff without Selected PBIs or authorization is rejected.
+        self.write_upstream_change(state='discovery', checkpoint=self.checkpoint_block({
+            'Mode': 'handoff', 'Current phase': 'handoff',
+            'Baseline revision': bfp, 'Last reconciled revision': bfp,
+            'Latest milestone': 'M09', 'Checkpoint revision': '12', 'Consolidation': 'consolidated',
+        }, {
+            'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+            'Design': 'completed', 'Assessment': 'completed', 'Sequencing': ('skipped', 'Direct handoff check'),
+            'Prototyping': ('skipped', 'No UI change'), 'Synthesis': 'completed', 'Handoff': 'completed',
+        }, extra_bullets=[
+            '- Selected PBIs: none',
+            '- Handoff target: run-downstream',
+            '- Handoff authorization: authorized (decision:po-30)',
+        ]))
+        with self.assertRaisesRegex(ValueError, 'requires PBB package and Selected PBIs'):
+            m.build(self.root)
+
+    def test_consumer_skills_declare_upstream_handoff_intake(self):
+        skills_root = Path(__file__).parents[2]
+        sr = (skills_root / 'scope-refinement/SKILL.md').read_text(encoding='utf-8')
+        rd = (skills_root / 'run-downstream/SKILL.md').read_text(encoding='utf-8')
+        for text_, required in (
+            (sr, ('Upstream handoff intake', '--retrieve --change', 'handoff_stale', 'Selected PBIs', 'Deferred PBIs',
+                  'never silently override', 'Do not edit `UPSTREAM CHECKPOINT`')),
+            (rd, ('Upstream handoff intake', 'PBB-Contract: 2', 'ready_for_refinement', 'handoff_stale',
+                  'Import **only** `Selected PBIs`', 'Origin change:<id>', 'Do not copy or mirror `UPSTREAM CHECKPOINT`',
+                  'E3b. Upstream delivery feedback')),
+        ):
+            for needle in required:
+                self.assertIn(needle, text_)
+
+    def test_pause_and_direct_development_handoff_targets(self):
+        self.checkout_domain()
+        bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+
+        # 1. Final vision / pause target succeeds without consumer authorization and without PBB.
+        self.write_upstream_change(
+            state='discovery',
+            checkpoint=self.checkpoint_block({
+                'Mode': 'handoff', 'Current phase': 'handoff',
+                'Baseline revision': bfp, 'Last reconciled revision': bfp,
+                'Latest milestone': 'M09', 'Checkpoint revision': '5',
+                'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+                'Consolidation': 'consolidated',
+            }, {
+                'Discovery': 'completed', 'Vision': 'completed',
+                'Personas': ('skipped', 'Final vision pause'),
+                'Design': ('skipped', 'Final vision pause'),
+                'Assessment': ('skipped', 'Final vision pause'),
+                'Sequencing': ('skipped', 'Final vision pause'),
+                'Prototyping': ('skipped', 'No UI scope'),
+                'Synthesis': 'completed', 'Handoff': 'completed',
+            }, extra_bullets=[
+                '- Handoff target: pause',
+                '- Handoff authorization: none',
+            ]),
+        )
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+
+        # 2. Authorized direct-development handoff with reconciled baseline succeeds; missing authorization fails.
+        self.write_upstream_change(
+            state='ready_for_implementation',
+            checkpoint=self.checkpoint_block({
+                'Mode': 'handoff', 'Current phase': 'handoff',
+                'Baseline revision': bfp, 'Last reconciled revision': bfp,
+                'Latest milestone': 'M09', 'Checkpoint revision': '6',
+                'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+                'Consolidation': 'consolidated',
+            }, {
+                'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+                'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+                'Prototyping': ('skipped', 'Backend eligibility fix'),
+                'Synthesis': 'completed', 'Handoff': 'completed',
+            }, extra_bullets=[
+                '- Handoff target: direct-development',
+                '- Handoff authorization: authorized (decision:tech-lead-07)',
+            ]),
+        )
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+        rec = m.change_plan(self.root, 'change:chg-001')['change']
+        self.assertEqual('direct-development', rec['upstream']['handoff_target'])
+        self.assertEqual('authorized (decision:tech-lead-07)', rec['upstream']['handoff_authorization'])
+
+
 if __name__ == '__main__': unittest.main()

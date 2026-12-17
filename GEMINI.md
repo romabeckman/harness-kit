@@ -13,6 +13,9 @@ This document references the core skills and supporting documentation for the ha
 ### Read UI Prototype (read-only)
 @./skills/read-ui-prototype/SKILL.md
 
+### Run Upstream
+@./skills/run-upstream/SKILL.md
+
 ### Run Downstream
 @./skills/run-downstream/SKILL.md
 

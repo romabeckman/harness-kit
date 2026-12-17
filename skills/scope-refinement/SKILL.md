@@ -110,6 +110,15 @@ When upstream `business-memory` **is** explicitly supplied, load it before Phase
    - `upstream_rules`: array of `{id, source_path, obligations: ["R1 ...", "R2 ..."]}` preserving every atomic sub-clause, exception, and `[Pending delivery: change:<id>]` / reopened rule modification.
    - `ux_baseline`: applicable `03-product/design/` specifications, fidelity/behavior baselines, and provisional markers.
 
+### Upstream handoff intake (`run-upstream` → `scope-refinement`)
+
+When the caller supplies a `run-upstream` handoff packet (`change:<id>`, `Handoff target: scope-refinement`, `Handoff authorization: authorized (...)`, optional pinned PBB locator and `Selected PBIs`), consume it read-only before Phase 0.5:
+
+1. Run `memory_graph.py "<domain-root>" --retrieve --change <change-id>` and verify `reconciliation.handoff_stale` is `false`, `drifted_records` and `domain_claim_conflicts` are empty, and the change's `UPSTREAM CHECKPOINT` records `Handoff: completed` with target `scope-refinement`. If any check fails, stop and report the blocking item instead of refining a stale or unauthorized scope.
+2. When a PBB is referenced, read it at the pinned revision (`<repo>@<rev>:docs/pbb/<pbb-id>/PBB.md`). Refine **only** `Selected PBIs` (or every PBI when `all`); treat `Deferred PBIs` as out of scope and list them in `001-problem-space.md` as explicit exclusions. If the pinned package is unavailable, stop file-dependent refinement and report it.
+3. Preserve upstream decisions: human-validated `Qxx` answers, approved `R1…` obligations, and `Is / Is Not / Does / Does Not` boundaries are inputs, not interview topics. Ask only about Technical/context gaps recorded in the change. If DDD analysis contradicts an upstream decision, record the divergence explicitly (upstream source ID, conflicting finding, impact) and ask for a human decision; never silently override it.
+4. Traceability: cite `change:<id>` and qualified `pbb:<pbb-id>:PBIxx` IDs in generated specs. Do not edit `UPSTREAM CHECKPOINT` or domain records; refinement progress returns to `business-memory` through its `sync` operation against the same change (`state: refining`).
+
 Keep project implementation evidence separate and raise material conflicts instead of silently choosing a source.
 
 Load project orientation once for each `${projectPaths}` entry:

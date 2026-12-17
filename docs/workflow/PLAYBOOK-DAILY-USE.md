@@ -22,7 +22,9 @@ For interactive use, enter these commands in your AI coding tool with the Harnes
 | Need | Skill | Primary agent |
 | --- | --- | --- |
 | Initialize project memory or complete a partial setup | `memory-setup` | main agent coordinates setup |
+| Retrieve or consolidate persistent business-domain memory | `business-memory` | main agent routes via `memory_graph.py` |
 | Update or consolidate durable docs | `project-memory` | `software-architect` |
+| Orchestrate collaborative upstream discovery, Lean Inception MVP, and handoff | `run-upstream` | main agent facilitates with `business-memory`, `pbb-design`, and `ui-prototype` |
 | Refine business problems, outcomes, personas, and backlog | `pbb-design` | main agent conducts business refinement |
 | Refine technical scope, domain models, or cross-domain dependencies | `scope-refinement` | `software-architect` |
 | Review a feature as a local prototype | `ui-prototype` | main agent creates a static, scripted, or explicitly functional artifact |

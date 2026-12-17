@@ -242,6 +242,7 @@ hrns run
 | **Foundation** | **[PBB Design](skills/pbb-design/SKILL.md)** (`pbb-design`) | Turns initial scope into a `PBB-Contract: 2` Markdown backlog with evidence, commercial order, and decisions by PBI. |
 | **Foundation** | **[Scope Refinement](skills/scope-refinement/SKILL.md)** (`scope-refinement`) | DDD orchestrator. Maps Bounded Contexts, Aggregates, and Given-When-Then test scenarios before implementation. |
 | **Foundation** | **[TDD Orchestrator](skills/tdd-orchestrator/SKILL.md)** (`tdd-orchestrator`) | Enforces RED → GREEN → REFACTOR. Coordinates test-first implementation and quality gates. |
+| **Orchestration** | **[Run Upstream](skills/run-upstream/SKILL.md)** (`run-upstream`) | Orchestrates collaborative Lean Inception upstream discovery, PBB, MVP sequencing, and prototyping through `business-memory` without parallel state files. |
 | **Orchestration** | **[Run Downstream](skills/run-downstream/SKILL.md)** (`run-downstream`) | Sovereign loop manager. Fully automates execution across planning, TDD, validation, and auto-tuning phases. |
 | **Orchestration** | **[UI Prototype](skills/ui-prototype/SKILL.md)** (`ui-prototype`) | Creates a local prototype at the requested visual fidelity or reads a mockup into a frontend specification. Functional behavior is opt-in. |
 | **Orchestration** | **[Read UI Prototype](skills/read-ui-prototype/SKILL.md)** (`read-ui-prototype`) | Read-only entry point for turning supplied prototypes into structured frontend specifications. |
