@@ -69,6 +69,12 @@ class GraphTests(unittest.TestCase):
         self.assertEqual(['project:payment'], payment['projects'])
         self.assertNotIn('docs/.digest.md', json.dumps(out))
 
+        m.reconcile(self.root, write=True)
+        for rel in ('.graph.json', '02-processes/payment/.graph.json', '02-processes/order/.graph.json'):
+            raw = (self.root / rel).read_text(encoding='utf-8')
+            self.assertEqual(1, len(raw.splitlines()), f'{rel} must be a single line')
+            self.assertEqual(json.dumps(out[rel], ensure_ascii=False, separators=(',', ':')), raw.rstrip('\n'))
+
     def test_check_and_idempotent_write(self):
         self.rule()
         self.assertTrue(m.reconcile(self.root)[0]); self.assertFalse((self.root/'.graph.json').exists())
