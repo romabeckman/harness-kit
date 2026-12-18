@@ -24,6 +24,7 @@ This document references the core skills and supporting documentation for the ha
 
 ### Harness Tracer
 @./skills/harness-tracer/SKILL.md
+@./skills/troubleshooting/SKILL.md
 
 ### Meta-Harness
 @./skills/meta-harness/SKILL.md

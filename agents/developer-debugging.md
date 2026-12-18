@@ -32,6 +32,8 @@ A failed command proves its observed failure, not an unobserved explanation. For
 
 ## Investigation Workflow
 
+Use `troubleshooting` for shared symptoms and reusable findings at resolution or transfer. Preserve the diagnostic report contract.
+
 ### 1. Establish the symptom and evidence
 
 Read the relevant error and stack trace. Identify the expected behavior, actual behavior, trigger, affected scope, and available baseline. Reproduce when feasible; otherwise state the restriction and use available evidence. Inspect recent changes without assuming they caused the problem.

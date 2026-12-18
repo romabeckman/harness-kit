@@ -26,6 +26,8 @@ Default to `retrieve` for information requests and targeted `consolidate` for ex
 | `archive` | Write (authorized) | Archive terminal changes passing Archival Gate and Prototype Archival Gate, remove authorized Git-pinned prototypes, or reopen an archived change/prototype when revisited. Load [STATE-RULES](references/STATE-RULES.md), [CONSOLIDATION-RULES](references/CONSOLIDATION-RULES.md). |
 | `review` | Read-only | Audit structural and semantic compliance (including orphaned/unretained prototypes); recommend non-destructive repairs. Load [DOCUMENT-CONTRACT](references/DOCUMENT-CONTRACT.md), [INDEX-RULES](references/INDEX-RULES.md), [STATE-RULES](references/STATE-RULES.md), [ONTOLOGY-RULES](references/ONTOLOGY-RULES.md). |
 
+For shared failures, invoke [troubleshooting](../troubleshooting/SKILL.md) with the resolved [Business Memory diagnostics directory](references/DOCUMENT-CONTRACT.md#business-memory-diagnostics), current mode and operation permissions. Use lookup only during read-only operations. On authorized writes, apply selection at resolution or transfer and review affected cases when a shared condition changes. Keep checkpoint and index validation independent of diagnostic availability.
+
 ## Whole-file write limits
 
 Measure projected whole files in Unicode characters after normalizing CRLF/CR to LF (title, metadata, examples, whitespace), matching [project-memory's size policy](../project-memory/SKILL.md#total-context-budget):

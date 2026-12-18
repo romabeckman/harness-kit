@@ -585,6 +585,8 @@ When parsing sub-agent output for metrics:
 
 ## 4. Strict Rules of Conduct
 
+On a shared failure in any phase, route the diagnostic owner to [troubleshooting](../troubleshooting/SKILL.md) in autonomous mode for lookup and selection at resolution or transfer. At closeout, review only cases affected by verified changes to shared conditions in the delivered scope, using the same autonomous mode. Use the project root for independent runs. Record an applicable case reference through `PRODUCT decision` with `--once` when product state is available. Keep the existing retry and verdict gates.
+
 | Rule | Constraint |
 |---|---|
 | No developer emulation | Never touch Python, JS, or write tests |

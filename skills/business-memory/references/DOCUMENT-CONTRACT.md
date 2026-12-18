@@ -52,11 +52,12 @@ ecommerce/
 │       ├── apis/
 │       ├── events/
 │       └── data/
-└── 05-knowledge/
-    ├── patterns/
-    ├── best-practices/
-    ├── lessons-learned/
-    └── known-limitations/
+├── 05-knowledge/
+│   ├── patterns/
+│   ├── best-practices/
+│   ├── lessons-learned/
+│   └── known-limitations/
+└── 06-troubleshooting/
 ```
 
 | Area | Owns | Excludes |
@@ -67,6 +68,11 @@ ecommerce/
 | 03 | Personas, product requirements, journeys, user experience, shared design decisions, relevant assets | Unapproved prototypes described as final design |
 | 04 | Strategic architecture, domain model, bounded contexts, inter-system landscape, shared contracts | Service-specific tactical model and code routing |
 | 05 | Durable domain-relevant patterns, lessons, known limitations | Unverified generated guidance |
+| 06 | Optional reusable Business Memory diagnostics | Canonical domain records, execution state and raw incident logs |
+
+### Business Memory diagnostics
+
+Use `<business-repository>/06-troubleshooting/` for [troubleshooting](../../troubleshooting/SKILL.md) invoked by Business Memory, including nested calls. Create it on first qualifying publication only. Cases use the diagnostic template without a `memory` block. Retrieve them by path or targeted symptom search outside the domain indexes. Cite paths in canonical prose only. Consolidate verified durable domain knowledge through its existing owner in areas `01`–`05`.
 
 ### Area-specific ownership rules
 

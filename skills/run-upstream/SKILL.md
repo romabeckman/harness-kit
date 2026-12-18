@@ -58,6 +58,8 @@ Execute [00-bootstrap.md](references/phases/00-bootstrap.md) first on every sess
 6. **Consolidate & checkpoint.** Promote only approved, evidence-backed durable knowledge to canonical `01`–`05` records ([memory-integration.md](references/memory-integration.md)). Always update `## UPSTREAM CHECKPOINT` (incrementing `Checkpoint revision`)—even on pause, conflict, or failed consolidation—and run `memory_graph.py --write --expect <id>=<fingerprint>` followed by `--check`.
 7. **Advance, pause, or sync.** Continue to the next requested phase, or stop cleanly and synchronize repositories only within explicit VCS authorization. In read-only sessions, state explicitly that progress was not persisted.
 
+On a shared failure during any phase, use [troubleshooting](../troubleshooting/SKILL.md) for symptom lookup. Pass the current interaction mode. Apply its selection gates at resolution or transfer in the work repository. When an approved decision changes a shared condition, review only the affected cases there. Preserve the canonical change checkpoint even if case persistence fails.
+
 ## Stop and pause rules
 
 Halt progression and report current `change-id`, milestone, checkpoint status, and concrete next action whenever:

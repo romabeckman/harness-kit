@@ -58,6 +58,16 @@ class GraphTests(unittest.TestCase):
         edges = self.default_change_edges() if edges is None else edges
         return self.record('00-project-status/changes/refund.md', {'id':'change:refund','type':'change','scopes':['payment'],'state':state,'blocked':False,'projects':projects or [],'edges':edges}, ('OBJECTIVE','CURRENT STATE','TRACEABILITY','DELIVERY PROGRESS','NEXT ACTION','BLOCKERS','EVIDENCE','HISTORY'))
 
+    def test_troubleshooting_cases_do_not_change_domain_indexes_or_retrieval(self):
+        self.rule()
+        indexes = m.build(self.root)
+        packet = m.retrieve_plan(self.root, ['payment'])
+        case = self.root / '06-troubleshooting' / 'payment-runner-config.md'
+        case.parent.mkdir()
+        case.write_text('# Payment runner configuration\n\n- Lifecycle: active\n', encoding='utf-8')
+        self.assertEqual(indexes, m.build(self.root))
+        self.assertEqual(packet, m.retrieve_plan(self.root, ['payment']))
+
     def test_macro_scope_graph_and_project_federation(self):
         self.rule(routing={'payment':{'read':'must'}})
         self.project(); self.change(projects=['project:payment'])
