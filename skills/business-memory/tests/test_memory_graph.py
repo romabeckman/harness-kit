@@ -124,12 +124,12 @@ class GraphTests(unittest.TestCase):
         m.reconcile(self.root, True)
         p.unlink()
         old = self.root / '02-processes/payment/.graph.json'
-        malformed = json.loads(old.read_text())
+        malformed = json.loads(old.read_text(encoding='utf-8'))
         malformed['nodes'] = [{'ref': 'rule:refund', 'read': 'optional'}]
-        old.write_text(json.dumps(malformed))
+        old.write_text(json.dumps(malformed), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'Unrecognized obsolete index'):
             m.reconcile(self.root, write=True)
-        self.assertEqual(malformed, json.loads(old.read_text()))
+        self.assertEqual(malformed, json.loads(old.read_text(encoding='utf-8')))
 
     def test_relative_root_and_symlinked_ancestor(self):
         relative = Path(os.path.relpath(self.root))
@@ -189,7 +189,7 @@ class GraphTests(unittest.TestCase):
                 with self.subTest(wrapper=wrapper, title=title):
                     path = record()
                     heading = f'## {title}'
-                    path.write_text(path.read_text().replace(heading, wrapper.format(heading)), encoding='utf-8')
+                    path.write_text(path.read_text(encoding='utf-8').replace(heading, wrapper.format(heading)), encoding='utf-8')
                     with self.assertRaisesRegex(ValueError, 'missing ' + title):
                         m.read_record(self.root, path)
 
@@ -229,11 +229,11 @@ class GraphTests(unittest.TestCase):
         macro = self.root / '.graph.json'
         old = macro.read_bytes()
         original = m.build
-        path.write_text(path.read_text().replace('# Record', '# First edit'), encoding='utf-8')
+        path.write_text(path.read_text(encoding='utf-8').replace('# Record', '# First edit'), encoding='utf-8')
 
         def change_after_build(*args, **kwargs):
             result = original(*args, **kwargs)
-            path.write_text(path.read_text().replace('# First edit', '# Concurrent edit'), encoding='utf-8')
+            path.write_text(path.read_text(encoding='utf-8').replace('# First edit', '# Concurrent edit'), encoding='utf-8')
             return result
 
         with patch.object(m, 'build', side_effect=change_after_build):
@@ -246,9 +246,9 @@ class GraphTests(unittest.TestCase):
             path = self.record(f'01-business/rules/rule-{i}.md', {
                 'id': f'rule:rule-{i}', 'type': 'rule', 'scopes': ['order', 'payment'],
             })
-            path.write_text(path.read_text().replace('# Record', '# ' + 'Title ' * 100), encoding='utf-8')
+            path.write_text(path.read_text(encoding='utf-8').replace('# Record', '# ' + 'Title ' * 100), encoding='utf-8')
         m.reconcile(self.root, write=True)
-        self.assertGreater(len((self.root / '.graph.json').read_text()), 20_000)
+        self.assertGreater(len((self.root / '.graph.json').read_text(encoding='utf-8')), 20_000)
         self.assertEqual(([], []), m.reconcile(self.root))
 
     def test_cli_reports_then_prunes_obsolete_indexes(self):
@@ -277,7 +277,7 @@ class GraphTests(unittest.TestCase):
         m.reconcile(self.root, True)
         macro = self.root / '.graph.json'
         old = macro.read_bytes()
-        p.write_text(p.read_text().replace('# Record', '# New title'), encoding='utf-8')
+        p.write_text(p.read_text(encoding='utf-8').replace('# Record', '# New title'), encoding='utf-8')
         with patch('os.replace', side_effect=OSError('replace interrupted')):
             with self.assertRaisesRegex(OSError, 'replace interrupted'):
                 m.reconcile(self.root, True)
@@ -285,9 +285,9 @@ class GraphTests(unittest.TestCase):
         self.assertEqual([], list(self.root.glob('.graph.json.*.tmp')))
 
     def test_existing_unrecognized_index_preserved(self):
-        p = self.root/'.graph.json'; p.write_text('{"other": true}')
+        p = self.root/'.graph.json'; p.write_text('{"other": true}', encoding='utf-8')
         with self.assertRaisesRegex(ValueError,'Unrecognized existing index'): m.reconcile(self.root, True)
-        self.assertEqual('{"other": true}', p.read_text())
+        self.assertEqual('{"other": true}', p.read_text(encoding='utf-8'))
 
     def test_title_whitespace_is_stripped(self):
         path = self.rule()
