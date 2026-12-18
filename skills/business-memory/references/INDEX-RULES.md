@@ -11,13 +11,13 @@ Run relative to the `business-memory` skill directory (Python 3.9+ standard libr
 | `python scripts/memory_graph.py <domain-root> --retrieve --scope <scope> [--history]` | Read-only scoped retrieval plan (`baseline_fingerprint`, record `fingerprint`s, `upstream` checkpoint summaries). Without selectors, returns only a bounded scope catalog. |
 | `python scripts/memory_graph.py <domain-root> --retrieve --change <change-id> [--scope <scope>] [--history]` | Read-only initiative resumption packet: target change metadata/fingerprint/`upstream` checkpoint, `impacted_records` fingerprints, `concurrent_changes` sharing scopes or target records, and scoped context. |
 | `python scripts/memory_graph.py <domain-root> --retrieve --impact <record-id> [<record-id>...] [--scope <scope>]` | Read-only impact analysis across canonical records, affected scopes, and active/pending/archived changes. |
-| `python scripts/memory_graph.py <domain-root> --find <term> [<term>...]` | Read-only metadata search over ID, title, type, tags, and scopes when scope is unknown. |
+| `python scripts/memory_graph.py <domain-root> --find <term> [<term>...]` | Read-only metadata search over ID, title, type, tags, and scopes when scope is unknown (does not scan body prose or glossary synonyms). |
 | `python scripts/memory_graph.py <domain-root> --write [--change <change-id>] [--expect <id>=<fingerprint>...] [--prune]` | Authorized index generation followed by `--check`. Passing `--change <change-id>` on `--write` or `--check` additionally verifies live `Baseline snapshots` and 16-hex `Last reconciled revision` parity when the change records `M09` / `Handoff: completed`. |
 | `python scripts/memory_graph.py <domain-root> --check [--change <change-id>] [--expect <id>=<fingerprint>...]` | Read-only structural validation. |
 
 - **Valid flags (strictly):** `--check`, `--write`, `--prune`, `--retrieve`, `--scope`, `--change`, `--impact`, `--history`, `--history-only`, `--expect`, `--find`.
 - **Optimistic concurrency:** `--expect <record-id>=<16-hex-fingerprint>` (repeatable on `--check`, `--write`, `--retrieve`) verifies normalized LF content fingerprints before reading or publishing indexes.
-- **Validation & locking:** Every mode validates source Markdown budgets, `UPSTREAM CHECKPOINT` contracts, and canonical metadata. `--check`, `--retrieve`, and `--find` never write, require no locks, and emit compact JSON. `--write` uses cross-platform file locking (`fcntl` on POSIX, `msvcrt` on Windows). Persisted `.graph.json` v1 schemas never copy `knowledge`, `fingerprint`, or full `upstream` state.
+- **Validation & locking:** Every mode validates source Markdown budgets, `UPSTREAM CHECKPOINT` contracts, and canonical metadata. `--check` validates structure, budgets, and derived index topology (not body-text hashes of single-scope records; use `--retrieve --change <id>` for live `fingerprint` drift detection). `--check`, `--retrieve`, and `--find` never write, require no locks, and emit compact JSON. `--write` uses cross-platform file locking (`fcntl` on POSIX, `msvcrt` on Windows). Persisted `.graph.json` v1 schemas never copy `knowledge`, `fingerprint`, or full `upstream` state.
 
 ## Macro (root `.graph.json`)
 
@@ -44,7 +44,7 @@ Use this repository-wide view for direct lookups of pending and in-progress chan
 | `level` | `initiative`. |
 | `changes[change-id]` | Canonical `path`, `scopes`, lifecycle `state`, continuity `bucket`, explicit `documents` (`ref`, `relation`), and the persisted `prototype` README path or `null`. |
 | `documents[record-id]` | Canonical `path` and reverse change IDs in `pending` and `in_progress`. |
-| `prototypes[README path]` | Change IDs whose checkpoint references that existing Business Memory attachment. |
+| `prototypes[README path]` | Change IDs whose checkpoint references that existing Business Memory attachment (**active changes only**; `{}` after archival does not mean the attachment under `03-product/design/prototypes/` was removed). |
 
 Derive document links only from typed `memory.edges` to non-change records. Leave shared scope, reading policy, and cross-change links to the Scope Graph and live retrieval. Exclude archived changes from this view. Resolve attached prototype READMEs through the `Prototype` locator under `03-product/design/prototypes/`. Keep temporary `docs/pbb/` prototype references in `EVIDENCE` and `TRACEABILITY` as provenance. `--write` publishes the index, including an empty view when no changes qualify. `--check` reports missing or stale output before consumers read it.
 

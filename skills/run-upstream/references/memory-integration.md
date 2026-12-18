@@ -45,6 +45,7 @@ Keep the v1 `memory` JSON block strictly limited to `id`, `type`, `scopes`, `sta
 - Artifact availability: shared
 - Consolidation: pending
 - Sync: synced
+- Baseline snapshots: strategy:vision=1122334455667788, rule:checkout-policy=8877665544332211
 
 | Phase | Status | Notes |
 | --- | --- | --- |
@@ -64,6 +65,7 @@ Keep the v1 `memory` JSON block strictly limited to `id`, `type`, `scopes`, `sta
 To let a different participant or machine resume without relying on private chat history or local-only files:
 
 - Summarize confirmed objective, scope boundaries, quality trade-offs, accepted decisions (with source/decision IDs), active hypotheses, parked off-phase ideas (`### Parking Lot`), perspective coverage (which canonical roles—e.g., Business, UX, Technical—validated vs. remain unrepresented), open questions, and concrete next question/action across `## OBJECTIVE`, `## CURRENT STATE`, `## NEXT ACTION`, `## BLOCKERS`, `## EVIDENCE`, and `## HISTORY`.
+- **REQUIRED (`M01` / `M04`):** Populate `- Baseline snapshots: <record-id>=<16-hex-fingerprint>, ...` in `## UPSTREAM CHECKPOINT` using the live 16-hex fingerprints returned by `--retrieve` (`global_guardrails`, `must_read`, and consulted `optional_read`) so subsequent cold resumes detect `drifted_records` automatically.
 - Do **not** dump full PBB tables, raw HTML prototypes, or dialogue logs into the `change` record.
 - Measure whole-file normalized LF Unicode length before writing: `<= 20,000` characters for any canonical Markdown record and `<= 5,000` characters (`< 60` lines) for `.digest.md`, obeying `business-memory` `WRITING RULES`.
 

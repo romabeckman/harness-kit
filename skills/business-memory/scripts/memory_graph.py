@@ -503,10 +503,13 @@ def validate_upstream_checkpoint(meta, sections):
         if pbb_id != 'none':
             require(bool(selected_pbis), 'completed Sequencing with active PBB package requires Selected PBIs')
 
-    if phases['handoff'] == 'completed' or (milestone == 'M09' and milestone_qualifier != 'reopened'):
+    if (
+        phases['handoff'] == 'completed'
+        or (milestone == 'M09' and milestone_qualifier not in {'partial', 'reopened'})
+    ):
         require(
             phases['handoff'] == 'completed',
-            'Latest milestone M09 requires Handoff phase completed (unless reopened)',
+            'Latest milestone M09 requires Handoff phase completed (use M09 (partial) for awaiting_review or M09 (reopened))',
         )
         require(is_reconciled, 'completed Handoff requires a reconciled baseline')
         require(

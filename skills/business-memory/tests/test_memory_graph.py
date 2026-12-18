@@ -2058,6 +2058,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
         m.reconcile(self.root, write=True)
         plan = m.change_plan(self.root, 'change:chg-001')
         self.assertIn('rule:new-auth', [d['id'] for d in plan['reconciliation']['added_scope_records']])
+        self.assertTrue(plan['reconciliation']['scope_baseline_drifted'])
         sib = plan['concurrent_changes'][0]
         self.assertNotIn('phase_notes', sib['upstream'])
         self.assertEqual('M01', sib['upstream']['milestone'])
@@ -2192,6 +2193,32 @@ class UpstreamCheckpointTests(unittest.TestCase):
         p.write_text('# Refund\n\n```memory\n' + json.dumps(meta) + '\n```\n\n## PURPOSE\nP.\n\n## KNOWLEDGE\n- **R1** `[Effective]` `[claim:refund-window]`\n\n## EVIDENCE\n- decision:fin-12 — minute.\n', encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'invalid evidence role'):
             m.build(self.root)
+
+    def test_run03_gap_fixes_m09_partial_optional_fp_and_change_id_hint(self):
+        self.record('01-business/capabilities/checkout.md', {'id': 'capability:checkout', 'type': 'capability', 'scopes': ['checkout']})
+        self.record('01-business/rules/opt.md', {
+            'id': 'rule:opt', 'type': 'rule', 'scopes': ['checkout'],
+            'routing': {'checkout': {'read': 'optional', 'when': 'When optional applies'}},
+        })
+        self.write_upstream_change(
+            rel='00-project-status/changes/chg-m09p.md', cid='change:chg-m09p', title='Local-only handoff',
+            edges=[{'target': 'capability:checkout', 'relation': 'evolves'}],
+            checkpoint=self.checkpoint_block(
+                {
+                    'Mode': 'handoff', 'Current phase': 'handoff', 'Latest milestone': 'M09 (partial)',
+                    'PBB ID': 'checkout-mvp', 'Artifact': 'unpinned:docs/pbb/checkout-mvp/PBB.md',
+                    'Artifact availability': 'local_only', 'Handoff target': 'scope-refinement',
+                    'Handoff authorization': 'authorized (decision:po-local-only)',
+                },
+                {'Handoff': ('awaiting_review', 'Local-only workspace without VCS commit')},
+            ),
+        )
+        m.reconcile(self.root, write=True)
+        scoped = m.retrieve_plan(self.root, ['checkout'])
+        opt = next(o for o in scoped['optional_read'] if o['id'] == 'rule:opt')
+        self.assertRegex(opt['fingerprint'], r'^[0-9a-f]{16}$')
+        with self.assertRaisesRegex(ValueError, 'expected qualified ID like change:<slug>'):
+            m.change_plan(self.root, 'chg-m09p')
 
 
 if __name__ == '__main__': unittest.main()

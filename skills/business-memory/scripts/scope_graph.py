@@ -181,13 +181,13 @@ def _scope_baseline_fingerprint(records, graphs, selected):
 
 
 def verify_change_live_baseline(records, graphs, change_id):
-    require(identifier(change_id), f'Invalid change ID: {change_id}')
+    require(identifier(change_id), f'Invalid change ID: {change_id} (expected qualified ID like change:<slug>)')
     require(change_id in records and records[change_id]['type'] == 'change', f'Unknown change record: {change_id}')
     r = records[change_id]
     if r.get('archived') or 'upstream' not in r:
         return
     up = r['upstream']
-    if up['phases']['handoff'] == 'completed' or (up['milestone'] == 'M09' and up['milestone_qualifier'] != 'reopened'):
+    if up['phases']['handoff'] == 'completed' or (up['milestone'] == 'M09' and up['milestone_qualifier'] not in {'partial', 'reopened'}):
         for snap_id, snap_fp in up.get('baseline_snapshots', {}).items():
             require(snap_id in records, f'{change_id}: completed Handoff references missing baseline snapshot record {snap_id}')
             actual_fp = records[snap_id]['fingerprint']
@@ -305,7 +305,7 @@ def _scoped_plan(records, graphs, selected, history, targets=()):
             'archived': [entry(records, i, 'title', 'path', 'state') for i in sorted(related_archived)],
             'archived_total': len(archived_ids),
         },
-        'optional_read': [{**entry(records, i, 'title', 'path'), 'when': optional_when[i]} for i in sorted(optional_when)],
+        'optional_read': [{**entry(records, i, 'title', 'path', 'fingerprint'), 'when': optional_when[i]} for i in sorted(optional_when)],
         'scope_index': [entry(records, i, 'title', 'path') for i in sorted(other_ids)],
         'one_hop_related': [entry(records, i, 'title', 'path') for i in sorted(neighbor_ids)],
         'related_scopes': sorted(related_scopes - set(selected)),
@@ -324,7 +324,7 @@ def retrieve_plan_from_compiled(records, graphs, requested_scopes=(), *, history
 
 
 def change_plan_from_compiled(records, graphs, change_id, requested_scopes=(), *, history=False):
-    require(identifier(change_id), f'Invalid change ID: {change_id}')
+    require(identifier(change_id), f'Invalid change ID: {change_id} (expected qualified ID like change:<slug>)')
     require(change_id in records and records[change_id]['type'] == 'change', f'Unknown change record: {change_id}')
     available = [r['id'] for r in graphs['.graph.json']['scopes']]
     for s in requested_scopes:
@@ -450,7 +450,7 @@ def change_plan_from_compiled(records, graphs, change_id, requested_scopes=(), *
             or up.get('sync') in {'local_only', 'failed'}
         )
         reconciliation = {
-            'scope_baseline_drifted': scope_drifted,
+            'scope_baseline_drifted': bool(scope_drifted or drifted_records or added_scope_records),
             'drifted_records': drifted_records,
             'added_scope_records': added_scope_records,
             'stale_phase_candidates': stale_candidates,
