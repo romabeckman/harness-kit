@@ -532,7 +532,7 @@ inputs:
     - Ready Project Dreaming handoffs for each owning project, when present. Apply and verify each through the RED orientation procedure, recording confirmed receipts and leaving conflicts pending.
     - Key decisions logged in DECISIONS.md this cycle
     - Current ${completedCycles} value
-    - Origin `change:<id>` and PBI mapping per COMPLETED feature (from `DECISIONS.md`), when the scope came from a `run-upstream` handoff
+    - Origin `change:<id>` and PBI mapping per COMPLETED feature (from `DECISIONS.md`), when a verified Business Memory origin is recorded
   instructions:
     - REQUIRED: Validate references against Project Memory's document contract. In each project's generated documents, REFERENCES links resolve only to managed Markdown under docs/adr/, docs/business/, or docs/feature/.
     - REQUIRED: Apply Project Memory's business rules within the documentation scope. Create missing docs/business/intent.md and update relevant business documents when the cycle establishes a supported business decision.
@@ -546,7 +546,9 @@ inputs:
     - PROHIBITED: Reading or modifying `docs/harness-history/`
 ```
 
-**E3b. Upstream delivery feedback.** When features originate from a `run-upstream` handoff, report each COMPLETED, BLOCKED or FAILED feature with its origin `change:<id>`, PBI IDs, project ID, revision and validation result in the final summary so `business-memory sync` can update that change's `DELIVERY PROGRESS`. Do not write to the business repository from `run-downstream`; feature validation is not evidence of deployment or business adoption.
+**E3b. Upstream delivery feedback.** Apply only to features with a verified Business Memory `change:<id>` origin, including direct change intake. At closeout, link each COMPLETED, BLOCKED, or FAILED feature to its change, PBI IDs (when available), project ID, revision or qualified local locator, and validation evidence. Include deployment status and a recoverable locator when deployment evidence exists. Record the feedback and sync status in `DECISIONS.md` and summarize them at closeout. State whether [business-memory sync](../business-memory/references/STATE-RULES.md#sync-and-slice-continuity) has been verified or remains pending. Business Memory writes belong to the separately authorized sync operation.
+
+For features without a Business Memory origin, close out using the existing project artifacts. Independent runs require no Business Memory lookup, change, or sync.
 
 **E4. Transition:**
 

@@ -130,6 +130,12 @@ Dated material transitions and rationale with canonical role attribution (`- YYY
 - **Checkpointing rules:** `DELIVERY PROGRESS` is a checkpoint for independently verifiable slices, not a runtime ledger. Overall `validated`/`delivered` requires all required in-scope slices at that level or an explicit supported exclusion; never compute percentages without a meaningful denominator. For mixed slices, state the conservative aggregate and list exceptions. Update only on verified change/evidence. A `deferred` task never satisfies a dependency.
 - **Root status views:** `overview.md`, `roadmap.md`, `dependencies.md`, and `risks.md` are compact views of canonical records and priorities, never competing ledgers; link rather than copying full state, and report stale or partial coverage explicitly.
 
+## Sync and slice continuity
+
+1. Resolve the authorized change and source project. Verify each affected slice against downstream evidence with its project ID, revision or qualified local locator, and observed validation or delivery result. Apply the [lifecycle evidence requirements](#lifecycle). Record the environment and scope for deployment evidence, including `[SIMULATED_DEPLOY]` for verified simulated delivery.
+2. Update `DELIVERY PROGRESS` and `EVIDENCE` with each newly verified slice result, even when the change cannot advance or archive. In `NEXT ACTION`, identify the remaining work and the condition blocking the aggregate transition or archive. Preserve the upstream checkpoint and decision history unless separately authorized to update them.
+3. Evaluate aggregate state and the [Archival Gate](#archival-gate-consolidate-sync-or-explicit-archive) after reconciling the slice results. When a split or exclusion still needs authorization, keep the pending scope visible and record the required decision in `NEXT ACTION`. Reuse existing slice rows and evidence references on repeated sync.
+
 ## Upstream checkpoint and milestones
 
 A `change` record optionally includes `## UPSTREAM CHECKPOINT` (typically after `## CURRENT STATE`) as the sole persistent orchestration ledger for `run-upstream` (existing changes without it remain valid).
