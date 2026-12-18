@@ -36,7 +36,7 @@ Measure projected whole files in Unicode characters after normalizing CRLF/CR to
 
 Before writing any Markdown, apply [WRITING RULES](references/DOCUMENT-CONTRACT.md#writing-rules) and execute this overflow gate:
 1. **Compact once:** Remove repetition and filler before reducing detail; never drop substantive facts solely to save tokens; keep stable IDs, conditions, exceptions, evidence, qualifiers, and references.
-2. **Reuse or split:** Reuse an existing canonical owner or plan an authorized split by responsibility; verify sizes and routes before writing.
+2. **Reuse or split:** Reuse an existing canonical owner or plan an authorized split by responsibility (including on-demand subdirectories per [DOCUMENT-CONTRACT](references/DOCUMENT-CONTRACT.md#area-specific-ownership-rules)); verify sizes and routes before writing.
 3. **Fail closed:** If nothing valid fits, leave prior file unchanged and report projected size, excess, and blocker. Recheck written files before completion.
 
 ## Process
