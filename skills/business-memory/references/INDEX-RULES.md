@@ -8,14 +8,14 @@ Run relative to the `business-memory` skill directory (Python 3.9+ standard libr
 
 | Command | Mode & purpose |
 | --- | --- |
-| `python scripts/memory_graph.py <domain-root> --retrieve --scope <scope>` | Read-only scoped retrieval plan (`baseline_fingerprint`, record `fingerprint`s, `upstream` checkpoint summaries). Without selectors, returns only a bounded scope catalog. |
-| `python scripts/memory_graph.py <domain-root> --retrieve --change <change-id> [--scope <scope>]` | Read-only initiative resumption packet: target change metadata/fingerprint/`upstream` checkpoint, `impacted_records` fingerprints, `concurrent_changes` sharing scopes or target records, and scoped context. |
+| `python scripts/memory_graph.py <domain-root> --retrieve --scope <scope> [--history]` | Read-only scoped retrieval plan (`baseline_fingerprint`, record `fingerprint`s, `upstream` checkpoint summaries). Without selectors, returns only a bounded scope catalog. |
+| `python scripts/memory_graph.py <domain-root> --retrieve --change <change-id> [--scope <scope>] [--history]` | Read-only initiative resumption packet: target change metadata/fingerprint/`upstream` checkpoint, `impacted_records` fingerprints, `concurrent_changes` sharing scopes or target records, and scoped context. |
 | `python scripts/memory_graph.py <domain-root> --retrieve --impact <record-id> [<record-id>...] [--scope <scope>]` | Read-only impact analysis across canonical records, affected scopes, and active/pending/archived changes. |
 | `python scripts/memory_graph.py <domain-root> --find <term> [<term>...]` | Read-only metadata search over ID, title, type, tags, and scopes when scope is unknown. |
 | `python scripts/memory_graph.py <domain-root> --write [--change <change-id>] [--expect <id>=<fingerprint>...] [--prune]` | Authorized index generation followed by `--check`. Passing `--change <change-id>` on `--write` or `--check` additionally verifies live `Baseline snapshots` and 16-hex `Last reconciled revision` parity when the change records `M09` / `Handoff: completed`. |
 | `python scripts/memory_graph.py <domain-root> --check [--change <change-id>] [--expect <id>=<fingerprint>...]` | Read-only structural validation. |
 
-- **Valid flags (strictly):** `--check`, `--write`, `--prune`, `--retrieve`, `--scope`, `--change`, `--impact`, `--expect`, `--find`.
+- **Valid flags (strictly):** `--check`, `--write`, `--prune`, `--retrieve`, `--scope`, `--change`, `--impact`, `--history`, `--expect`, `--find`.
 - **Optimistic concurrency:** `--expect <record-id>=<16-hex-fingerprint>` (repeatable on `--check`, `--write`, `--retrieve`) verifies normalized LF content fingerprints before reading or publishing indexes.
 - **Validation & locking:** Every mode validates source Markdown budgets, `UPSTREAM CHECKPOINT` contracts, and canonical metadata. `--check`, `--retrieve`, and `--find` never write, require no locks, and emit compact JSON. `--write` uses cross-platform file locking (`fcntl` on POSIX, `msvcrt` on Windows). Persisted `.graph.json` v1 schemas never copy `knowledge`, `fingerprint`, or full `upstream` state.
 
@@ -59,15 +59,19 @@ Derive document links only from typed `memory.edges` to non-change records. Leav
 
 **Exact path first.** If scope is unknown, run `--retrieve` without `--scope` (catalog: orientation, strategy/glossary guardrails, per-scope counts, unrouted domain-wide titles) or `--find <term>` — never load the macro graph or every scope. Otherwise run `--retrieve --scope <scope>` in one pass. Never substitute recursive directory listing (`rglob`, `Get-ChildItem -Recurse`) for graph retrieval.
 
-| Output field | Contents and reading rule |
-| --- | --- |
-| `global_guardrails` | Only `01-business/strategy/*` and `01-business/glossary/*`; **read in full**. |
-| `must_read` | Records routed `read: must` to the scope (including explicitly routed domain-wide records); **read in full**. |
-| `changes.in_progress` | Active changes in scope; **read in full**. |
-| `changes.archived` | Only archived changes with an edge to a `must_read` record (reopening candidates); `archived_total` counts all. Use `--find` for other history. |
-| `optional_read` | Explicit `read: optional` routes; read when `when` applies. |
-| `scope_index` | Other scope members without a routing condition; titles only, open on demand. |
-| `one_hop_related` | Neighbors of guardrails, `must_read`, and in-progress changes not listed elsewhere; titles only. |
+### Read temperature
+
+For `--retrieve --scope` and `--retrieve --change`, derive `temperature: "hot" | "warm" | "cold"` per record at query time. Apply the same tier across all views of an ID. NEVER persist temperature in records, checkpoints or graphs. Reading priority grants no authority or lifecycle transition.
+
+| Temperature | Selection in precedence order | Required action |
+| --- | --- | --- |
+| Cold | Archived changes, including explicitly requested IDs | Open only for requested history, reopening or a material historical dependency. Preserve evidence. |
+| Hot | Global strategy/glossary, `read: must` routes, selected non-archived change, direct domain targets, non-archived peers sharing a target or explicitly linked in either direction | Read each canonical record once in full. Reconcile conflicts and dependencies before writing. |
+| Warm | Remaining scope members, optional routes, one-hop neighbors, projects and scope-only peers | Inspect metadata. Open when `when` matches, a decision needs evidence, or overlap needs clarification. Follow Project Federation only for project evidence. Missing optional context alone never blocks work. |
+
+- Inspect all `changes.in_progress` and `changes.pending` summaries for selection. Use `--change <id>` for the full checkpoint. Preserve concurrency, impact and baseline checks regardless of tier.
+- `changes.archived_total` counts scoped archives. `changes.archived` defaults to `[]`. Add `--history` for candidates linked to `must_read` or the selected change's direct domain targets. Use `--find` or `--retrieve --impact <id>` for other history. Direct historical relations remain visible.
+- Within mixed documents, use effective clauses for current behavior. Consult pending slices and hypotheses for relevant planning, superseded clauses and retired prototypes for historical rationale. Preserve unresolved conflicts and evidence gaps. NEVER infer expiry from age.
 
 - Domain-wide records outside strategy and glossary (e.g., `DESIGN.md`, `EXPERIENCE.md`, governance rules) are not mandatory for all scopes: route them `read: must` or `read: optional` to governed scopes, else they appear only in catalog `domain_wide`.
 - Follow Project Federation for implementation, verification, or sync. Never load all scopes or repeat global orientation per agent. If indexes are stale, inspect scoped metadata directly, report the gap, and rebuild only with authorization.

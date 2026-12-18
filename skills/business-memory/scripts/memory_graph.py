@@ -828,10 +828,10 @@ def build(root, snapshot=None):
     return compile_domain(root, snapshot)[1]
 
 
-def retrieve_plan(root, requested_scopes=(), expectations=()):
+def retrieve_plan(root, requested_scopes=(), expectations=(), *, history=False):
     records, graphs = compile_domain(root)
     verify_expected_revisions(records, expectations)
-    return retrieve_plan_from_compiled(records, graphs, requested_scopes)
+    return retrieve_plan_from_compiled(records, graphs, requested_scopes, history=history)
 
 
 def find_plan(root, terms):
@@ -839,10 +839,10 @@ def find_plan(root, terms):
     return find_plan_from_compiled(records, terms)
 
 
-def change_plan(root, change_id, requested_scopes=(), expectations=()):
+def change_plan(root, change_id, requested_scopes=(), expectations=(), *, history=False):
     records, graphs = compile_domain(root)
     verify_expected_revisions(records, expectations)
-    return change_plan_from_compiled(records, graphs, change_id, requested_scopes)
+    return change_plan_from_compiled(records, graphs, change_id, requested_scopes, history=history)
 
 
 def impact_plan(root, target_ids, requested_scopes=(), expectations=()):
@@ -1024,12 +1024,15 @@ def main():
     modes.add_argument('--retrieve', action='store_true', help='scoped/change/impact retrieval plan; scope catalog without selectors (read-only)')
     modes.add_argument('--find', nargs='+', metavar='TERM', help='match records by id, title, type, tags or scopes (read-only)')
     parser.add_argument('--prune', action='store_true', help='with --write, remove recognized obsolete Scope Graph indexes')
+    parser.add_argument('--history', action='store_true', help='include archived reopening candidates in scope or change retrieval')
     parser.add_argument('--scope', action='append', default=[], help='with --retrieve, filter by scope slug (repeatable)')
     parser.add_argument('--change', default=None, help='resume context with --retrieve, or verify active change handoff baseline parity with --check/--write')
     parser.add_argument('--impact', action='append', default=[], help='with --retrieve, list impacted changes/records for a canonical record ID (repeatable)')
     parser.add_argument('--expect', action='append', default=[], metavar='ID=FINGERPRINT',
                         help='verify expected 16-hex content fingerprint for optimistic concurrency (repeatable)')
     args = parser.parse_args()
+    if args.history and (not args.retrieve or args.impact or not (args.scope or args.change)):
+        parser.error('--history requires --retrieve with --scope or --change, without --impact')
     if args.prune and not args.write:
         parser.error('--prune requires --write')
     if (args.scope or args.impact) and not args.retrieve:
@@ -1045,11 +1048,11 @@ def main():
             if args.find:
                 result = find_plan(args.root, args.find)
             elif args.change:
-                result = change_plan(args.root, args.change, args.scope, args.expect)
+                result = change_plan(args.root, args.change, args.scope, args.expect, history=args.history)
             elif args.impact:
                 result = impact_plan(args.root, args.impact, args.scope, args.expect)
             else:
-                result = retrieve_plan(args.root, args.scope, args.expect)
+                result = retrieve_plan(args.root, args.scope, args.expect, history=args.history)
             # Compact output: LLM consumers pay for every whitespace token.
             print(json.dumps(result, ensure_ascii=False, separators=(',', ':')))
             return 0

@@ -499,7 +499,12 @@ class GraphTests(unittest.TestCase):
         self.assertEqual(['rule:refund'], [r['id'] for r in plan['must_read']])
         self.assertEqual('01-business/rules/refund.md', plan['must_read'][0]['path'])
         self.assertEqual(['change:refund'], [c['id'] for c in plan['changes']['in_progress']])
-        self.assertEqual(['change:mvp'], [c['id'] for c in plan['changes']['archived']])
+        self.assertEqual([], plan['changes']['archived'])
+        self.assertEqual(1, plan['changes']['archived_total'])
+        self.assertEqual('hot', plan['global_guardrails'][0]['temperature'])
+        self.assertEqual('hot', plan['must_read'][0]['temperature'])
+        self.assertEqual('warm', plan['changes']['in_progress'][0]['temperature'])
+        self.assertEqual('warm', plan['one_hop_related'][0]['temperature'])
         self.assertEqual(['rule:approval'], [n['id'] for n in plan['one_hop_related']])
         self.assertEqual(['project:payment'], [p['id'] for p in plan['projects']])
 
@@ -538,13 +543,56 @@ class GraphTests(unittest.TestCase):
         self.assertEqual([], m.find_plan(self.root, ['refund', 'checkout'])['matches'])
         with self.assertRaisesRegex(ValueError, 'Empty'): m.find_plan(self.root, [' '])
 
+    def test_archive_growth_only_changes_default_scope_and_resume_counts(self):
+        self.rule(routing={'payment': {'read': 'must'}})
+        self.change()
+        def packets():
+            return [m.retrieve_plan(self.root, ['payment']), m.change_plan(self.root, 'change:refund')]
+
+        before = packets()
+        for i in range(12):
+            self.change_at(f'00-project-status/changes/archived/past-{i}.md', f'change:past-{i}', state='delivered')
+        for original, current in zip(before, packets()):
+            self.assertEqual(12, current['changes']['archived_total'])
+            original['changes']['archived_total'] = 12
+            self.assertEqual(original, current)
+        self.assertEqual(12, len(m.retrieve_plan(self.root, ['payment'], history=True)['changes']['archived']))
+
+    def test_temperature_depends_on_selection_without_changing_indexes(self):
+        self.rule()
+        self.change()
+        self.change_at('00-project-status/changes/peer.md', 'change:peer', state='discovery')
+        self.record('01-business/capabilities/wallet.md', {'id': 'capability:wallet', 'type': 'capability', 'scopes': ['payment']})
+        self.change_at('00-project-status/changes/later.md', 'change:later', state='deferred',
+                       edges=[{'target': 'capability:wallet', 'relation': 'evolves'}])
+        self.change_at('00-project-status/changes/archived/old.md', 'change:old', state='delivered')
+        before = m.build(self.root)
+        plan = m.change_plan(self.root, 'change:refund')
+        self.assertEqual('hot', plan['change']['temperature'])
+        self.assertEqual('hot', plan['impacted_records'][0]['temperature'])
+        self.assertEqual({'change:peer': 'hot', 'change:later': 'warm'},
+                         {c['id']: c['temperature'] for c in plan['concurrent_changes']})
+        self.assertEqual('warm', plan['changes']['pending'][0]['temperature'])
+        self.assertEqual([], plan['changes']['archived'])
+        cmd = [sys.executable, '-B', str(Path(spec.origin).resolve()), '.', '--retrieve', '--history']
+        cli = subprocess.run(cmd + ['--change', 'change:refund'], cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(0, cli.returncode, cli.stderr)
+        historical = json.loads(cli.stdout)
+        self.assertEqual(['change:old'], [c['id'] for c in historical['changes']['archived']])
+        self.assertEqual(plan['baseline_fingerprint'], historical['baseline_fingerprint'])
+        self.assertEqual(2, subprocess.run(cmd, cwd=self.root, capture_output=True).returncode)
+        self.assertEqual(before, m.build(self.root))
+        self.assertNotIn('temperature', json.dumps(before))
+
     def test_archived_changes_limited_to_reopen_candidates(self):
         self.rule(routing={'payment': {'read': 'must'}})
         self.record('01-business/capabilities/wallet.md', {'id': 'capability:wallet', 'type': 'capability', 'scopes': ['payment']})
         self.change_at('00-project-status/changes/archived/a.md', 'change:a', state='delivered')
         self.change_at('00-project-status/changes/archived/b.md', 'change:b', state='delivered',
                        edges=[{'target': 'capability:wallet', 'relation': 'evolves'}])
-        changes = m.retrieve_plan(self.root, ['payment'])['changes']
+        changes = m.retrieve_plan(self.root, ['payment'], history=True)['changes']
+        self.assertEqual('cold', changes['archived'][0]['temperature'])
+        self.assertEqual('cold', m.change_plan(self.root, 'change:a')['change']['temperature'])
         self.assertEqual(['change:a'], [c['id'] for c in changes['archived']])
         self.assertEqual(2, changes['archived_total'])
 
@@ -1027,11 +1075,13 @@ class UpstreamCheckpointTests(unittest.TestCase):
         scoped = m.retrieve_plan(self.root, ['checkout'])
         self.assertRegex(scoped['baseline_fingerprint'], r'^[0-9a-f]{16}$')
         by_id = {c['id']: c for c in scoped['changes']['in_progress']}
+        self.assertNotIn('phases', by_id['change:chg-001']['upstream'])
         self.assertEqual('checkout-fast', by_id['change:chg-001']['upstream']['pbb_id'])
         self.assertEqual('multi-card', by_id['change:chg-002']['upstream']['pbb_id'])
 
         # Resume by change surfaces target change, impacted records, and sibling concurrent change overlaps.
         resumed = m.change_plan(self.root, 'change:chg-001')
+        self.assertIn('phases', resumed['change']['upstream'])
         self.assertEqual('change', resumed['mode'])
         self.assertEqual('change:chg-001', resumed['change']['id'])
         self.assertEqual({'capability:checkout', 'rule:checkout-eligibility'},
@@ -2011,7 +2061,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertIn({'source': 'change:done', 'target': 'capability:catalog', 'relation': 'evolves'}, micro_cat['edges'])
 
         # Retrieval and impact still surface archived reopen candidates and single-scope dependents via Scope Graph edges.
-        scoped = m.retrieve_plan(self.root, ['catalog'])
+        scoped = m.retrieve_plan(self.root, ['catalog'], history=True)
         self.assertEqual(['change:done'], [c['id'] for c in scoped['changes']['archived']])
         imp = m.impact_plan(self.root, ['capability:catalog'])
         self.assertIn('rule:catalog-local', [r['id'] for r in imp['dependent_records']])

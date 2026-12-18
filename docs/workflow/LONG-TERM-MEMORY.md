@@ -73,6 +73,10 @@ proposed → discovery → ready_for_refinement → refining → ready_for_imple
 - **Archival Gate:** A `delivered` or `cancelled` change moves to `changes/archived/` only when `blocked: false`, all durable knowledge is promoted to `01`–`05`, and no split pending work remains inside it.
 - **Reopening:** Revisiting an operational capability reopens the archived change (preserving its ID and history) rather than creating fragmented duplicates.
 
+### Reading a scope over time
+
+A payment initiative can share a scope with a refund redesign. The redesign starts **Warm** (summary). Selecting a change that touches the same refund rule makes the redesign **Hot** (full read). Archived initiatives are **Cold** and counted by default. Add `--history` to inspect reopening candidates. See [read temperature](../../skills/business-memory/references/INDEX-RULES.md#read-temperature).
+
 ### Operations & `memory_graph.py` CLI
 
 | Operation | Access | Purpose |

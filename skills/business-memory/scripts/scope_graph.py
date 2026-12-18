@@ -221,7 +221,32 @@ def _scoped_edges(graphs, scopes=None):
     return out
 
 
-def _scoped_plan(records, graphs, selected):
+def _route_reads(plan, records):
+    # Derive once per request. A record can appear in several views of the same packet.
+    hot = {row['id'] for field in ('global_guardrails', 'must_read', 'impacted_records')
+           for row in plan.get(field, ())}
+    if 'change' in plan:
+        hot.add(plan['change']['id'])
+    hot.update(row['id'] for row in plan.get('concurrent_changes', ())
+               if row['shared_targets'] or row['relations'])
+    changes = plan.get('changes', {})
+    groups = [plan.get(field, ()) for field in (
+        'global_guardrails', 'must_read', 'optional_read', 'scope_index', 'one_hop_related',
+        'impacted_records', 'concurrent_changes', 'projects')]
+    groups.extend(changes.get(bucket, ()) for bucket in ('pending', 'in_progress', 'archived'))
+    if 'change' in plan:
+        groups.append([plan['change']])
+    for group in groups:
+        for row in group:
+            record = records[row['id']]
+            required = any(record.get('routing', {}).get(s, {}).get('read') == 'must'
+                           for s in plan.get('scopes', ()))
+            row['temperature'] = 'cold' if record.get('archived') else (
+                'hot' if required or row['id'] in hot else 'warm')
+    return plan
+
+
+def _scoped_plan(records, graphs, selected, history, targets=()):
     guards = set(guardrail_ids(records))
     must_ids, optional_when, member_ids = set(), {}, set()
     pending_ids, in_progress_ids, archived_ids = set(), set(), set()
@@ -247,7 +272,9 @@ def _scoped_plan(records, graphs, selected):
     other_ids = member_ids - must_ids - set(optional_when)
 
     edges = _scoped_edges(graphs, selected)
-    related_archived = {e['source'] for e in edges if e['source'] in archived_ids and e['target'] in must_ids}
+    anchors = must_ids.union(targets)
+    related_archived = {e['source'] for e in edges
+                        if history and e['source'] in archived_ids and e['target'] in anchors}
 
     seeds = must_ids | in_progress_ids | guards
     listed = seeds | member_ids | pending_ids | related_archived
@@ -271,8 +298,8 @@ def _scoped_plan(records, graphs, selected):
         'global_guardrails': [entry(records, i, 'type', 'title', 'path', 'fingerprint') for i in sorted(guards)],
         'must_read': [entry(records, i, 'type', 'title', 'path', 'fingerprint') for i in sorted(must_ids)],
         'changes': {
-            'in_progress': [change_entry(records, i) for i in sorted(in_progress_ids)],
-            'pending': [change_entry(records, i) for i in sorted(pending_ids)],
+            'in_progress': [change_summary_entry(records, i) for i in sorted(in_progress_ids)],
+            'pending': [change_summary_entry(records, i) for i in sorted(pending_ids)],
             'archived': [entry(records, i, 'title', 'path', 'state') for i in sorted(related_archived)],
             'archived_total': len(archived_ids),
         },
@@ -284,17 +311,17 @@ def _scoped_plan(records, graphs, selected):
     }
 
 
-def retrieve_plan_from_compiled(records, graphs, requested_scopes=()):
+def retrieve_plan_from_compiled(records, graphs, requested_scopes=(), *, history=False):
     available = [r['id'] for r in graphs['.graph.json']['scopes']]
     if not requested_scopes:
         return catalog_plan(records, graphs)
     for s in requested_scopes:
         require(slug(s), f'Invalid scope slug: {s}')
         require(s in available, f"Unknown scope: {s}; available scopes: {', '.join(available) or 'none'}")
-    return _scoped_plan(records, graphs, sorted(set(requested_scopes)))
+    return _route_reads(_scoped_plan(records, graphs, sorted(set(requested_scopes)), history), records)
 
 
-def change_plan_from_compiled(records, graphs, change_id, requested_scopes=()):
+def change_plan_from_compiled(records, graphs, change_id, requested_scopes=(), *, history=False):
     require(identifier(change_id), f'Invalid change ID: {change_id}')
     require(change_id in records and records[change_id]['type'] == 'change', f'Unknown change record: {change_id}')
     available = [r['id'] for r in graphs['.graph.json']['scopes']]
@@ -303,9 +330,9 @@ def change_plan_from_compiled(records, graphs, change_id, requested_scopes=()):
         require(s in available, f"Unknown scope: {s}; available scopes: {', '.join(available) or 'none'}")
     chg = records[change_id]
     selected = sorted(set(requested_scopes) | set(chg['scopes']))
-    scoped = _scoped_plan(records, graphs, selected) if selected else {}
     target_edges = sorted(chg.get('edges', []), key=lambda x: (x['target'], x['relation']))
     domain_target_ids = {e['target'] for e in target_edges if records[e['target']]['type'] != 'change'}
+    scoped = _scoped_plan(records, graphs, selected, history, domain_target_ids) if selected else {}
     impacted_records = [
         {
             **entry(records, e['target'], 'type', 'title', 'path', 'scopes', 'fingerprint'),
@@ -450,7 +477,7 @@ def change_plan_from_compiled(records, graphs, change_id, requested_scopes=()):
         'archived': chg['archived'],
         'edges': target_edges,
     }
-    return {
+    return _route_reads({
         'mode': 'change',
         'change': chg_detail,
         'reconciliation': reconciliation,
@@ -459,7 +486,7 @@ def change_plan_from_compiled(records, graphs, change_id, requested_scopes=()):
         'concurrent_changes': concurrent,
         'domain_claim_conflicts': domain_claim_conflicts,
         **{k: v for k, v in scoped.items() if k != 'mode'},
-    }
+    }, records)
 
 
 def impact_plan_from_compiled(records, graphs, target_ids, requested_scopes=()):
