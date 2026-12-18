@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Micro-level scope indexes (`02-processes/<scope>/.graph.json`) and scoped retrieval/change/impact plans."""
+"""Scope Graph indexes and scoped retrieval, change, and impact plans."""
 import hashlib
 import sys
 from pathlib import Path
@@ -8,7 +8,7 @@ _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
-from initiative_graph import PENDING_STATES as PENDING_STATES, change_bucket  # noqa: E402
+from initiative_graph import change_bucket  # noqa: E402
 from macro_graph import (  # noqa: E402
     FINGERPRINT_RE,
     GLOBAL_PREFIXES,
@@ -25,7 +25,7 @@ from macro_graph import (  # noqa: E402
     unique_strings,
     valid_rel_path,
 )
-from nano_graph import nano_project_entries  # noqa: E402
+from project_federation import federated_project_entries  # noqa: E402
 
 UPSTREAM_PHASES = (
     'Discovery', 'Vision', 'Personas', 'Design', 'Assessment',
@@ -33,8 +33,8 @@ UPSTREAM_PHASES = (
 )
 
 
-def build_micro_graph(records, all_edges, scope):
-    """Build the derived `02-processes/<scope>/.graph.json` micro index."""
+def build_scope_graph(records, all_edges, scope):
+    """Build the derived Scope Graph at `02-processes/<scope>/.graph.json`."""
     members = {i for i, r in records.items() if scope in r['scopes'] or scope in r.get('routing', {})}
     refs = []
     changes = {'pending': [], 'in_progress': [], 'archived': []}
@@ -68,7 +68,7 @@ def build_micro_graph(records, all_edges, scope):
     }
 
 
-def valid_micro_index(data, scope):
+def valid_scope_index(data, scope):
     """Validate persisted `02-processes/<scope>/.graph.json` v1 schema."""
     common = {'version', 'level', 'nodes', 'edges'}
     if not isinstance(data, dict) or type(data.get('version')) is not int or data['version'] != 1 or data.get('level') != 'micro':
@@ -168,8 +168,8 @@ def _scope_baseline_fingerprint(records, graphs, selected):
     guards = set(guardrail_ids(records))
     member_ids = set()
     for s in selected:
-        micro = graphs[f'02-processes/{s}/.graph.json']
-        for node in micro['nodes']:
+        scope_graph = graphs[f'02-processes/{s}/.graph.json']
+        for node in scope_graph['nodes']:
             ref = node['ref']
             r = records[ref]
             if r['type'] in {'change', 'project'} or ref in guards or r['path'] in GLOBAL_STATUS_PATHS:
@@ -227,13 +227,13 @@ def _scoped_plan(records, graphs, selected):
     pending_ids, in_progress_ids, archived_ids = set(), set(), set()
     project_ids, related_scopes = set(), set()
     for s in selected:
-        micro = graphs[f'02-processes/{s}/.graph.json']
-        pending_ids.update(micro['changes']['pending'])
-        in_progress_ids.update(micro['changes']['in_progress'])
-        archived_ids.update(micro['changes']['archived'])
-        project_ids.update(micro['projects'])
-        related_scopes.update(micro['related_scopes'])
-        for node in micro['nodes']:
+        scope_graph = graphs[f'02-processes/{s}/.graph.json']
+        pending_ids.update(scope_graph['changes']['pending'])
+        in_progress_ids.update(scope_graph['changes']['in_progress'])
+        archived_ids.update(scope_graph['changes']['archived'])
+        project_ids.update(scope_graph['projects'])
+        related_scopes.update(scope_graph['related_scopes'])
+        for node in scope_graph['nodes']:
             ref = node['ref']
             r = records[ref]
             if r['type'] in {'change', 'project'} or ref in guards or r['path'] in GLOBAL_STATUS_PATHS:
@@ -280,7 +280,7 @@ def _scoped_plan(records, graphs, selected):
         'scope_index': [entry(records, i, 'title', 'path') for i in sorted(other_ids)],
         'one_hop_related': [entry(records, i, 'title', 'path') for i in sorted(neighbor_ids)],
         'related_scopes': sorted(related_scopes - set(selected)),
-        'projects': nano_project_entries(records, project_ids),
+        'projects': federated_project_entries(records, project_ids),
     }
 
 

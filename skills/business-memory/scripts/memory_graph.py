@@ -40,16 +40,16 @@ from macro_graph import (  # noqa: E402
     unique_strings,
     valid_macro_index,
 )
-from micro_graph import (  # noqa: E402
+from scope_graph import (  # noqa: E402
     UPSTREAM_PHASES,
-    build_micro_graph,
+    build_scope_graph,
     change_plan_from_compiled,
     impact_plan_from_compiled,
     retrieve_plan_from_compiled,
-    valid_micro_index,
+    valid_scope_index,
     verify_change_live_baseline,
 )
-from nano_graph import (  # noqa: E402
+from project_federation import (  # noqa: E402
     validate_project_record,
     validate_project_references,
 )
@@ -819,7 +819,7 @@ def compile_domain(root, snapshot=None):
     macro = build_macro_graph(records, all_edges, scopes)
     result = {'.graph.json': macro}
     for route in macro['scopes']:
-        result[route['graph']] = build_micro_graph(records, all_edges, route['id'])
+        result[route['graph']] = build_scope_graph(records, all_edges, route['id'])
     result[INITIATIVE_INDEX] = build_initiative_graph(records, prototype_paths)
     return records, result
 
@@ -857,7 +857,7 @@ def encoded(value):
 
 def valid_index(data, level, scope):
     if level == 'micro':
-        return valid_micro_index(data, scope)
+        return valid_scope_index(data, scope)
     if level == 'initiative':
         return valid_initiative_index(data)
     return valid_macro_index(data)
@@ -1023,7 +1023,7 @@ def main():
     modes.add_argument('--write', action='store_true')
     modes.add_argument('--retrieve', action='store_true', help='scoped/change/impact retrieval plan; scope catalog without selectors (read-only)')
     modes.add_argument('--find', nargs='+', metavar='TERM', help='match records by id, title, type, tags or scopes (read-only)')
-    parser.add_argument('--prune', action='store_true', help='with --write, remove recognized obsolete micro indexes')
+    parser.add_argument('--prune', action='store_true', help='with --write, remove recognized obsolete Scope Graph indexes')
     parser.add_argument('--scope', action='append', default=[], help='with --retrieve, filter by scope slug (repeatable)')
     parser.add_argument('--change', default=None, help='resume context with --retrieve, or verify active change handoff baseline parity with --check/--write')
     parser.add_argument('--impact', action='append', default=[], help='with --retrieve, list impacted changes/records for a canonical record ID (repeatable)')

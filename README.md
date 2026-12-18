@@ -48,10 +48,11 @@ AI models suffer from context drift across sessions. HarnessKit treats memory as
 > **Dedicated domain repository (`00`–`05`) across products and services**
 
 * **Canonical Areas (`00`–`05`):** Organizes `00-project-status` (roadmap, risks, dependencies, `changes/`), `01-business` (vision, `Is / Is Not / Does / Does Not`, glossary, capabilities, rules), `02-processes`, `03-product` (`DESIGN.md`, `EXPERIENCE.md`, prototype attachments), `04-architecture` (bounded contexts, shared contracts), and `05-knowledge`.
-* **Three-Tier Graph Routing (`memory_graph.py`):**
-  * **Macro (`.graph.json`):** Global directory of domain-wide, cross-scope, `project:*`, and active `change` records.
-  * **Micro (`02-processes/<scope>/.graph.json`):** Scope-level index with `must` / `optional` read policies and `pending` / `in_progress` / `archived` change buckets.
-  * **Nano (`project:*` + `.local-memory.toml`):** Optional federated pointers to each service's `project-memory` indexes.
+* **Memory routing (`memory_graph.py`):**
+  * **Macro Graph (`.graph.json`).** Directory for shared domain records, projects, active changes, and scope indexes.
+  * **Scope Graph (`02-processes/<scope>/.graph.json`).** Records, reading policies, and active and archived changes for a business scope.
+  * **Initiative Graph (`00-project-status/.graph.json`).** Direct lookups between active changes, linked documents, and persisted prototypes.
+  * **Project Federation.** Optional pointers from `project:*` records to each project's memory. `.local-memory.toml` can map local checkouts.
 * **Authority Separation:** Explicitly distinguishes `hypothesis`, `proposal`, `human-validated decision`, and `effective operational behavior`.
 * **Deep Dive:** [Long-Term Memory — Business Memory](docs/workflow/LONG-TERM-MEMORY.md#2-business-memory-business-memory--upstream-domain-truth)
 
@@ -219,7 +220,7 @@ hrns run
 
 | Category | Skill | Core Function |
 | --- | --- | --- |
-| **Upstream & Memory** | **[Business Memory](skills/business-memory/SKILL.md)** (`business-memory`) | Maintains a separate domain repository (`00`–`05`) with Macro/Micro/Nano routing and `change` continuity. |
+| **Upstream & Memory** | **[Business Memory](skills/business-memory/SKILL.md)** (`business-memory`) | Maintains a separate domain repository (`00`–`05`) with Macro, Scope, and Initiative Graphs and optional Project Federation. |
 | **Upstream & Memory** | **[Run Upstream](skills/run-upstream/SKILL.md)** (`run-upstream`) | Orchestrates Lean Inception discovery, PBB, MVP sequencing, prototyping, and authorized handoffs. |
 | **Upstream & Memory** | **[PBB Design](skills/pbb-design/SKILL.md)** (`pbb-design`) | Turns initial scope into a `PBB-Contract: 2` Markdown backlog with evidence and decisions by PBI. |
 | **Upstream & Memory** | **[UI Prototype](skills/ui-prototype/SKILL.md)** (`ui-prototype`) | Creates local prototypes at requested visual fidelity or reads mockups into frontend specs. |
@@ -260,7 +261,7 @@ hrns run
 Explore the complete knowledge base inside `docs/workflow/`:
 
 * **[Workflow Index](docs/workflow/README.md)** — Main navigation index for skills and agents.
-* **[Agentic SDLC (`run-upstream` & `run-downstream`)](docs/workflow/SDLC.md)** — End-to-end SDLC orchestration, Product State Machine, and Macro/Micro/Nano graph routing.
+* **[Agentic SDLC (`run-upstream` & `run-downstream`)](docs/workflow/SDLC.md)** — End-to-end SDLC orchestration, Product State Machine, and memory routing.
 * **[Long-Term Memory](docs/workflow/LONG-TERM-MEMORY.md)** — Unified guide to `business-memory` (`00`–`05`), `project-memory` (`docs/`), and experiential learning.
 * **[Short-Term Memory](docs/workflow/SHORT-TERM-MEMORY.md)** — Working memory for `pbb-design`, `scope-refinement` (DDD), `ui-prototype`, and `docs/product/`.
 * **[Daily Use Playbook](docs/workflow/PLAYBOOK-DAILY-USE.md)** — Tactical routing guide and command flows for daily development.

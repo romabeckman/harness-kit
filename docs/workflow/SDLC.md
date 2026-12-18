@@ -1,6 +1,6 @@
 # 🔄 Agentic SDLC: Upstream & Downstream Orchestration
 
-HarnessKit structures the Software Development Lifecycle (SDLC) into two connected orchestration loops—**Upstream (`run-upstream`)** and **Downstream (`run-downstream`)**—governed by a three-tier **Graph Routing Architecture (Macro, Micro, Nano)** and a deterministic **Product State Machine**.
+HarnessKit structures the Software Development Lifecycle (SDLC) into two connected orchestration loops, **Upstream (`run-upstream`)** and **Downstream (`run-downstream`)**. Both use memory indexes to retrieve context and a deterministic **Product State Machine** to track downstream execution.
 
 > [!TIP]
 > For clear, bounded tasks, developers can invoke `tdd-orchestrator` directly using existing project memory. Use `run-upstream` when product discovery, business alignment, or PBB backlog design is needed, and `run-downstream` when executing a backlog autonomously end-to-end.
@@ -133,31 +133,25 @@ Supply a `change:<id>`, a `business-memory` change file path (`00-project-status
 
 | Memory Layer | Direction | What `tdd-orchestrator` Consumes or Produces |
 | --- | --- | --- |
-| **Long-Term (`project-memory`)** | **Reads** | Routes through `docs/.digest.md` and `docs/.graph.json` to load `docs/adr/ARCHITECTURE.md`, `docs/adr/TESTS.md` (test commands & conventions), feature micrographs (exact `code_files` / `test_files`), and validated **`## RED guidance`** before writing tests. |
+| **Long-Term (`project-memory`)** | **Reads** | Routes through `docs/.digest.md` and `docs/.graph.json` to load `docs/adr/ARCHITECTURE.md`, `docs/adr/TESTS.md` (test commands & conventions), feature routes (exact `code_files` / `test_files`), and validated **`## RED guidance`** before writing tests. |
 | **Short-Term (`scope-refinement` & `docs/product/`)** | **Reads & Writes** | Consumes `003-*-tactical-design.md`, `004-*-test-scenarios.md`, and `REWORK-LOG.md` (on Phase C `RETRY`); writes `TDD-OUTPUT.json` for review gates. |
-| **Long-Term (`project-dreaming` & `project-memory`)** | **Feeds** | Supplies verified test outputs and episode evidence so `project-dreaming` can propose new test-selection hypotheses and `project-memory` can update feature micrographs and sync `business-memory`. |
+| **Long-Term (`project-dreaming` & `project-memory`)** | **Feeds** | Supplies verified test outputs and episode evidence so `project-dreaming` can propose new test-selection hypotheses and `project-memory` can update feature routes and sync `business-memory`. |
 
 ---
 
-## 5. How Graphs Behave in the SDLC (Macro, Micro & Nano)
+## 5. Graph Routing in the SDLC
 
-To prevent agents from scanning entire repositories or loading stale context into the prompt window, HarnessKit uses a **three-tier graph architecture** across both `business-memory` and `project-memory`. Graphs are **derived navigation metadata**, never a substitute for canonical documents or runtime state.
+Graphs index canonical documents for selective retrieval. Runtime state stays with the owning orchestrator.
 
-```mermaid
-flowchart LR
-    M["MACRO GRAPH<br/>(.graph.json)"] -->|"Routes to scope / doc"| MI["MICRO GRAPH<br/>(02-processes/<scope>/.graph.json<br/>& docs/feature/*.md micrographs)"]
-    M -->|"Cross-repo pointers"| NA["NANO FEDERATION<br/>(project:* + .local-memory.toml<br/>+ related_projects)"]
-    MI -->|"Exact code & test files"| AGENT["SDLC Agent<br/>(Planning / TDD / Review)"]
-    NA -->|"Resolves service memory"| AGENT
-```
+| Component | Where it lives | When to use it |
+| --- | --- | --- |
+| **Macro Graph** | `<business-root>/.graph.json` | Locate shared domain records, active changes, projects, and Scope Graphs. |
+| **Scope Graph** | `<business-root>/02-processes/<scope>/.graph.json` | Find records and reading policies for a business scope. Locate pending, in-progress, and archived changes. |
+| **Initiative Graph** | `<business-root>/00-project-status/.graph.json` | Look up explicit document links and persisted prototypes for an active change, or find active changes linked to a document or prototype. Use `--retrieve --change` to resume and reconcile live state. |
+| **Project Federation** | `<business-root>/00-project-status/projects/*.md` and optional `.local-memory.toml`. Project-to-project relations live in `related_projects`. | Follow a linked `project:*` to the authorized service checkout or connector when implementation, verification, or sync needs technical evidence. |
+| **Project Memory Graph** | `<project-root>/docs/.graph.json` | Locate project ADRs, business documents, feature documents, and related projects. Follow a feature document's embedded routes to exact source and test files. |
 
-### Graph Tiers & Their SDLC Functions
-
-| Tier | Where It Lives | What It Contains | Role in the SDLC |
-| --- | --- | --- | --- |
-| **Macro Graph** | • `<business-root>/.graph.json`<br/>• `<project-root>/docs/.graph.json` | **Business:** Domain-wide records, multi-scope records, `project:*` nodes, active `change` nodes, and pointers to all Micro graphs (excludes archived changes and single-scope rules).<br/>**Project:** All ADRs, business docs, features, `related_docs` (`must_read` / `optional`), and `related_projects`. | **Orientation & 1-Hop Discovery:** Used in `run-upstream` (`00 Bootstrap`) and `run-downstream` (`BOOTSTRAP` / `PHASE A`) right after `.digest.md` to locate governing ADRs, active initiatives, and cross-domain impacts without scanning directories. |
-| **Micro Graph** | • `<business-root>/02-processes/<scope>/.graph.json`<br/>• Embedded JSON inside `<project-root>/docs/feature/*.md` | **Business:** All records belonging/routed to `<scope>` (`read: must` or `optional`), intra-scope edges, `changes` continuity buckets (`pending`, `in_progress`, `archived`), `related_scopes`, and `projects`.<br/>**Project:** Feature micrograph (`entrypoints`, `registration_files`, `reference_files`, `code_files`, `test_files`) + evidence-grounded `knowledge` claims. | **Precision Execution Routing:** Used in `scope-refinement` (`PHASE A`) and `tdd-orchestrator` (`PHASE B`) to jump directly to the exact source files, test suites, and invariants for a feature, and to isolate active vs. archived business changes in a scope. |
-| **Nano Graph (Federation)** | • `<business-root>/00-project-status/projects/*.md`<br/>• `<business-root>/.local-memory.toml` (gitignored)<br/>• `<project-root>/docs/.graph.json` (`related_projects`) | Maps upstream `project:<id>` records to downstream service repositories (`docs/.digest.md`, `docs/.graph.json`, pinned revisions, local checkout paths) and inter-service `depends_on` / `provides_to` links. | **Cross-Repository Traceability:** Used by `run-upstream` to check implementation feasibility, by `run-downstream` to resolve multi-repo context, and by `business-memory sync` to reconcile delivered code evidence back to the originating `change:<id>`. |
+See the [Business Memory index contract](../../skills/business-memory/references/INDEX-RULES.md) for the persisted schemas and CLI lookup modes.
 
 > [!IMPORTANT]
 > **Hard Graph Invariant:** Never hand-edit `.graph.json` files or replace graph retrieval with `rglob`, `ls -R`, or `Get-ChildItem -Recurse`. Business graphs are managed deterministically by `skills/business-memory/scripts/memory_graph.py`; project graphs are managed by `skills/project-memory/scripts/generate_docs_graph.py`.
@@ -179,7 +173,7 @@ Every agentic step in the SDLC is bounded by deterministic guardrails that preve
 
 | Layer | Guardrail | Enforced By |
 | --- | --- | --- |
-| **Context & Graph Routing** | **No blind repo scans or manual graph edits:** Always load `.digest.md` → `.graph.json` (Macro) → Micro/Nano routes; `rglob` / `ls -R` / `Get-ChildItem -Recurse` and hand-editing `.graph.json` are prohibited. | `AGENTS.md`, `business-memory`, `project-memory` |
+| **Context & Graph Routing** | Start with `.digest.md`. Use the targeted Business Memory retrieval command or the Project Memory Graph, then follow relevant records and federation pointers. Avoid recursive scans and manual graph edits. | `AGENTS.md`, `business-memory`, `project-memory` |
 | **Upstream Discovery (`run-upstream`)** | **Single state & authority separation:** Persist state only in `## UPSTREAM CHECKPOINT` (no `docs/upstream/` or `UPSTREAM-STATE.json`). Model suggestions stay `hypothesis` / `Provisional model assumption` until human approval. `M09` blocks `Handoff: completed` on `conflict_blocked`, `stale`/`blocked` phases, or unreconciled baselines. | `run-upstream`, `pbb-design`, `memory_graph.py --expect` |
 | **Downstream Orchestration (`run-downstream`)** | **Strict delegation & no silent deploy:** The orchestrator never writes code or tests itself. State transitions are written before delegation. `BLOCKED` cascades to dependents; `FAILED` does not. `DEPLOY`, `git commit`, and `git push` are skipped unless explicitly authorized. | `run-downstream` |
 | **TDD & Diagnosis (`tdd-orchestrator`)** | **Iron Law of TDD & 5-Whys gate:** No production code without a verified failing test (`RED` first). Unexpected failures route to `developer-debugging` for root-cause diagnosis before fixes. | `tdd-orchestrator`, `developer-debugging` |

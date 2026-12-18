@@ -157,12 +157,12 @@ def catalog_plan(records, graphs):
     """Scope-free entrypoint: bounded scope catalog instead of the whole repository."""
     scopes = []
     for route in graphs['.graph.json']['scopes']:
-        micro = graphs[route['graph']]
+        scope_graph = graphs[route['graph']]
         scopes.append({
             'id': route['id'],
-            'records': len(micro['nodes']),
-            'must': sum(n['read'] == 'must' for n in micro['nodes']),
-            'changes': {k: len(v) for k, v in micro['changes'].items()},
+            'records': len(scope_graph['nodes']),
+            'must': sum(n['read'] == 'must' for n in scope_graph['nodes']),
+            'changes': {k: len(v) for k, v in scope_graph['changes'].items()},
         })
     guards = set(guardrail_ids(records))
     unrouted = sorted(

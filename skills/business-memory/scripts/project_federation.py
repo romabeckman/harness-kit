@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""Nano-level federated project-memory pointer validation and formatting."""
+"""Project Federation pointer validation and retrieval metadata."""
 
 
-def validate_nano_pointer(mem, repository):
-    """Validate optional federated `memory` nano pointer on a project record."""
+def validate_federation_pointer(mem, repository):
+    """Validate the optional `memory` pointer on a project record."""
     if not isinstance(mem, dict) or set(mem) != {'graph', 'digest', 'revision'}:
-        raise ValueError('invalid nano pointer')
+        raise ValueError('invalid project federation pointer')
     if repository is None or mem['graph'] != 'docs/.graph.json' or mem['digest'] != 'docs/.digest.md':
-        raise ValueError('invalid nano repository/paths')
+        raise ValueError('invalid project federation repository/paths')
     rev = mem['revision']
     if rev is not None and not (isinstance(rev, str) and bool(rev.strip())):
-        raise ValueError('invalid nano revision')
+        raise ValueError('invalid project federation revision')
 
 
 def validate_project_record(data, headings, sections, require_evidence_fn):
-    """Validate a canonical `project` record and its optional nano pointer."""
+    """Validate a canonical `project` record and its optional federation pointer."""
     repo = data.get('repository')
     if 'repository' not in data or not (repo is None or (isinstance(repo, str) and bool(repo.strip()))):
         raise ValueError('invalid repository')
     if 'memory' in data:
-        validate_nano_pointer(data['memory'], repo)
+        validate_federation_pointer(data['memory'], repo)
     for heading in ('RESPONSIBILITY', 'CURRENT STATE', 'EVIDENCE'):
         if heading not in headings:
             raise ValueError(f'missing {heading}')
@@ -34,8 +34,8 @@ def validate_project_references(records):
                 raise ValueError(f'Unresolved project: {id_} -> {pid}')
 
 
-def nano_project_entries(records, project_ids):
-    """Build federated project entries with nano pointers for retrieval output."""
+def federated_project_entries(records, project_ids):
+    """Build project entries with federation pointers for retrieval output."""
     return [
         {
             'id': pid,

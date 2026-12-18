@@ -13,7 +13,7 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 
 | Goal | Guide |
 | --- | --- |
-| Understand the end-to-end Agentic SDLC (`run-upstream`, `run-downstream`, Macro/Micro/Nano graphs, and SDLC guardrails) | [SDLC.md](SDLC.md) |
+| Understand the end-to-end Agentic SDLC, memory routing, and execution guardrails | [SDLC.md](SDLC.md) |
 | Understand Long-Term Memory (`business-memory` + `project-memory`) | [LONG-TERM-MEMORY.md](LONG-TERM-MEMORY.md) |
 | Understand Short-Term Working Memory (`pbb-design`, `scope-refinement`, and `docs/product/`) | [SHORT-TERM-MEMORY.md](SHORT-TERM-MEMORY.md) |
 | Choose and invoke skills for daily work | [PLAYBOOK-DAILY-USE.md](PLAYBOOK-DAILY-USE.md) |
@@ -27,7 +27,7 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 | Skill | Use when | Primary output |
 | --- | --- | --- |
 | `memory-setup` | Initialize project memory or complete a partial setup | Macro proposal and validated project memory after approval, or in one run in autonomous mode |
-| `business-memory` | Maintain persistent upstream business-domain memory across products | Canonical domain records (`00`–`05`), `UPSTREAM CHECKPOINT` change state, `.digest.md`, and macro/micro `.graph.json` |
+| `business-memory` | Maintain persistent upstream business-domain memory across products | Canonical domain records (`00`–`05`), the `UPSTREAM CHECKPOINT`, and Macro, Scope, and Initiative Graphs |
 | `project-memory` | Create, update, or consolidate evidence-backed project documentation | Canonical ADRs/features, navigation, digest, and routing graph; targeted root README edits |
 | `pbb-design` | Optionally refine business intent before technical design | Markdown backlog with `PBB-Contract: 2`, evidence, commercial order, and decisions by PBI |
 | `scope-refinement` | Optionally refine complex scope into DDD design and executable scenarios; required in the autonomous planning phase | `docs/specs/{domain}/001-*` through `004-*` |

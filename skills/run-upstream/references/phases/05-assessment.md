@@ -5,7 +5,7 @@ Evaluate Lean Inception business value, UX value/clarity, relative effort, confi
 ## Inputs and selective entry (`assessment` mode)
 
 - Candidate `FNxx` / `PBIxx` items from `docs/pbb/<pbb-id>/PBB.md` (`M04`), **or**—in standalone `assessment` mode without a PBB—living `01-business/capabilities/*` slices and `change` scope items (leaving unvisited earlier phases `pending`).
-- Known `project:*` nano pointers, `04-architecture/` shared contracts, `00-project-status/risks.md`, `00-project-status/dependencies.md`, and `concurrent_changes`.
+- Known `project:*` federation pointers, `04-architecture/` shared contracts, `00-project-status/risks.md`, `00-project-status/dependencies.md`, and `concurrent_changes`.
 
 ## Facilitation steps
 

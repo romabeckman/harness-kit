@@ -11,7 +11,7 @@ HarnessKit separates long-term memory into **two complementary repositories of t
 | Memory Layer | Skill | Where It Lives | What It Preserves |
 | --- | --- | --- | --- |
 | **Upstream Domain Memory** | `business-memory` | Dedicated domain repository (`00`–`05`) | Product vision, `Is / Is Not` boundaries, domain rules, capabilities, business processes, UX baselines, and `change` continuity across multiple services. |
-| **Downstream Technical Memory** | `project-memory` | `<service-repo>/docs/` | Architecture ADRs, test conventions, business intent, feature behavior, code/test micrographs, and grounded domain claims. |
+| **Downstream Technical Memory** | `project-memory` | `<service-repo>/docs/` | Architecture ADRs, test conventions, business intent, feature behavior, feature code and test routes, and grounded domain claims. |
 | **Experiential Memory** | `project-dreaming` + `dream-evaluator` | `docs/harness-history/learning/` → `docs/feature/*.md` | Delivery lessons turned into falsifiable hypotheses, independently evaluated, and published as validated `## RED guidance`. |
 
 ```mermaid
@@ -22,10 +22,10 @@ flowchart TD
         EXP["Experiential Memory<br/>(Project Dreaming → RED guidance)"]
     end
 
-    BM <-->|"Nano Federation (project:* & .local-memory.toml)"| PM
+    BM <-->|"Project Federation"| PM
     EXP -->|"Validated guidance published to feature docs"| PM
     BM -->|"Context for run-upstream & PBB"| STM["Short-Term Working Memory<br/>(PBB, Scope Refinement, docs/product/)"]
-    PM -->|"ADRs, micrographs & RED guidance"| STM
+    PM -->|"ADRs, feature routes & RED guidance"| STM
     STM -->|"Verified delivery & consolidated decisions"| LTM
 ```
 
@@ -49,7 +49,7 @@ domain-memory/
 ├── .local-memory.toml              # Optional, gitignored local checkout & actor role map
 ├── 00-project-status/              # Overview, roadmap, dependencies, risks, projects/, changes/
 ├── 01-business/                    # Strategy (vision, Is/Is Not), glossary, capabilities, rules, policies
-├── 02-processes/<scope>/           # Business flows & per-scope Micro .graph.json
+├── 02-processes/<scope>/           # Business flows and Scope Graph
 ├── 03-product/                     # Briefs, user journeys, DESIGN.md, EXPERIENCE.md, prototypes/
 ├── 04-architecture/                # Strategic domain model, bounded contexts, shared contracts
 └── 05-knowledge/                   # Durable patterns, best practices, lessons, known limitations
@@ -69,7 +69,7 @@ Each initiative maps to `00-project-status/changes/<change-id>.md`, which also s
 proposed → discovery → ready_for_refinement → refining → ready_for_implementation → in_development → validated → delivered
 ```
 
-- **Continuity Buckets:** Micro graphs classify changes into `pending`, `in_progress`, and `archived`.
+- **Continuity buckets.** The Scope Graph includes `pending`, `in_progress`, and `archived`. The Initiative Graph in `00-project-status/.graph.json` links pending and in-progress changes to their documents and persisted prototypes.
 - **Archival Gate:** A `delivered` or `cancelled` change moves to `changes/archived/` only when `blocked: false`, all durable knowledge is promoted to `01`–`05`, and no split pending work remains inside it.
 - **Reopening:** Revisiting an operational capability reopens the archived change (preserving its ID and history) rather than creating fragmented duplicates.
 
@@ -107,7 +107,7 @@ python scripts/memory_graph.py <domain-root> --check
 | `docs/adr/ARCHITECTURE.md` | Mandatory architecture patterns, layers, DI, and constraints (`<= 8,000` chars). |
 | `docs/adr/TESTS.md` | Mandatory test frameworks, commands, conventions, and coverage bars. |
 | `docs/business/intent.md` | Project-level business intent and supported domain requirements. |
-| `docs/feature/*.md` | Feature behavior, contracts, **Micrograph** (exact code/test files), `## RED guidance`, and evidence-grounded `knowledge` claims. |
+| `docs/feature/*.md` | Feature behavior, contracts, feature routes (exact source and test paths), `## RED guidance`, and evidence-grounded `knowledge` claims. |
 
 ### Evidence-Grounded Ontology
 
@@ -133,12 +133,11 @@ Feature documents encode domain entities (`Capability`, `Rule`, `Contract`, `Dec
 
 ## 4. Progressive Disclosure & Graph Routing
 
-Both memory systems follow the exact same **fast-path lookup order** to minimize token usage:
+Start with the relevant `.digest.md` and follow the route for the task.
 
-1. **Read `.digest.md`** — Compact orientation and high-impact constraints.
-2. **Query `.graph.json` (Macro)** — 1-hop routing to `must_read` and relevant `optional` documents.
-3. **Open Micro Graph** — Scope continuity (`02-processes/<scope>/.graph.json`) or Feature Micrograph (`docs/feature/*.md`) for exact file paths.
-4. **Follow Nano Federation (if cross-repo)** — Resolve `project:*` / `related_projects` via `.local-memory.toml` only when implementation or sync requires it.
+- **Business context.** Use `--retrieve --scope <scope>` for the Scope Graph's reading plan. Use `--retrieve --change <id>` for live resumption. The Initiative Graph supports direct lookups from active changes to documents and prototypes, and the reverse.
+- **Project context.** Read the Project Memory Graph at `docs/.graph.json`, then open the targeted ADR, business document, or feature document for its source and test paths.
+- **Cross-repository context.** Follow Project Federation when implementation evidence or sync requires it. Resolve linked `project:*` records through an authorized checkout or connector. `.local-memory.toml` can map the checkout locally.
 
 ---
 

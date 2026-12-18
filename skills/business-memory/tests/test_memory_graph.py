@@ -58,12 +58,13 @@ class GraphTests(unittest.TestCase):
         edges = self.default_change_edges() if edges is None else edges
         return self.record('00-project-status/changes/refund.md', {'id':'change:refund','type':'change','scopes':['payment'],'state':state,'blocked':False,'projects':projects or [],'edges':edges}, ('OBJECTIVE','CURRENT STATE','TRACEABILITY','DELIVERY PROGRESS','NEXT ACTION','BLOCKERS','EVIDENCE','HISTORY'))
 
-    def test_macro_micro_and_nano(self):
+    def test_macro_scope_graph_and_project_federation(self):
         self.rule(routing={'payment':{'read':'must'}})
         self.project(); self.change(projects=['project:payment'])
         out = m.build(self.root)
         self.assertEqual(4, len(out['.graph.json']['nodes']))
         payment = out['02-processes/payment/.graph.json']
+        self.assertEqual('micro', payment['level'])
         self.assertIn({'ref':'rule:refund','type':'rule','path':'01-business/rules/refund.md','read':'must'}, payment['nodes'])
         self.assertEqual(['order'], payment['related_scopes'])
         self.assertEqual(['project:payment'], payment['projects'])
@@ -2009,7 +2010,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertEqual(['change:done'], micro_cat['changes']['archived'])
         self.assertIn({'source': 'change:done', 'target': 'capability:catalog', 'relation': 'evolves'}, micro_cat['edges'])
 
-        # Retrieval and impact still surface archived reopen candidates and single-scope dependents via micro edges.
+        # Retrieval and impact still surface archived reopen candidates and single-scope dependents via Scope Graph edges.
         scoped = m.retrieve_plan(self.root, ['catalog'])
         self.assertEqual(['change:done'], [c['id'] for c in scoped['changes']['archived']])
         imp = m.impact_plan(self.root, ['capability:catalog'])

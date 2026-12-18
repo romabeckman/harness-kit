@@ -165,7 +165,7 @@ If you provide both a feature description and a mockup without asking for a spec
 
 For direct interactive use, provide the project path, requirement, acceptance criteria, and constraints. Prior Flow 2 documents are not required for a clear, bounded task: the TDD workflow derives tests from the requirement.
 
-Use project memory to guide architecture, conventions, test commands, and implementation paths: start with `docs/.digest.md`, route through `docs/.graph.json` and the relevant feature micrograph, then consult owning ADRs and source files as needed. Check stale or conflicting guidance against current evidence. Memory guides implementation; the current requirement defines the requested behavior.
+Use project memory to guide architecture, conventions, test commands, and implementation paths: start with `docs/.digest.md`, use the Project Memory Graph (`docs/.graph.json`) and the relevant feature's source and test routes, then consult owning ADRs and source files as needed. Check stale or conflicting guidance against current evidence. Memory guides implementation; the current requirement defines the requested behavior.
 
 Autonomous invocation requires the feature ID, domain, project paths, selected tasks, tactical design, and pre-specified test scenarios. Reuse existing specifications when they cover the task. Resolve material requirement gaps before implementation; use Flow 2 when the complexity warrants it.
 

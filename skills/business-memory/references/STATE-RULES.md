@@ -28,7 +28,7 @@ Explicit terminal/parked dispositions: `deferred`, `cancelled`.
 
 ## Continuity buckets and archival
 
-Micro graphs classify every scoped `change` into three continuity buckets while keeping history consultable:
+Scope Graphs classify every scoped `change` into three continuity buckets while keeping history consultable:
 
 | Bucket | Location & state rules |
 | --- | --- |
@@ -164,7 +164,7 @@ Reconcile mandatory checkpoints on resume, before consolidating domain records, 
 
 Structure `roadmap.md` as a lightweight Lean Inception **Wave Sequencer** (`Wave 1 — MVP`, `Wave 2`, `Wave 3…`, plus `Deferred`) linking `change:*` and `capability:*` IDs: state each wave's business objective and validation hypothesis, group coherent changes balancing uncertainty and prerequisites without duplicating `run-downstream` task tables, and reflect derived wave status (`pending`, `in_progress`, `completed`/`archived`) from linked changes.
 
-## Project record and optional nano
+## Project record and federation
 
 Path: `00-project-status/projects/<project-key>.md`. Extends base metadata with required `repository` (confirmed identity or `null`) and optional `memory` object with exact keys `graph`, `digest`, `revision` (string or `null`).
 
@@ -185,4 +185,4 @@ Verified delivery/development summary and active change IDs; distinguish planned
 Repository, project-memory and actual delivery sources as applicable.
 ````
 
-- **PROHIBITED:** Supply a nano pointer when `repository` identity is unknown; traverse outside root, implicitly clone, or write to external projects. Resolve remote references only through an authorized checkout or connector. Existing technical memory remains owned by `project-memory`.
+- **PROHIBITED:** Supply a federation pointer when `repository` identity is unknown, traverse outside root, implicitly clone, or write to external projects. Resolve remote references through an authorized checkout or connector. `project-memory` owns technical memory.
