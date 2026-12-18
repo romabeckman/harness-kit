@@ -70,7 +70,7 @@ class GraphTests(unittest.TestCase):
         self.assertNotIn('docs/.digest.md', json.dumps(out))
 
         m.reconcile(self.root, write=True)
-        for rel in ('.graph.json', '02-processes/payment/.graph.json', '02-processes/order/.graph.json'):
+        for rel in ('.graph.json', '02-processes/payment/.graph.json', '02-processes/order/.graph.json', m.INITIATIVE_INDEX):
             raw = (self.root / rel).read_text(encoding='utf-8')
             self.assertEqual(1, len(raw.splitlines()), f'{rel} must be a single line')
             self.assertEqual(json.dumps(out[rel], ensure_ascii=False, separators=(',', ':')), raw.rstrip('\n'))
@@ -334,6 +334,46 @@ class GraphTests(unittest.TestCase):
         }, payment['nodes'])
         m.reconcile(self.root, write=True)
         self.assertEqual(([], []), m.reconcile(self.root))
+
+    def test_initiative_index_links_active_changes_and_explicit_documents(self):
+        self.rule(routing={'payment': {'read': 'must'}})
+        other = self.record('03-product/requirements/checkout.md', {
+            'id': 'requirement:checkout', 'type': 'requirement', 'scopes': ['order'],
+        })
+        pending = self.change_at('00-project-status/changes/split.md', 'change:split', state='proposed')
+        self.change_at('00-project-status/changes/refund.md', 'change:refund', edges=[
+            {'target': 'requirement:checkout', 'relation': 'addresses'},
+            {'target': 'requirement:checkout', 'relation': 'depends-on'},
+        ])
+        self.change_at('00-project-status/changes/archived/done.md', 'change:done', state='delivered')
+        self.assertIn(m.INITIATIVE_INDEX, m.reconcile(self.root)[0])
+        m.reconcile(self.root, write=True)
+        path = self.root / m.INITIATIVE_INDEX
+        index = json.loads(path.read_text(encoding='utf-8'))
+        self.assertEqual({'change:refund', 'change:split'}, set(index['changes']))
+        self.assertEqual([
+            {'ref': 'requirement:checkout', 'relation': 'addresses'},
+            {'ref': 'requirement:checkout', 'relation': 'depends-on'},
+        ], index['changes']['change:refund']['documents'])
+        self.assertEqual({'path': other.relative_to(self.root).as_posix(), 'pending': [],
+                          'in_progress': ['change:refund']}, index['documents']['requirement:checkout'])
+        self.assertEqual(['change:split'], index['documents']['rule:refund']['pending'])
+        self.assertEqual([], index['documents']['rule:refund']['in_progress'])
+
+        pending.write_text(pending.read_text(encoding='utf-8').replace('"proposed"', '"discovery"'), encoding='utf-8')
+        self.assertIn(m.INITIATIVE_INDEX, m.reconcile(self.root)[0])
+        m.reconcile(self.root, write=True)
+        updated = json.loads(path.read_text(encoding='utf-8'))
+        self.assertEqual([], updated['documents']['rule:refund']['pending'])
+        self.assertEqual(['change:split'], updated['documents']['rule:refund']['in_progress'])
+        self.assertEqual(([], []), m.reconcile(self.root, write=True))
+
+    def test_unrecognized_initiative_index_is_preserved(self):
+        path = self.root / m.INITIATIVE_INDEX
+        path.write_text('{"other": true}', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'Unrecognized existing index: 00-project-status'):
+            m.reconcile(self.root, write=True)
+        self.assertEqual('{"other": true}', path.read_text(encoding='utf-8'))
 
     def test_archived_change_can_be_reopened_and_resumed(self):
         archived = self.change_at('00-project-status/changes/archived/coupon-rules.md', 'change:coupon-rules', state='delivered')
@@ -1147,6 +1187,32 @@ class UpstreamCheckpointTests(unittest.TestCase):
                     continue
                 resolved = (doc.parent / target).resolve()
                 self.assertTrue(resolved.is_file(), f'{rel}: broken relative link -> {target}')
+
+    def test_initiative_index_uses_only_persisted_prototype_attachments(self):
+        self.checkout_domain()
+        attached = '03-product/design/prototypes/chg-001/review/README.md'
+        local = 'docs/pbb/checkout-fast/ui-prototype/review/README.md'
+        proto = self.root / attached
+        proto.parent.mkdir(parents=True)
+        proto.write_text('# Prototype\n', encoding='utf-8')
+        self.write_upstream_change(checkpoint=self.checkpoint_block(extra_bullets=[
+            f'- Prototype: {attached} (low, scripted, reviewed)',
+        ]))
+        m.reconcile(self.root, write=True)
+        index = m.build(self.root)[m.INITIATIVE_INDEX]
+        self.assertEqual(attached, index['changes']['change:chg-001']['prototype'])
+        self.assertEqual({attached: ['change:chg-001']}, index['prototypes'])
+
+        proto.unlink()
+        self.assertIn(m.INITIATIVE_INDEX, m.reconcile(self.root)[0])
+        self.assertEqual({}, m.build(self.root)[m.INITIATIVE_INDEX]['prototypes'])
+        self.write_upstream_change(checkpoint=self.checkpoint_block(extra_bullets=[
+            f'- Prototype: unpinned:{local} (low, scripted, reviewed)',
+        ]))
+        index = m.build(self.root)[m.INITIATIVE_INDEX]
+        self.assertIsNone(index['changes']['change:chg-001']['prototype'])
+        self.assertEqual({}, index['prototypes'])
+        self.assertNotIn(local, json.dumps(index))
 
     def test_standalone_prototyping_without_pbb_and_incremental_feedback_loop(self):
         self.checkout_domain()

@@ -18,6 +18,14 @@ _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
+from initiative_graph import (  # noqa: E402
+    ARCHIVED_STATES,
+    INITIATIVE_INDEX,
+    STATES,
+    build_initiative_graph,
+    is_prototype_path,
+    valid_initiative_index,
+)
 from macro_graph import (  # noqa: E402
     AREAS,
     FINGERPRINT_RE,
@@ -46,11 +54,6 @@ from nano_graph import (  # noqa: E402
     validate_project_references,
 )
 
-STATES = {
-    'proposed', 'discovery', 'ready_for_refinement', 'refining',
-    'ready_for_implementation', 'in_development', 'validated', 'delivered', 'deferred', 'cancelled',
-}
-ARCHIVED_STATES = {'delivered', 'cancelled'}
 BLOCK = re.compile(r'\A# ([^\n]+)\n\s*```memory\n(.*?)\n```(?:\n|\Z)', re.S)
 FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})(.*)$')
 HEADING = re.compile(r'^ {0,3}##[ \t]+(.+?)[ \t]*$')
@@ -757,6 +760,7 @@ def read_record(root, path, snapshot=None):
 def compile_domain(root, snapshot=None):
     root = root.resolve()
     records = {}
+    prototype_paths = set()
     require(root.is_dir(), 'Domain root must exist')
     for bad_dir in PROHIBITED_UPSTREAM_DIRS:
         require(not (root / bad_dir).exists(),
@@ -789,6 +793,9 @@ def compile_domain(root, snapshot=None):
         for file in sorted(p.rglob('*.md')):
             r = read_record(root, file, snapshot)
             if r is None:
+                rel = file.relative_to(root).as_posix()
+                if is_prototype_path(rel):
+                    prototype_paths.add(rel)
                 continue
             require(r['id'] not in records, f"Duplicate ID: {r['id']}")
             records[r['id']] = r
@@ -813,6 +820,7 @@ def compile_domain(root, snapshot=None):
     result = {'.graph.json': macro}
     for route in macro['scopes']:
         result[route['graph']] = build_micro_graph(records, all_edges, route['id'])
+    result[INITIATIVE_INDEX] = build_initiative_graph(records, prototype_paths)
     return records, result
 
 
@@ -850,6 +858,8 @@ def encoded(value):
 def valid_index(data, level, scope):
     if level == 'micro':
         return valid_micro_index(data, scope)
+    if level == 'initiative':
+        return valid_initiative_index(data)
     return valid_macro_index(data)
 
 

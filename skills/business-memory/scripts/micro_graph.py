@@ -8,6 +8,7 @@ _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
+from initiative_graph import PENDING_STATES as PENDING_STATES, change_bucket  # noqa: E402
 from macro_graph import (  # noqa: E402
     FINGERPRINT_RE,
     GLOBAL_PREFIXES,
@@ -26,7 +27,6 @@ from macro_graph import (  # noqa: E402
 )
 from nano_graph import nano_project_entries  # noqa: E402
 
-PENDING_STATES = {'proposed', 'deferred'}
 UPSTREAM_PHASES = (
     'Discovery', 'Vision', 'Personas', 'Design', 'Assessment',
     'Sequencing', 'Prototyping', 'Synthesis', 'Handoff',
@@ -37,7 +37,7 @@ def build_micro_graph(records, all_edges, scope):
     """Build the derived `02-processes/<scope>/.graph.json` micro index."""
     members = {i for i, r in records.items() if scope in r['scopes'] or scope in r.get('routing', {})}
     refs = []
-    pending_changes, in_progress_changes, archived_changes = [], [], []
+    changes = {'pending': [], 'in_progress': [], 'archived': []}
     projects = {i for i in members if records[i]['type'] == 'project'}
     related = set()
     local_edges = []
@@ -47,12 +47,7 @@ def build_micro_graph(records, all_edges, scope):
         policy = r.get('routing', {}).get(scope, {'read': 'optional', 'when': default_when})
         refs.append({'ref': i, 'type': r['type'], 'path': r['path'], **policy})
         if r['type'] == 'change':
-            if r.get('archived'):
-                archived_changes.append(i)
-            elif r['state'] in PENDING_STATES:
-                pending_changes.append(i)
-            else:
-                in_progress_changes.append(i)
+            changes[change_bucket(r)].append(i)
         projects.update(r.get('projects', []))
         related.update(r['scopes'])
     for e in all_edges:
@@ -67,11 +62,7 @@ def build_micro_graph(records, all_edges, scope):
         'scope': scope,
         'nodes': refs,
         'edges': local_edges,
-        'changes': {
-            'pending': pending_changes,
-            'in_progress': in_progress_changes,
-            'archived': archived_changes,
-        },
+        'changes': changes,
         'related_scopes': sorted(related),
         'projects': sorted(projects),
     }
@@ -217,7 +208,7 @@ def _scoped_edges(graphs, scopes=None):
     seen, out = set(), []
     sources = [graphs['.graph.json']['edges']]
     if scopes is None:
-        sources.extend(g['edges'] for k, g in graphs.items() if k != '.graph.json')
+        sources.extend(g['edges'] for g in graphs.values() if g['level'] == 'micro')
     else:
         sources.extend(graphs[f'02-processes/{s}/.graph.json']['edges'] for s in scopes)
     for edge_list in sources:

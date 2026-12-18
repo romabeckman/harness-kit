@@ -1,4 +1,4 @@
-# Macro, micro and nano routing
+# Macro, micro, initiative and nano routing
 
 Indexes are derived navigation, never knowledge authority or execution state. **PROHIBITED:** Hand-edit `.graph.json` files or invoke `memory_graph.py` against a software project root.
 
@@ -17,7 +17,7 @@ Run relative to the `business-memory` skill directory (Python 3.9+ standard libr
 
 - **Valid flags (strictly):** `--check`, `--write`, `--prune`, `--retrieve`, `--scope`, `--change`, `--impact`, `--expect`, `--find`.
 - **Optimistic concurrency:** `--expect <record-id>=<16-hex-fingerprint>` (repeatable on `--check`, `--write`, `--retrieve`) verifies normalized LF content fingerprints before reading or publishing indexes.
-- **Validation & locking:** Every mode validates source Markdown budgets, `UPSTREAM CHECKPOINT` contracts, and canonical metadata. `--check`, `--retrieve`, and `--find` never write, require no locks, and emit compact JSON. `--write` uses cross-platform file locking (`fcntl` on POSIX, `msvcrt` on Windows). Persisted macro and micro `.graph.json` v1 schemas never copy `knowledge`, `fingerprint`, or `upstream` state.
+- **Validation & locking:** Every mode validates source Markdown budgets, `UPSTREAM CHECKPOINT` contracts, and canonical metadata. `--check`, `--retrieve`, and `--find` never write, require no locks, and emit compact JSON. `--write` uses cross-platform file locking (`fcntl` on POSIX, `msvcrt` on Windows). Persisted `.graph.json` v1 schemas never copy `knowledge`, `fingerprint`, or full `upstream` state.
 
 ## Macro (root `.graph.json`)
 
@@ -34,6 +34,19 @@ Run relative to the `business-memory` skill directory (Python 3.9+ standard libr
 - Archived changes (`00-project-status/changes/archived/`) remain in `nodes` (`read: optional`, default `when: "Historical consultation of archived change"`) and `changes.archived` for historical lookup and reopening without inflating default active reads; archived records **cannot** use `read: must`.
 - Cross-scope edges indicate related scope routes. A multi-scope document keeps one canonical path and multiple micro routes. The v1 generator uses the fixed micro path to avoid a second scope registry; `02-processes/<scope>/` need not contain a process document.
 - `--retrieve` recomputes from canonical records and never reads persisted micro files; persisted micro files serve consumers without Python and must pass `--check` before use.
+
+## Initiative index (`00-project-status/.graph.json`)
+
+Use this repository-wide view for direct lookups of pending and in-progress changes and their documents. Use `--retrieve --change <id>` to resume and reconcile live state. Use `--retrieve --impact <record-id>` for contextual or historical impact.
+
+| v1 field | Lookup |
+| --- | --- |
+| `level` | `initiative`. |
+| `changes[change-id]` | Canonical `path`, `scopes`, lifecycle `state`, continuity `bucket`, explicit `documents` (`ref`, `relation`), and the persisted `prototype` README path or `null`. |
+| `documents[record-id]` | Canonical `path` and reverse change IDs in `pending` and `in_progress`. |
+| `prototypes[README path]` | Change IDs whose checkpoint references that existing Business Memory attachment. |
+
+Derive document links only from typed `memory.edges` to non-change records. Leave shared scope, reading policy, and cross-change links to Micro and live retrieval. Exclude archived changes from this view. Resolve attached prototype READMEs through the `Prototype` locator under `03-product/design/prototypes/`. Keep temporary `docs/pbb/` prototype references in `EVIDENCE` and `TRACEABILITY` as provenance. `--write` publishes the index, including an empty view when no changes qualify. `--check` reports missing or stale output before consumers read it.
 
 ## Nano (optional federation)
 
