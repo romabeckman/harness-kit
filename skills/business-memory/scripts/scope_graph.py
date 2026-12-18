@@ -243,6 +243,8 @@ def _route_reads(plan, records):
                            for s in plan.get('scopes', ()))
             row['temperature'] = 'cold' if record.get('archived') else (
                 'hot' if required or row['id'] in hot else 'warm')
+            if row['temperature'] == 'warm' and record['type'] == 'change':
+                row.update(record.get('preview', {}))
     return plan
 
 
@@ -477,7 +479,7 @@ def change_plan_from_compiled(records, graphs, change_id, requested_scopes=(), *
         'archived': chg['archived'],
         'edges': target_edges,
     }
-    return _route_reads({
+    plan = _route_reads({
         'mode': 'change',
         'change': chg_detail,
         'reconciliation': reconciliation,
@@ -487,6 +489,17 @@ def change_plan_from_compiled(records, graphs, change_id, requested_scopes=(), *
         'domain_claim_conflicts': domain_claim_conflicts,
         **{k: v for k, v in scoped.items() if k != 'mode'},
     }, records)
+    summaries = {
+        row['id']: row
+        for bucket in ('in_progress', 'pending')
+        for row in plan.get('changes', {}).get(bucket, ())
+    }
+    for row in concurrent:
+        summary = summaries.get(row['id'])
+        if row['temperature'] == 'warm' and summary is not None:
+            for key in summary.keys() - {'id', 'temperature'}:
+                row.pop(key, None)
+    return plan
 
 
 def impact_plan_from_compiled(records, graphs, target_ids, requested_scopes=()):

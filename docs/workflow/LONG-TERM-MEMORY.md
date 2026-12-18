@@ -75,7 +75,17 @@ proposed → discovery → ready_for_refinement → refining → ready_for_imple
 
 ### Reading a scope over time
 
-A payment initiative can share a scope with a refund redesign. The redesign starts **Warm** (summary). Selecting a change that touches the same refund rule makes the redesign **Hot** (full read). Archived initiatives are **Cold** and counted by default. Add `--history` to inspect reopening candidates. See [read temperature](../../skills/business-memory/references/INDEX-RULES.md#read-temperature).
+The retrieval plan assigns **Hot**, **Warm**, or **Cold** to each record for that query. This is a logical reading priority derived from the existing records and relationships. It does not add directories, persisted fields, or another source of truth. Temperature guides what to read and does not change a record's authority or lifecycle.
+
+| Temperature | Typical records | How to use them |
+| --- | --- | --- |
+| **Hot** | Strategy and glossary guardrails, records marked `read: must`, the selected initiative, its direct domain targets, and active initiatives with a shared target or explicit relation | Read the canonical record in full. Reconcile its evidence and conflicts before changing shared knowledge. |
+| **Warm** | Other records in the scope, optional routes, one-hop neighbors, projects, and initiatives that only share a scope | Start with the returned summary or metadata. Open a record when its route condition applies or its evidence is needed for the current decision. |
+| **Cold** | Archived initiatives | Keep out of routine context. Retrieve when investigating history, reopening work, or resolving a material historical dependency. |
+
+The same initiative can change temperature with the query. A scope lookup returns active initiative summaries as Warm so the participant can choose the relevant work. Resuming one with `--change` makes the selected initiative Hot. An active peer that shares its target record or has an explicit relationship is also Hot. Peers that only share the scope remain Warm.
+
+Archived initiatives are omitted from the default `changes.archived` list. The response still includes `archived_total` for the scope. Add `--history` to a scope or change lookup to include archived candidates linked to a required record or the selected initiative's direct targets. Use `--find` or `--impact` when looking for other historical records. Missing Warm context alone does not block progress. Preserve uncertainty and evidence gaps, and never infer that a rule expired only because it is old. See [read temperature](../../skills/business-memory/references/INDEX-RULES.md#read-temperature).
 
 ### Operations & `memory_graph.py` CLI
 
@@ -91,6 +101,8 @@ A payment initiative can share a scope with a refund redesign. The redesign star
 ```bash
 python scripts/memory_graph.py <domain-root> --retrieve --scope <scope>
 python scripts/memory_graph.py <domain-root> --retrieve --change <change-id>
+python scripts/memory_graph.py <domain-root> --retrieve --change <change-id> --history
+python scripts/memory_graph.py <domain-root> --retrieve --scope <scope> --history
 python scripts/memory_graph.py <domain-root> --write --expect <id>=<16-hex-fingerprint>
 python scripts/memory_graph.py <domain-root> --check
 ```

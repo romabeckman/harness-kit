@@ -8,6 +8,7 @@ import os
 import re
 import stat
 import sys
+import textwrap
 import tempfile
 import time
 from contextlib import contextmanager
@@ -676,6 +677,24 @@ def verify_expected_revisions(records, expectations=()):
         require(actual == exp_fp, f'Revision mismatch for {rec_id}: expected {exp_fp}, current {actual}')
 
 
+def change_preview(sections, state, blocked):
+    """Extract bounded routing hints from the parsed change, excluding parked ideas."""
+    preview = {}
+    for heading, key, limit in (('OBJECTIVE', 'summary', 240), ('CURRENT STATE', 'current_state', 120),
+                                ('BLOCKERS', 'blockers', 120)):
+        if key == 'blockers' and not blocked:
+            continue
+        lines = []
+        for line in sections[heading]:
+            if line.strip().lower().rstrip('# ').strip() == '### parking lot':
+                break
+            lines.append(line)
+        value = textwrap.shorten(' '.join(lines), width=limit, placeholder=' …')
+        if value and value != state and value not in preview.values():
+            preview[key] = value
+    return preview
+
+
 def read_record(root, path, snapshot=None):
     rel = path.relative_to(root).as_posix()
     content = read_markdown(root, rel, snapshot)
@@ -752,6 +771,8 @@ def read_record(root, path, snapshot=None):
     except (ValueError, TypeError, KeyError) as exc:
         raise ValueError(f'{rel}: {exc}') from exc
     out = {**d, 'title': m.group(1).strip(), 'path': rel, 'archived': is_archived, 'fingerprint': fingerprint}
+    if d['type'] == 'change' and not is_archived:
+        out['preview'] = change_preview(sections, d['state'], d['blocked'])
     if upstream is not None:
         out['upstream'] = upstream
     return out

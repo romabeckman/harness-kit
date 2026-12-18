@@ -558,10 +558,30 @@ class GraphTests(unittest.TestCase):
             self.assertEqual(original, current)
         self.assertEqual(12, len(m.retrieve_plan(self.root, ['payment'], history=True)['changes']['archived']))
 
+    def test_warm_preview_is_bounded_and_derived_from_live_sections(self):
+        self.rule()
+        path = self.change_at('00-project-status/changes/email.md', 'change:email', blocked=True)
+        body = path.read_text(encoding='utf-8')
+        body = body.replace('Example.', 'Verify email before QR. ' + 'detail ' * 50, 1)
+        body = body.replace('Example.', 'Pending review.\n### Parking Lot\nHidden idea.', 1)
+        body = body.replace('## BLOCKERS\nExample.', '## BLOCKERS\nMissing approval.')
+        path.write_text(body, encoding='utf-8')
+        row = m.retrieve_plan(self.root, ['payment'])['changes']['in_progress'][0]
+        self.assertTrue(row['summary'].startswith('Verify email before QR.'))
+        self.assertTrue(row['summary'].endswith('…'))
+        self.assertLessEqual(len(row['summary']), 240)
+        self.assertEqual('Pending review.', row['current_state'])
+        self.assertEqual('Missing approval.', row['blockers'])
+        self.assertNotIn('Verify email', json.dumps(m.build(self.root)))
+        selected = m.change_plan(self.root, 'change:email')
+        self.assertNotIn('summary', selected['changes']['in_progress'][0])
+
     def test_temperature_depends_on_selection_without_changing_indexes(self):
         self.rule()
         self.change()
         self.change_at('00-project-status/changes/peer.md', 'change:peer', state='discovery')
+        self.change_at('00-project-status/changes/order-peer.md', 'change:order-peer',
+                       state='discovery', scopes=['order'])
         self.record('01-business/capabilities/wallet.md', {'id': 'capability:wallet', 'type': 'capability', 'scopes': ['payment']})
         self.change_at('00-project-status/changes/later.md', 'change:later', state='deferred',
                        edges=[{'target': 'capability:wallet', 'relation': 'evolves'}])
@@ -570,9 +590,22 @@ class GraphTests(unittest.TestCase):
         plan = m.change_plan(self.root, 'change:refund')
         self.assertEqual('hot', plan['change']['temperature'])
         self.assertEqual('hot', plan['impacted_records'][0]['temperature'])
-        self.assertEqual({'change:peer': 'hot', 'change:later': 'warm'},
-                         {c['id']: c['temperature'] for c in plan['concurrent_changes']})
-        self.assertEqual('warm', plan['changes']['pending'][0]['temperature'])
+        concurrent = {c['id']: c for c in plan['concurrent_changes']}
+        self.assertEqual({'change:peer': 'hot', 'change:order-peer': 'hot', 'change:later': 'warm'},
+                         {cid: row['temperature'] for cid, row in concurrent.items()})
+        pending = plan['changes']['pending'][0]
+        self.assertEqual('warm', pending['temperature'])
+        self.assertEqual('change:later', pending['id'])
+        self.assertEqual('Example.', pending['summary'])
+        self.assertEqual('deferred', pending['state'])
+        self.assertIn('fingerprint', pending)
+        self.assertEqual({
+            'id': 'change:later', 'temperature': 'warm', 'scopes': ['payment'],
+            'shared_scopes': ['payment'], 'shared_targets': [], 'relations': [],
+            'classification': 'scope_overlap',
+        }, concurrent['change:later'])
+        self.assertEqual('discovery', concurrent['change:peer']['state'])
+        self.assertEqual('00-project-status/changes/order-peer.md', concurrent['change:order-peer']['path'])
         self.assertEqual([], plan['changes']['archived'])
         cmd = [sys.executable, '-B', str(Path(spec.origin).resolve()), '.', '--retrieve', '--history']
         cli = subprocess.run(cmd + ['--change', 'change:refund'], cwd=self.root, capture_output=True, text=True)
