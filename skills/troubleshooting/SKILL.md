@@ -55,6 +55,15 @@ Keep isolated bugs, normal discovery questions, raw attempts and routine rework 
 3. Record a verified resolution only after repeating the failing check successfully. Preserve uncertainty for unverified fixes. Revisit stale advice when a new observation contradicts it. With missing write access or a failed save, give the caller the proposed diagnostic and reason. Continue under the caller's existing gates.
 4. Return the case path and relevant check to the owner. For an affected change, the authorized Business Memory writer may cite the workspace-qualified path in `BLOCKERS` or `NEXT ACTION` alongside a self-contained summary. For a feature use the existing decision or rework entry. Keep lifecycle, authorization, approved rules and delivery status in their canonical records. A case never changes those states.
 
+## Digest routing
+
+Publication requires a saved case in the resolved repository. A match in another repository is supporting evidence only. Verify the local case path before reporting publication or reuse. After publication, reuse or retirement, and during digest curation, check the resolved case directory for a direct Markdown case. Use filenames only. When cases exist, keep one short instruction to search by symptom or component on demand. Use the repository-relative directory from [case routing](#resolve-the-case-directory). Example routing line: `For recurring failures, search <caseDir>/ by symptom or component.` Substitute the actual directory. Omit individual symptoms, solutions, case lists and graph entries. When the directory is confirmed empty or absent, remove only its diagnostic pointer. Preserve it on access errors.
+
+- Business Memory: place the pointer alongside routing in the business root `.digest.md`.
+- Project or work repository: place it under `ROUTING` in `docs/.digest.md`.
+
+Respect the owner's digest format, budget and actual-change date policy. Update only with digest write authority. For missing or structurally incomplete digests, route creation or repair to the owning memory skill when authorized. Otherwise report the pending pointer without blocking publication or requiring a memory setup. Skip equivalent edits on replay. Reopen the saved digest. Verify that the literal repository-relative path occurs once, resolves to the intended directory and finds the case by signature. Repair malformed paths before reporting success.
+
 ## Output
 
 For direct review return a table with `Case | Disposition | Evidence | Action taken | Next action` or `No matching cases`. For other direct requests return `Finding`, `Discriminating check`, `Next action` and `Case` (path or reason skipped). For embedded use preserve the caller's output contract and include any reference in its existing evidence field. Never create a second incident ledger.

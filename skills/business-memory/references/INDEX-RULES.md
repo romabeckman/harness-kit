@@ -57,6 +57,8 @@ Derive document links only from typed `memory.edges` to non-change records. Leav
 
 ## Retrieval and digest
 
+During digest curation apply [diagnostic routing](../../troubleshooting/SKILL.md#digest-routing) to the business root.
+
 **Exact path first.** If scope is unknown, run `--retrieve` without `--scope` (catalog: orientation, strategy/glossary guardrails, per-scope counts, unrouted domain-wide titles) or `--find <term>` — never load the macro graph or every scope. Otherwise run `--retrieve --scope <scope>` in one pass. Never substitute recursive directory listing (`rglob`, `Get-ChildItem -Recurse`) for graph retrieval.
 
 ### Incremental history
