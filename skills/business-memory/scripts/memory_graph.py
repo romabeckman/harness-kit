@@ -116,6 +116,9 @@ PROTOTYPE_WAIVED_RE = re.compile(r'^waived[ \t]*(?:\((.+)\)|(?::|—|--|-)[ \t]*
 PROTOTYPE_SPEC_RE = re.compile(
     r'^(\S+)[ \t]+\((low|medium|high),[ \t]*(static|scripted|functional)(?:,[ \t]*(pending_review|reviewed|changes_requested))?\)$'
 )
+PROTOTYPE_LIFECYCLES = {'active', 'retained', 'archived'}
+HEX_SHA_RE = re.compile(r'^[0-9a-f]{7,40}$', re.I)
+PROTOTYPE_PATH_RE = re.compile(r'03-product/design/prototypes/[^\s)`"\']+?/README\.md')
 AUTHORIZED_RE = re.compile(r'^authorized[ \t]*(?:\((.+)\)|(?::|—|--|-)[ \t]*(.+))$', re.I)
 NONE_BLOCKERS_RE = re.compile(r'^[ \t]*(?:[-*+][ \t]+)?(?:none\b|nenhum(?:a)?\b|no active blocker)', re.I)
 PROHIBITED_UPSTREAM_DIRS = ('docs/upstream', 'workspaces/upstream', 'upstream')
@@ -229,6 +232,91 @@ def validate_delivery_progress(state, lines):
             not all(s in ARCHIVED_STATES for s in slice_states),
             f'active/reopened change (state={state}) cannot have all DELIVERY PROGRESS slices in delivered/cancelled state',
         )
+
+
+def validate_prototype_history(sections):
+    if 'PROTOTYPE HISTORY' not in sections:
+        return []
+    raw_lines = [ln.strip() for ln in sections['PROTOTYPE HISTORY'] if ln.strip()]
+    if not raw_lines:
+        return []
+    rows = []
+    for line in raw_lines:
+        if line.startswith('|') and line.endswith('|'):
+            cells = [c.strip() for c in line.strip('|').split('|')]
+            rows.append(cells)
+    require(len(rows) >= 2, 'PROTOTYPE HISTORY requires a Markdown table with header and delimiter')
+    header = [c.strip('`').strip().lower() for c in rows[0]]
+    require(
+        header == ['prototype', 'lifecycle', 'revision', 'reason'],
+        'PROTOTYPE HISTORY header must be: Prototype | Lifecycle | Revision | Reason',
+    )
+    require(
+        all(TABLE_DELIMITER.fullmatch(c) for c in rows[1] if c),
+        'PROTOTYPE HISTORY requires a Markdown delimiter row',
+    )
+    evidence_items = [
+        m.group(1) for line in sections.get('EVIDENCE', ())
+        if (m := LIST_ITEM.match(line))
+    ]
+    seen = set()
+    entries = []
+    for row in rows[2:]:
+        require(len(row) == 4, 'PROTOTYPE HISTORY row must have exactly 4 columns')
+        proto = row[0].strip('`').strip()
+        lifecycle = row[1].strip('`').strip().lower()
+        rev = row[2].strip('`').strip()
+        reason = row[3].strip()
+        require(is_prototype_path(proto), f'invalid PROTOTYPE HISTORY path (expected 03-product/design/prototypes/.../README.md): {proto}')
+        require(proto not in seen, f'duplicate PROTOTYPE HISTORY entry: {proto}')
+        seen.add(proto)
+        require(lifecycle in PROTOTYPE_LIFECYCLES, f'invalid prototype lifecycle: {lifecycle}; expected active, retained, or archived')
+        reason_missing = not reason or reason.lower() in {'-', 'none', 'n/a'}
+        rev_missing = not rev or rev.lower() in {'-', 'none'}
+        if lifecycle == 'archived':
+            require(
+                not rev_missing and HEX_SHA_RE.fullmatch(rev) is not None,
+                f'archived prototype {proto} requires an immutable hex commit SHA (7-40 chars), got: {rev or "empty"}',
+            )
+            require(not reason_missing, f'archived prototype {proto} requires a Reason')
+            proto_dir = proto.rsplit('/', 1)[0]
+            require(
+                any(
+                    'repo:' in item and f'@{rev}' in item and (proto in item or proto_dir in item)
+                    for item in evidence_items
+                ),
+                f'archived prototype {proto} requires a repo:<repository>@{rev}:<path> locator in EVIDENCE',
+            )
+        elif lifecycle == 'retained':
+            require(not reason_missing, f'retained prototype {proto} requires a Reason')
+            if not rev_missing:
+                require(HEX_SHA_RE.fullmatch(rev) is not None, f'invalid prototype revision SHA: {rev}')
+        elif not rev_missing:
+            require(HEX_SHA_RE.fullmatch(rev) is not None, f'invalid prototype revision SHA: {rev}')
+        entries.append({
+            'path': proto,
+            'lifecycle': lifecycle,
+            'revision': None if rev_missing else rev,
+            'reason': None if reason_missing else reason,
+        })
+    return entries
+
+
+def find_orphan_prototypes(records, prototype_paths):
+    """Return prototype README paths on disk with no active, retained, or live design reference."""
+    referenced = set()
+    for record in records.values():
+        if record['type'] == 'change':
+            detail = (record.get('upstream') or {}).get('prototype_detail') or {}
+            locator = detail.get('locator')
+            if locator and not record['archived']:
+                referenced.add(locator)
+            for row in record.get('prototype_history', ()):
+                if row['lifecycle'] in {'active', 'retained'}:
+                    referenced.add(row['path'])
+        elif not record['archived']:
+            referenced.update(record.get('prototype_refs', ()))
+    return sorted(p for p in prototype_paths if p not in referenced)
 
 
 def _safe_artifact_relpath(rel_path, context):
@@ -710,6 +798,7 @@ def read_record(root, path, snapshot=None):
     m = BLOCK.match(content)
     require(m is not None and m.group(1).strip() and memory_count == 1, f'{rel}: expected a title and one top memory block')
     upstream = None
+    prototype_history = []
     try:
         d = json.loads(m.group(2), object_pairs_hook=no_duplicate_keys)
         require(isinstance(d, dict), 'memory block must be an object')
@@ -763,6 +852,14 @@ def read_record(root, path, snapshot=None):
             validate_delivery_progress(d['state'], sections['DELIVERY PROGRESS'])
             if 'UPSTREAM CHECKPOINT' in headings:
                 upstream = validate_upstream_checkpoint(d, sections)
+            prototype_history = validate_prototype_history(sections)
+            if upstream is not None and prototype_history:
+                archived_protos = {r['path'] for r in prototype_history if r['lifecycle'] == 'archived'}
+                active_proto = (upstream.get('prototype_detail') or {}).get('locator')
+                require(
+                    active_proto not in archived_protos,
+                    f'archived prototype cannot remain the active UPSTREAM CHECKPOINT Prototype: {active_proto}',
+                )
         elif d['type'] == 'project':
             validate_project_record(d, headings, sections, require_qualified_evidence)
         elif rel.startswith(('01-business/', '02-processes/', '03-product/', '04-architecture/', '05-knowledge/')):
@@ -778,10 +875,16 @@ def read_record(root, path, snapshot=None):
         out['preview'] = change_preview(sections, d['state'], d['blocked'])
     if upstream is not None:
         out['upstream'] = upstream
+    if prototype_history:
+        out['prototype_history'] = prototype_history
+    if rel.startswith('03-product/design/'):
+        refs = sorted(set(PROTOTYPE_PATH_RE.findall(content)))
+        if refs:
+            out['prototype_refs'] = refs
     return out
 
 
-def compile_domain(root, snapshot=None):
+def scan_domain(root, snapshot=None):
     root = root.resolve()
     records = {}
     prototype_paths = set()
@@ -845,6 +948,11 @@ def compile_domain(root, snapshot=None):
     for route in macro['scopes']:
         result[route['graph']] = build_scope_graph(records, all_edges, route['id'])
     result[INITIATIVE_INDEX] = build_initiative_graph(records, prototype_paths)
+    return records, result, find_orphan_prototypes(records, prototype_paths)
+
+
+def compile_domain(root, snapshot=None):
+    records, result, _ = scan_domain(root, snapshot)
     return records, result
 
 
@@ -1114,6 +1222,7 @@ def main():
             print(json.dumps(result, ensure_ascii=False, separators=(',', ':')))
             return 0
         changes, stale = reconcile(args.root, args.write, args.prune, args.expect, args.change)
+        orphans = scan_domain(args.root)[2]
     except (ValueError, OSError) as exc:
         print(f'ERROR: {exc}', file=sys.stderr)
         return 2
@@ -1121,6 +1230,8 @@ def main():
         result = {'mode': 'write', 'changed': changes, 'removed': stale if args.prune else [], 'obsolete': [] if args.prune else stale}
     else:
         result = {'mode': 'check', 'missing_or_stale': changes, 'obsolete': stale}
+    if orphans:
+        result['orphan_prototypes'] = orphans
     print(json.dumps(result, ensure_ascii=False))
     return 1 if args.check and (changes or stale) else 0
 

@@ -52,13 +52,17 @@ def build_initiative_graph(records, prototype_paths):
                 document_paths[ref] = records[ref]['path']
         detail = record.get('upstream', {}).get('prototype_detail') or {}
         locator = detail.get('locator')
+        archived_protos = {
+            row['path'] for row in record.get('prototype_history', ())
+            if row.get('lifecycle') == 'archived'
+        }
         changes[cid] = {
             'path': record['path'],
             'scopes': sorted(record['scopes']),
             'state': record['state'],
             'bucket': change_bucket(record),
             'documents': links,
-            'prototype': locator if locator in prototype_paths else None,
+            'prototype': locator if (locator in prototype_paths and locator not in archived_protos) else None,
         }
     documents, prototypes = reverse_links(changes, document_paths)
     return {'version': 1, 'level': 'initiative', 'changes': changes,

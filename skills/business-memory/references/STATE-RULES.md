@@ -44,6 +44,29 @@ Archive automatically during `consolidate` or `sync`, or run `archive` explicitl
 2. Every durable business rule, capability slice, process flow, approved UX baseline, and shared contract from the change is promoted into `01`–`05`, and affected living capabilities reflect operational status.
 3. Any unimplemented or split PBI/work slice has been moved to a separate `pending`/`in_progress` change or given a supported exclusion — never bury pending work inside an archived file.
 
+### Prototype Archival Gate and removal triggers
+
+Keep prototype retention `lifecycle` (`active` | `retained` | `archived`) strictly orthogonal to visual `review_status` (`pending_review` | `reviewed` | `changes_requested`). Never create `03-product/design/prototypes/archived/`; Git holds historical files, Business Memory holds living UX baselines plus `active`/`retained` prototypes. Age alone never authorizes archival or deletion.
+
+**Concrete removal triggers (no timers/cron):**
+
+| Trigger | Operation | Default disposition |
+| --- | --- | --- |
+| Superseded or rejected variant | `07-prototyping` / `consolidate` | Candidate for immediate `archived` + removal once excluded/promoted UX knowledge is captured. |
+| Terminal initiative (`delivered` / `cancelled`) | `archive` (or auto-archive in `consolidate` / `sync`) | **Default: `archived` (remove working copy).** `retained` is an explicit exception requiring justification and a live owner reference. |
+| Orphaned, legacy, or unreferenced `retained` prototype | `review` → `archive` | `review` reports objective candidates; `archive` removes only with operator authorization. |
+
+**Archival checklist (all applicable items REQUIRED before physical deletion):**
+
+- [ ] Prototype is not required by any active (`pending` / `in_progress`) change.
+- [ ] Reusable validated UX knowledge is promoted to `DESIGN.md` / `EXPERIENCE.md` (or `DESIGN-<scope>.md`, `EXPERIENCE-<scope>.md`, `design-system/*.md`), and rejected variants are marked `Excluded` when material.
+- [ ] No active references depend on the prototype directory.
+- [ ] Complete directory is recoverable from an immutable Git commit SHA (never `HEAD`, `local`, `unpinned`, or `provisional`) — verified by `archive`/operator outside `memory_graph.py`.
+- [ ] Entry recorded in `## PROTOTYPE HISTORY` (`archived` with SHA and reason) and full locator (`repo:<repository>@<sha>:<path>`) recorded in `## EVIDENCE`.
+- [ ] Physical deletion is explicitly authorized by the operator.
+
+If commit recovery or deletion authorization is missing during `archive`, keep the working copy, leave the prototype marked pending removal in the gate report, and **never** delete silently.
+
 ### Reopening an archived item
 
 When an existing feature, rule, or capability is revisited (e.g., modifying an operational coupon rule or payment flow), reopen rather than abandoning history (create a new `change` ID only for a genuinely distinct initiative):
@@ -52,7 +75,7 @@ When an existing feature, rule, or capability is revisited (e.g., modifying an o
 2. Set `state` to the resumed stage (`proposed` or `discovery` for business/rule redesign, `refining` for technical redesign, or `in_development` for direct implementation).
 3. Update `## OBJECTIVE` and `## NEXT ACTION` for the new iteration.
 4. **Add or reopen active work slice row(s) in `## DELIVERY PROGRESS`** (an active/reopened change cannot leave every slice in `delivered`/`cancelled`).
-5. Record the reopening rationale in `## HISTORY` while retaining prior delivery evidence. Keep previously delivered behavior marked operational in `01`–`04` until the reopened change re-delivers.
+5. Record the reopening rationale in `## HISTORY` while retaining prior delivery evidence. Keep previously delivered behavior marked operational in `01`–`04` until the reopened change re-delivers. When an archived prototype is needed again, restore it from the immutable SHA in `## PROTOTYPE HISTORY` / `## EVIDENCE` (with operator authorization) and set its row back to `active`.
 
 ## Change record
 
@@ -96,6 +119,13 @@ Recoverable sources with revision and what each supports. Qualify unknowns.
 ## HISTORY
 Dated material transitions and rationale with canonical role attribution (`- YYYY-MM-DD [<role>]: ...`, defaulting to `unknown` when omitted; never personal data), preserving superseded evidence. Do not duplicate runtime logs.
 ````
+
+- **Optional `## PROTOTYPE HISTORY` section:** Add when a `change` manages multiple prototype variants or any `retained`/`archived` prototype (existing changes without it remain valid). Use a 4-column table (`| Prototype | Lifecycle | Revision | Reason |`):
+  - `Prototype`: repository-relative path ending in `/README.md` under `03-product/design/prototypes/`.
+  - `Lifecycle`: `active` | `retained` | `archived` (independent from `review_status`).
+  - `Revision`: immutable hex Git commit SHA (`7`–`40` hex chars) **REQUIRED** when `Lifecycle` is `archived` (prohibited: `HEAD`, `local`, `unpinned`, `provisional`); optional/`-` for `active`/`retained`.
+  - `Reason`: concise rationale **REQUIRED** for `retained` and `archived`.
+  - Pair every `archived` row with a full `repo:<repository>@<sha>:<path>` locator in `## EVIDENCE`. A `retained` prototype on an archived change requires either its `retained` row or a live reference from `DESIGN*.md` / `EXPERIENCE*.md` / `design-system/*.md` / an active `change` so `review` does not flag it as orphaned.
 
 - **Checkpointing rules:** `DELIVERY PROGRESS` is a checkpoint for independently verifiable slices, not a runtime ledger. Overall `validated`/`delivered` requires all required in-scope slices at that level or an explicit supported exclusion; never compute percentages without a meaningful denominator. For mixed slices, state the conservative aggregate and list exceptions. Update only on verified change/evidence. A `deferred` task never satisfies a dependency.
 - **Root status views:** `overview.md`, `roadmap.md`, `dependencies.md`, and `risks.md` are compact views of canonical records and priorities, never competing ledgers; link rather than copying full state, and report stale or partial coverage explicitly.

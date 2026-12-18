@@ -2220,5 +2220,167 @@ class UpstreamCheckpointTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'expected qualified ID like change:<slug>'):
             m.change_plan(self.root, 'chg-m09p')
 
+    def _write_proto(self, rel='03-product/design/prototypes/chg-001/editor/README.md'):
+        p = self.root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text('# Prototype spec\n\nNon-production.\n', encoding='utf-8')
+        return p
+
+    def _write_proto_history_change(self, rel, cid, state, history_rows, evidence_lines=None, extra_sections=''):
+        cap = self.root / '01-business/capabilities/pages.md'
+        if not cap.exists():
+            self.record('01-business/capabilities/pages.md', {'id': 'capability:pages', 'type': 'capability', 'scopes': ['pages']})
+        meta = {
+            'id': cid, 'type': 'change', 'scopes': ['pages'], 'state': state,
+            'blocked': False, 'projects': [], 'edges': [{'target': 'capability:pages', 'relation': 'evolves'}],
+        }
+        ev = '\n'.join(evidence_lines or ['- scope:test#R1 — baseline.'])
+        table = '\n'.join([
+            '| Prototype | Lifecycle | Revision | Reason |',
+            '| --- | --- | --- | --- |',
+            *history_rows,
+        ])
+        text = (
+            f'# Proto change\n\n```memory\n{json.dumps(meta)}\n```\n\n'
+            f'## OBJECTIVE\nObj.\n\n## CURRENT STATE\nState.\n\n{extra_sections}'
+            f'## TRACEABILITY\n- capability:pages\n\n## DELIVERY PROGRESS\n'
+            f'| Slice | Project | State | Evidence |\n| --- | --- | --- | --- |\n'
+            f'| pbb:pages:PBI01 | - | {state} | scope:test#R1 |\n\n'
+            f'## NEXT ACTION\nNext.\n\n## BLOCKERS\nNone.\n\n'
+            f'## EVIDENCE\n{ev}\n\n## HISTORY\n- 2026-12-18 [product-owner]: Recorded.\n\n'
+            f'## PROTOTYPE HISTORY\n{table}\n'
+        )
+        p = self.root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding='utf-8')
+        return p
+
+    def test_prototype_history_valid_lifecycles_and_evidence(self):
+        v2 = '03-product/design/prototypes/chg-001/editor-v2/README.md'
+        v3 = '03-product/design/prototypes/chg-001/editor-v3/README.md'
+        self._write_proto(v2)
+        self._write_proto(v3)
+        self._write_proto_history_change(
+            '00-project-status/changes/archived/chg-001.md', 'change:chg-001', 'delivered',
+            [
+                '| 03-product/design/prototypes/chg-001/editor-v1/README.md | archived | abc1234 | Superseded by v2 |',
+                f'| {v2} | retained | - | Shared reference for page editor |',
+                f'| {v3} | active | def5678 | Follow-up draft |',
+            ],
+            evidence_lines=[
+                '- repo:company/domain@abc1234:03-product/design/prototypes/chg-001/editor-v1/README.md — archived snapshot.',
+            ],
+        )
+        records, graphs, orphans = m.scan_domain(self.root)
+        self.assertEqual([], orphans)
+        hist = records['change:chg-001']['prototype_history']
+        self.assertEqual(['archived', 'retained', 'active'], [r['lifecycle'] for r in hist])
+        self.assertEqual({}, graphs[m.INITIATIVE_INDEX]['prototypes'])
+
+    def test_prototype_history_rejects_invalid_archived_and_retained_rows(self):
+        cases = [
+            (
+                ['| 03-product/design/prototypes/chg-001/v1/README.md | archived | HEAD | Replaced |'],
+                ['- repo:company/domain@HEAD:03-product/design/prototypes/chg-001/v1/README.md — bad.'],
+                'immutable hex commit SHA',
+            ),
+            (
+                ['| 03-product/design/prototypes/chg-001/v1/README.md | archived | unpinned | Replaced |'],
+                ['- scope:test#R1 — no sha.'],
+                'immutable hex commit SHA',
+            ),
+            (
+                ['| 03-product/design/prototypes/chg-001/v1/README.md | archived | abc1234 | - |'],
+                ['- repo:company/domain@abc1234:03-product/design/prototypes/chg-001/v1/README.md — no reason.'],
+                'requires a Reason',
+            ),
+            (
+                ['| 03-product/design/prototypes/chg-001/v1/README.md | archived | abc1234 | Replaced |'],
+                ['- scope:test#R1 — missing repo locator.'],
+                'requires a repo:<repository>@abc1234',
+            ),
+            (
+                ['| 03-product/design/prototypes/chg-001/v1/README.md | retained | - | none |'],
+                ['- scope:test#R1 — ok.'],
+                'requires a Reason',
+            ),
+            (
+                ['| 03-product/design/prototypes/chg-001/v1/README.md | reviewed | abc1234 | Bad lifecycle |'],
+                ['- scope:test#R1 — ok.'],
+                'invalid prototype lifecycle',
+            ),
+            (
+                ['| 03-product/design/prototypes/chg-001/v1 | active | - | Missing README.md |'],
+                ['- scope:test#R1 — ok.'],
+                'expected 03-product/design/prototypes/.../README.md',
+            ),
+        ]
+        for idx, (rows, ev, pattern) in enumerate(cases):
+            with self.subTest(case=idx):
+                self._write_proto_history_change(
+                    f'00-project-status/changes/chg-bad-{idx}.md', f'change:chg-bad-{idx}', 'discovery', rows, ev,
+                )
+                with self.assertRaisesRegex(ValueError, pattern):
+                    m.build(self.root)
+                (self.root / f'00-project-status/changes/chg-bad-{idx}.md').unlink()
+
+    def test_archived_prototype_cannot_remain_active_in_upstream_checkpoint(self):
+        proto = '03-product/design/prototypes/chg-002/editor/README.md'
+        self._write_proto(proto)
+        cp = self.checkpoint_block(
+            {
+                'Mode': 'prototype', 'Scope': 'pages', 'Current phase': 'prototyping',
+                'Latest milestone': 'M07', 'PBB ID': 'pages-ui',
+                'Artifact': 'design-repo@abc1234:docs/pbb/pages-ui/PBB.md',
+                'Artifact availability': 'shared',
+            },
+            {'Prototyping': ('completed', 'Reviewed')},
+            [f'- Prototype: {proto} (medium, scripted, reviewed)'],
+        )
+        self._write_proto_history_change(
+            '00-project-status/changes/chg-002.md', 'change:chg-002', 'discovery',
+            [f'| {proto} | archived | abc1234 | Superseded |'],
+            evidence_lines=[f'- repo:company/domain@abc1234:{proto} — archived.'],
+            extra_sections='## UPSTREAM CHECKPOINT\n\n' + cp + '\n\n',
+        )
+        with self.assertRaisesRegex(ValueError, 'cannot remain the active UPSTREAM CHECKPOINT Prototype'):
+            m.build(self.root)
+
+    def test_orphan_prototype_detection_respects_retained_and_design_scope_docs(self):
+        orphan = '03-product/design/prototypes/chg-legacy/unused/README.md'
+        kept = '03-product/design/prototypes/chg-001/kept/README.md'
+        linked = '03-product/design/prototypes/chg-001/linked/README.md'
+        for p in (orphan, kept, linked):
+            self._write_proto(p)
+        self._write_proto_history_change(
+            '00-project-status/changes/archived/chg-001.md', 'change:chg-001', 'delivered',
+            [f'| {kept} | retained | - | Still reused as reference |'],
+        )
+        design_scoped = self.root / '03-product/design/DESIGN-pages.md'
+        design_scoped.parent.mkdir(parents=True, exist_ok=True)
+        design_scoped.write_text(
+            '# Pages Design\n\n```memory\n'
+            + json.dumps({'id': 'ux:design-pages', 'type': 'pattern', 'scopes': ['pages']})
+            + '\n```\n\n## PURPOSE\nScoped UX.\n\n## KNOWLEDGE\n- **D1**: Uses baseline.\n\n'
+            f'## EVIDENCE\n- {linked} — promoted reference.\n',
+            encoding='utf-8',
+        )
+        m.reconcile(self.root, write=True)
+        _, graphs, orphans = m.scan_domain(self.root)
+        self.assertEqual([orphan], orphans)
+        # DESIGN-pages.md (single scope) goes to Scope Graph, not Macro Graph.
+        macro_ids = {n['id'] for n in graphs['.graph.json']['nodes']}
+        pages_ids = {n['ref'] for n in graphs['02-processes/pages/.graph.json']['nodes']}
+        self.assertNotIn('ux:design-pages', macro_ids)
+        self.assertIn('ux:design-pages', pages_ids)
+
+        proc = subprocess.run(
+            [sys.executable, str(Path(__file__).parents[1] / 'scripts/memory_graph.py'), str(self.root), '--check'],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(0, proc.returncode)
+        payload = json.loads(proc.stdout)
+        self.assertEqual([orphan], payload['orphan_prototypes'])
+
 
 if __name__ == '__main__': unittest.main()
