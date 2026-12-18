@@ -89,6 +89,8 @@ Archived initiatives are omitted from the default `changes.archived` list. The r
 
 ### Operations & `memory_graph.py` CLI
 
+To add history to a retained packet, repeat its scope or change lookup with `--history-only <context_fingerprint>`. A matching context returns just the archive update and identifiers. A missing or stale fingerprint returns the complete packet with history. See [incremental history](../../skills/business-memory/references/INDEX-RULES.md#incremental-history).
+
 | Operation | Access | Purpose |
 | --- | --- | --- |
 | `setup` | Write | Inventory existing material and initialize `00`–`05` + root orientation. |

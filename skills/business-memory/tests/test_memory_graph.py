@@ -543,6 +543,38 @@ class GraphTests(unittest.TestCase):
         self.assertEqual([], m.find_plan(self.root, ['refund', 'checkout'])['matches'])
         with self.assertRaisesRegex(ValueError, 'Empty'): m.find_plan(self.root, [' '])
 
+    def test_history_only_reconstructs_full_packet_and_reloads_after_peer_edit(self):
+        self.rule(routing={'payment': {'read': 'must'}})
+        self.change()
+        peer = self.change_at('00-project-status/changes/peer.md', 'change:peer')
+        original = m.change_plan(self.root, 'change:refund')
+        token = original['context_fingerprint']
+        self.change_at('00-project-status/changes/archived/past.md', 'change:past', state='delivered')
+        delta = m.change_plan(self.root, 'change:refund', history_only=token)
+        self.assertEqual('history', delta['mode'])
+        self.assertEqual(1, delta['changes']['archived_total'])
+        original['changes'].update(delta['changes'])
+        self.assertEqual(m.change_plan(self.root, 'change:refund', history=True), original)
+        peer.write_text(peer.read_text(encoding='utf-8') + 'New evidence.\n', encoding='utf-8')
+        refreshed = m.change_plan(self.root, 'change:refund', history_only=token)
+        self.assertEqual(original['baseline_fingerprint'], refreshed['baseline_fingerprint'])
+        self.assertNotEqual(token, refreshed['context_fingerprint'])
+        self.assertEqual(m.change_plan(self.root, 'change:refund', history=True), refreshed)
+
+    def test_history_only_scope_cli_requires_matching_context(self):
+        self.rule()
+        cmd = [sys.executable, '-B', spec.origin, '.', '--retrieve', '--scope', 'payment']
+        def query(*args):
+            return json.loads(subprocess.check_output(cmd + list(args), cwd=self.root))
+        packet = query()
+        token = packet['context_fingerprint']
+        self.assertEqual('history', query('--history-only', token)['mode'])
+        self.assertEqual(query('--history'), query('--history-only'))
+        self.assertEqual(query('--history'), query('--history-only', 'invalid'))
+        self.assertEqual('retrieve', query('--scope', 'order', '--history-only', token)['mode'])
+        self.assertEqual(2, subprocess.run(cmd + ['--history', '--history-only', token],
+                                          cwd=self.root, capture_output=True).returncode)
+
     def test_archive_growth_only_changes_default_scope_and_resume_counts(self):
         self.rule(routing={'payment': {'read': 'must'}})
         self.change()

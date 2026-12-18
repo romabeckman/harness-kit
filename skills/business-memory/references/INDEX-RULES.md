@@ -15,7 +15,7 @@ Run relative to the `business-memory` skill directory (Python 3.9+ standard libr
 | `python scripts/memory_graph.py <domain-root> --write [--change <change-id>] [--expect <id>=<fingerprint>...] [--prune]` | Authorized index generation followed by `--check`. Passing `--change <change-id>` on `--write` or `--check` additionally verifies live `Baseline snapshots` and 16-hex `Last reconciled revision` parity when the change records `M09` / `Handoff: completed`. |
 | `python scripts/memory_graph.py <domain-root> --check [--change <change-id>] [--expect <id>=<fingerprint>...]` | Read-only structural validation. |
 
-- **Valid flags (strictly):** `--check`, `--write`, `--prune`, `--retrieve`, `--scope`, `--change`, `--impact`, `--history`, `--expect`, `--find`.
+- **Valid flags (strictly):** `--check`, `--write`, `--prune`, `--retrieve`, `--scope`, `--change`, `--impact`, `--history`, `--history-only`, `--expect`, `--find`.
 - **Optimistic concurrency:** `--expect <record-id>=<16-hex-fingerprint>` (repeatable on `--check`, `--write`, `--retrieve`) verifies normalized LF content fingerprints before reading or publishing indexes.
 - **Validation & locking:** Every mode validates source Markdown budgets, `UPSTREAM CHECKPOINT` contracts, and canonical metadata. `--check`, `--retrieve`, and `--find` never write, require no locks, and emit compact JSON. `--write` uses cross-platform file locking (`fcntl` on POSIX, `msvcrt` on Windows). Persisted `.graph.json` v1 schemas never copy `knowledge`, `fingerprint`, or full `upstream` state.
 
@@ -58,6 +58,17 @@ Derive document links only from typed `memory.edges` to non-change records. Leav
 ## Retrieval and digest
 
 **Exact path first.** If scope is unknown, run `--retrieve` without `--scope` (catalog: orientation, strategy/glossary guardrails, per-scope counts, unrouted domain-wide titles) or `--find <term>` — never load the macro graph or every scope. Otherwise run `--retrieve --scope <scope>` in one pass. Never substitute recursive directory listing (`rglob`, `Get-ChildItem -Recurse`) for graph retrieval.
+
+### Incremental history
+
+When the original scope or change packet is still available, repeat its selectors with `--history-only <context_fingerprint>`. Use the 16-hex value from that packet. After context loss or on a fresh session use `--history`. These options are mutually exclusive.
+
+| Response mode | Action |
+| --- | --- |
+| `history` | Match the retained context fingerprint. Replace both `changes.archived` and `changes.archived_total` with the returned values, including empty results. Retain all other fields. |
+| `retrieve` or `change` | Replace the whole packet and reconcile again. Missing or mismatched context returns the full history lookup. |
+
+The context fingerprint covers reused packet fields and local record revisions. Archive lists and counts refresh on each request. Keep per-record `--expect` checks for writes. Verify remote evidence separately.
 
 ### Read temperature
 
