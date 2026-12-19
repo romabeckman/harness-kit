@@ -9,6 +9,9 @@ import { buildDocsOrientationSection, inlineOrReference } from '../utils/PromptH
 import { loadPrompt } from '../utils/PromptTemplate'
 
 const SCOPE_PLACEHOLDER = '<!-- ORIGINAL_SCOPE -->'
+const SCOPE_HEADER_PATTERN = new RegExp(
+  `^(# [^\\r\\n]+\\r?\\n(?:[ \\t]*\\r?\\n)*)[ \\t]*${SCOPE_PLACEHOLDER}[ \\t]*(?=\\r?\\n)`,
+)
 
 export class RefinementDraftService {
   private readonly aligner = new PbbEvidenceAligner()
@@ -104,16 +107,19 @@ export class RefinementDraftService {
   private insertScope(content: string, scope: string): string {
     const longestFence = Math.max(2, ...(scope.match(/`+/g) ?? []).map(run => run.length))
     const fence = '`'.repeat(longestFence + 1)
-    return content.replace(SCOPE_PLACEHOLDER, () => `\nOriginal scope:\n\n${fence}\n${scope}\n${fence}`)
+    return content.replace(SCOPE_HEADER_PATTERN, (_header, title: string) =>
+      `${title}\nOriginal scope:\n\n${fence}\n${scope}\n${fence}`,
+    )
   }
 
   private readDraft(path: string, evidence: RefinementEvidence[]): { content: string; issues: string[] } | undefined {
     if (!existsSync(path)) return undefined
     try {
-      const content = this.aligner.align(readFileSync(path, 'utf8'), evidence)
+      const markdown = readFileSync(path, 'utf8').replace(/^\uFEFF/, '')
+      const content = this.aligner.align(markdown, evidence)
       const issues = validatePbbContract(content, evidence)
       const placeholders = content.match(new RegExp(SCOPE_PLACEHOLDER, 'g')) ?? []
-      if (placeholders.length !== 1 || !new RegExp(`^# [^\\r\\n]+\\r?\\n\\s*${SCOPE_PLACEHOLDER}\\s*\\r?\\n`, 'm').test(content)) {
+      if (placeholders.length !== 1 || !SCOPE_HEADER_PATTERN.test(content)) {
         issues.push(`Place exactly one ${SCOPE_PLACEHOLDER} placeholder on its own line immediately after the title.`)
       }
       return { content, issues }

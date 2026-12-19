@@ -121,6 +121,30 @@ describe('refinement publication', () => {
     expect(output).not.toContain('<!-- ORIGINAL_SCOPE -->')
   })
 
+  it('publishes a draft with a UTF-8 BOM and an indented placeholder after its title', async () => {
+    vi.mocked(input).mockResolvedValue('')
+    const context = createContext(prompt =>
+      '\uFEFF' + refinementForPrompt(prompt).replace('<!-- ORIGINAL_SCOPE -->', '  <!-- ORIGINAL_SCOPE -->  '),
+    )
+    context.fsm.ensureProductFiles()
+
+    await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
+
+    expect(context.fsm.loadBootstrapConfig().pbbPath).toBeDefined()
+    expect(context.fsm.loadRefinement()).toMatch(/^# [^\n]+\n+Original scope:\n\n```\nScope\n```\n/)
+  })
+
+  it('rejects a scope placeholder under a later H1 and falls back to the original scope', async () => {
+    vi.mocked(input).mockResolvedValue('')
+    const context = createContext(prompt => '# Preamble\n\n' + refinementForPrompt(prompt))
+    context.fsm.ensureProductFiles()
+
+    await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
+
+    expect(context.fsm.loadBootstrapConfig().pbbPath).toBeUndefined()
+    expect(context.fsm.loadRefinement()).toContain('## Scope\n\nScope')
+  })
+
   it('rejects missing or duplicated scope placeholders and falls back to the original scope', async () => {
     vi.mocked(input).mockResolvedValue('')
     for (const replacement of ['', '<!-- ORIGINAL_SCOPE -->\n<!-- ORIGINAL_SCOPE -->']) {
