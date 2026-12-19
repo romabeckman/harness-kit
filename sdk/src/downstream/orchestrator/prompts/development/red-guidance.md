@@ -3,6 +3,8 @@ Implement the assigned tasks from 003/004, including provisional technical or pr
 
 When the plan specifies a runnable user-facing flow, implement it through its normal entrypoint and verify the observable result. Setup, specifications, and TDD reports alone do not satisfy a task whose acceptance requires runtime behavior.
 
+When the owning 003 contains UX Reference Files, apply the Implementation step in `scope-refinement` reference `references/frontend-ux-traceability.md`. Use the referenced prototype to implement and verify the mapped 004 scenarios.
+
 If any assigned work remains incomplete, set `"status": "FAILED"` in the existing TDD report and identify the affected tasks and cause in the handoff. Record actual test counts. Report a guidance-level `needs_refinement` decision in `orientation_use` only when it came from published guidance.
 </autonomous_implementation>
 

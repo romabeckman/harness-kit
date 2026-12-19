@@ -98,7 +98,9 @@ IF empty → ${rules} = "No additional rules provided"
 
 ## Shared Project Orientation — Load Once
 
-Upstream `business-memory` is **strictly optional**—`scope-refinement` runs standalone on any single or multi-project workspace without `business-memory`. If neither a `business-memory retrieve` packet nor an authorized domain-repository root is explicitly supplied, skip upstream domain loading completely (do not prompt for one, search parent directories, or treat its absence as a gap; leave `vision_guardrails: null`, `upstream_rules: []`, `ux_baseline: null` and proceed directly to project orientation below).
+Upstream `business-memory` is optional. If the caller supplies no retrieval packet, authorized domain root, or explicit local change file, skip upstream domain loading. Do not search parent directories. Leave `vision_guardrails: null` and `upstream_rules: []`. Leave `ux_baseline: null` unless the caller supplies a standalone UX source.
+
+For an explicit local change file supplied in `${scope}`, read the file and its applicable references. Apply the handoff gates below when a formal handoff packet is supplied. For frontend scope, resolve and retain verified UX sources in `${orientation}.ux_baseline` through [Source intake](references/frontend-ux-traceability.md#source-intake), including when the source is supplied directly.
 
 When upstream `business-memory` **is** explicitly supplied, load it before Phase 1:
 
@@ -131,7 +133,7 @@ Load project orientation once for each `${projectPaths}` entry:
    - Evaluate `related_docs.optional[].description` against `${scope}`, `${domain}`, and `${rules}`.
    - Read only optional documents whose condition applies.
 4. For selected feature nodes, extract only frontmatter and top `graph` block.
-5. Build `${orientation}` with per-project `stack`, project path, digest summary, selected nodes, required documents, selected optional documents, document paths, selected feature micrographs, plus `vision_guardrails`, `upstream_rules`, and `ux_baseline` when upstream `business-memory` was supplied. Flag any material conflict with the requested scope for the refinement interview.
+5. Build `${orientation}` with per-project `stack`, project path, digest summary, selected nodes, required documents, selected optional documents, document paths, and selected feature micrographs. Preserve the upstream fields resolved above. Flag any material conflict with the requested scope for the refinement interview.
 6. Validate routed paths before Phases 3–4. Mark stale paths in `${orientation}`; do not create another routing artifact.
 
 Pass `${orientation}` to every phase agent. Agents must not reread global indexes when valid orientation is supplied. If orientation is absent, invalid, or stale, agents use their documented fallback.
@@ -239,7 +241,7 @@ AUTONOMOUS  → DO NOT PAUSE. Proceed immediately to Phase 3.
 
 <phase id="3" name="Tactical Design — Solution Space">
 
-**Invoke skill:** `scope-refinement/agents/03-tactical-design`. For in-scope frontend UX, pass the source and review scope from the [frontend UX contract](references/frontend-ux-traceability.md).
+**Invoke skill:** `scope-refinement/agents/03-tactical-design`. For in-scope frontend UX, pass the verified attachment README and entrypoint resolved by [Source intake](references/frontend-ux-traceability.md#source-intake), with their review scope and recorded gaps.
 
 ```
 inputs: ${refinedScope}, ${refinementAnswers}, ${projectPaths}, ${domain}, ${rules}, ${orientation}

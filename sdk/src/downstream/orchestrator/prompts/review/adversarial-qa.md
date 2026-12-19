@@ -62,6 +62,7 @@ After forming your independent verdict, you may include an optional `learning_ev
 </expected_output>
 
 <spec_sources>
+- For frontend specifications with UX Reference Files, apply the Review step in the `scope-refinement` reference `references/frontend-ux-traceability.md`. Use the prototype and the mapped 004 scenarios to verify the rendered flow through its normal entrypoint.
 - Inspect `Modified files` in `<tdd_summary>` first; use `git status -s` as a supplementary check (ignoring workflow state files like `REWORK-LOG.md` or `BACKLOG.md`).
 {{*tddSummary}}
 {{*specificationProvenance}}

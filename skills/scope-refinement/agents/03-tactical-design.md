@@ -180,6 +180,8 @@ For each project in ${projectPaths}, write the refinement record, then execute s
 <section id="6" name="Ordered Development Tasks">
   Produce a sequentially ordered task list as a **JSON array** inside a fenced code block.
 
+  **Task admission:** The SDK imports every task object in the array. Include only tasks that can execute against the available inputs, with dependencies satisfied by the current baseline or earlier admitted tasks. Record blocked work in a separate Markdown **Blocked Work** section before Section 6, with its prerequisite and affected outcome. Omit blocked tasks and tasks that depend on them from the array. When no work can start, emit an empty array. A `status` label does not prevent import.
+
   **Granularity rule:** each task must be implementable in a single working session (≈ 2–4h).
   If a task would exceed that, split it. If two tasks are too small to justify isolation, merge them.
 
