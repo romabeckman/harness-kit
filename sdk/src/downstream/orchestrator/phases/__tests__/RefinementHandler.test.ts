@@ -128,6 +128,7 @@ describe('RefinementHandler', () => {
     const questionsPrompt = mockContext.invokeAgent.mock.calls[0][0].prompt as string
     expect(questionsPrompt).toContain('Create `QUESTIONS.json` at the exact path in <output_path>')
     expect(questionsPrompt).toContain('Ask 0-12 questions')
+    expect(questionsPrompt).toContain('The SDK question array is the final output contract')
     expect(questionsPrompt).toContain('<skill_context>')
     expect(questionsPrompt).toContain('harness-kit:pbb-design')
     expect(questionsPrompt).toContain('CRITICAL: Do not narrate progress or emit interim status updates.')
@@ -138,6 +139,7 @@ describe('RefinementHandler', () => {
     expect(consolidationPrompt).not.toContain('<output_file>')
     expect(consolidationPrompt).not.toContain(reservedPackage.entryPath)
     expect(consolidationPrompt).toContain('Use the reserved directory unchanged')
+    expect(consolidationPrompt).toContain('Validate the complete package before returning')
     expect(consolidationPrompt).toContain('companion documents')
     expect(consolidationPrompt).toContain('`ui-prototype/`')
     expect(consolidationPrompt).toContain('<skill_context>')

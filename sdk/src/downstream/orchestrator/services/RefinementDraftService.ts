@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import type { PbbPackage } from '../../../infrastructure/file-state/FileStateManager'
 import type { Reviewontext } from '../phases/AbstractPhaseHandler'
 import { PbbEvidenceAligner } from '../utils/PbbEvidenceAligner'
@@ -118,6 +118,7 @@ export class RefinementDraftService {
       const markdown = readFileSync(path, 'utf8').replace(/^\uFEFF/, '')
       const content = this.aligner.align(markdown, evidence)
       const issues = validatePbbContract(content, evidence)
+      issues.push(...this.validatePackageLinks(dirname(path), content))
       const placeholders = content.match(new RegExp(SCOPE_PLACEHOLDER, 'g')) ?? []
       if (placeholders.length !== 1 || !SCOPE_HEADER_PATTERN.test(content)) {
         issues.push(`Place exactly one ${SCOPE_PLACEHOLDER} placeholder on its own line immediately after the title.`)
@@ -126,5 +127,35 @@ export class RefinementDraftService {
     } catch {
       return { content: '', issues: ['Check the full draft against the PBB contract and recorded evidence.'] }
     }
+  }
+
+  private validatePackageLinks(root: string, entry: string): string[] {
+    const issues: string[] = []
+    const visit = (directory: string): void => {
+      for (const item of readdirSync(directory, { withFileTypes: true })) {
+        const path = join(directory, item.name)
+        if (item.isDirectory()) { visit(path); continue }
+        if (!item.isFile() || !/\.(md|html|css|svg)$/i.test(item.name)) continue
+        const raw = path === join(root, 'PBB.md') ? entry : readFileSync(path, 'utf8')
+        const content = raw.replace(/^```[^\n]*\n[\s\S]*?^```[ \t]*$/gm, '')
+        const links = content.matchAll(/(?:\]\(|\b(?:src|href)\s*=\s*["']|url\(["']?)([^"'\s)]+)(?:["']?\))?/gi)
+        for (const match of links) {
+          const target = match[1]
+          if (/^(?:#|\/\/|[a-z][a-z\d+.-]*:)/i.test(target)) continue
+          try {
+            const decoded = decodeURIComponent(target.split(/[?#]/, 1)[0])
+            const resolved = resolve(dirname(path), decoded)
+            const local = relative(root, resolved)
+            if (local === '..' || local.startsWith('..' + sep) || !existsSync(resolved)) {
+              issues.push(`Invalid package link in ${relative(root, path)}: ${target}`)
+            }
+          } catch {
+            issues.push(`Invalid package link in ${relative(root, path)}: ${target}`)
+          }
+        }
+      }
+    }
+    visit(root)
+    return issues
   }
 }

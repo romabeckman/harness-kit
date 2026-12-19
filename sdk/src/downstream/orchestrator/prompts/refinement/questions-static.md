@@ -3,6 +3,9 @@ Invoke the `harness-kit:pbb-design` skill before starting.
 Mode: autonomous question discovery; the handler collects human answers.
 For this pass, follow the JSON question contract below instead of producing
 the final PBB document.
+The SDK question array is the final output contract for this invocation.
+Use shared phase results internally and map them to the array below. Do not
+write a phase envelope or PBB package to the questions file.
 </skill_context>
 
 <objective>

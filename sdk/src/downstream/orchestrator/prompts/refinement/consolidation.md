@@ -12,6 +12,11 @@ Index all companion documents and generated prototype READMEs from `PBB.md`.
 Omit the documents from your response. The SDK validates `PBB.md` in place,
 inserts the original scope, and records the entry path in `BOOTSTRAP-CONFIG.json`.
 Do not write outside the reserved package or to `BOOTSTRAP-CONFIG.json`.
+Validate the complete package before returning using the loaded PBB publication
+gate. Check that indexed companions and prototype entries exist, that their
+relative links and required assets resolve, and that the original-scope
+placeholder remains intact. Correct package-local issues in place. If an issue
+cannot be resolved, report the affected path and preserve the evidence.
 </skill_context>
 
 <objective>

@@ -46,6 +46,17 @@ function createContext(refinement: (prompt: string) => string = refinementForPro
 }
 
 describe('refinement publication', () => {
+  it('rejects a package with a missing companion and keeps the fallback after correction', async () => {
+    vi.mocked(input).mockResolvedValue('')
+    const context = createContext(prompt => refinementForPrompt(prompt).replace(
+      '## 2. Problems', '**Index**\n- [Context](context.md)\n\n## 2. Problems',
+    ))
+    await new RefinementHandler().handle(Phase.REFINEMENT, context as never)
+    expect(context.invokeAgent.mock.calls.filter(([args]) => args.phaseKey === 'refinement_consolidation')).toHaveLength(2)
+    expect(context.fsm.existBootstrapConfig()).toBe(false)
+    expect(context.fsm.loadRefinement()).toContain('## Business answers')
+  })
+
   it('publishes the PBB at a generated unique-id path (max 20 chars) and resolves it from persisted bootstrap state on resume', async () => {
     vi.mocked(input).mockResolvedValue('')
     const context = createContext()
