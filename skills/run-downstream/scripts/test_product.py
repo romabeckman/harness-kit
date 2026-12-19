@@ -7,6 +7,7 @@ import unittest
 
 SCRIPT = Path(__file__).with_name("product.py")
 CONFIG_SCRIPT = SCRIPT.with_name("bootstrap_config.py")
+WORKSPACE_SCRIPT = SCRIPT.with_name("workspace.py")
 
 
 class ProductTest(unittest.TestCase):
@@ -124,6 +125,40 @@ class ProductTest(unittest.TestCase):
         self.assertEqual(saved["steeringRules"]["review"], ["Use evidence"])
         self.assertEqual(saved["steeringRules"]["planning"], [])
         self.assertEqual(saved["custom"], {"keep": True})
+
+    def test_blocks_memory_destinations_and_allows_sibling_software(self):
+        memory = self.root / "memory"
+        status = memory / "00-project-status"
+        status.mkdir(parents=True)
+        (memory / ".digest.md").touch()
+        (status / "overview.md").touch()
+        app = self.root / "app"
+
+        def run(script, *args):
+            return subprocess.run([sys.executable, "-B", str(script), *map(str, args)],
+                                  capture_output=True, text=True, encoding="utf-8")
+
+        result = run(WORKSPACE_SCRIPT, "--state-root", app, "--project-path", app)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["projectPaths"], [str(app.resolve())])
+        for state, projects in ((memory, [app]), (app, [app, memory / "src"])):
+            with self.subTest(state=state, projects=projects):
+                project_args = [arg for project in projects for arg in ("--project-path", project)]
+                result = run(WORKSPACE_SCRIPT, "--state-root", state, *project_args)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("authorize a separate software directory", result.stderr)
+
+        for script in (SCRIPT, CONFIG_SCRIPT):
+            result = run(script, "--project", memory / "src", "init")
+            self.assertEqual(result.returncode, 1)
+        self.assertFalse((memory / "src").exists())
+        self.assertFalse(app.exists())
+
+        self.run_cli("init", script=CONFIG_SCRIPT)
+        config_path = self.product / "BOOTSTRAP-CONFIG.json"
+        before = config_path.read_bytes()
+        self.run_cli("set", "--project-path", "memory/src", success=False, script=CONFIG_SCRIPT)
+        self.assertEqual(config_path.read_bytes(), before)
 
 
 if __name__ == "__main__":

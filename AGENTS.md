@@ -124,4 +124,5 @@ Before adding or modifying any file in `skills/` or `agents/`:
 - [ ] **Clear boundaries:** Agent files delegate *how* to skills; skill files do not hardcode unrelated agent personas.
 - [ ] **Selective reading:** Context instructions use `.digest.md` / `.graph.json` / targeted paths rather than broad scans.
 - [ ] **Explicit failure & output paths:** Every branch has a defined fallback, and output format is unambiguous.
+- [ ] **Script tests:** Every new or modified skill script is covered by at least one automated test file. Add a test file or extend the skill's existing tests. Prefer TDD: write the test first, verify that it fails for the expected reason, then implement the behavior. Run the relevant tests before completing the change.
 - [ ] **Manifests updated (if adding new):** Registered new skills/agents in `plugin.json`, `gemini-extension.json`, and `GEMINI.md` as needed.

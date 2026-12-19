@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 
 from product import feature_record, init, write
+from workspace import validate_workspace
 
 CONFIG = "BOOTSTRAP-CONFIG.json"
 PHASES = ("BOOTSTRAP", "PHASE_A", "PHASE_B", "PHASE_C", "PHASE_D", "PHASE_E", "DEPLOY", "HALTED")
@@ -52,8 +53,6 @@ def update(product, config, args):
         changed["activeFeatureId"] = args.active
     if args.clear_active:
         changed["activeFeatureId"] = None
-    if args.project_path and any(not path.strip() for path in args.project_path):
-        raise ValueError("Project paths must be nonempty")
     config.update(changed)
     if args.max_reworks is not None or args.user_provided is not None:
         criteria = object_field(config, "completionCriteria")
@@ -97,8 +96,12 @@ def main():
     active.add_argument("--active", metavar="FEATURE_ID")
     active.add_argument("--clear-active", action="store_true")
     args = parser.parse_args()
-    product = args.project.resolve() / "docs" / "product"
     try:
+        project_paths = getattr(args, "project_path", None) or []
+        if any(not path.strip() for path in project_paths):
+            raise ValueError("Project paths must be nonempty")
+        state = validate_workspace(args.project, [args.project / path for path in project_paths])
+        product = Path(state["stateRoot"]) / "docs" / "product"
         if args.command == "init":
             result = init(product, (CONFIG,))
         else:
@@ -107,7 +110,7 @@ def main():
                 result = update(product, result, args)
         print(json.dumps(result, indent=2))
         return 0
-    except (OSError, ValueError) as exc:
+    except (OSError, RuntimeError, ValueError) as exc:
         print(f"bootstrap_config: {exc}", file=sys.stderr)
         return 1
 

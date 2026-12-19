@@ -7,9 +7,9 @@ description: Sovereign loop manager. Handles file initialization, feature lifecy
 
 ## ⚠️ Step 0 — Initial Input Gate (ONLY permitted pause window)
 
-**Step 0a — Action selection.** Check whether `docs/product/BACKLOG.md` already exists:
+**Step 0a - Action selection.** Inspect `docs/product/BACKLOG.md` only under the proposed state root. Use [Development workspace](references/development-workspace.md) to identify that root and reject a `business-memory` destination before selecting an action:
 
-- **No existing `docs/product/BACKLOG.md` AND scope/`change:<id>`/upstream transition already supplied:** Skip the `resume` vs `reset` prompt, treat as a clean start (`reset`-equivalent without deleting anything), and proceed **directly** into `BOOTSTRAP` autonomously without pausing.
+- **No existing `docs/product/BACKLOG.md` AND scope/`change:<id>`/upstream transition already supplied:** Skip the `resume` vs `reset` prompt and treat as a clean start without deleting anything. Continue to Step 0c.
 - **Existing `docs/product/BACKLOG.md` (or no scope supplied yet):** ASK the user ONCE with the following options (unless `resume` or `reset` was already stated) and HALT until answered:
 
 > **What would you like to do?**
@@ -27,6 +27,8 @@ description: Sovereign loop manager. Handles file initialization, feature lifecy
 Store the supplied input as `${scope}`. Read any supplied scope document under
 `docs/product/` before resetting that directory.
 
+**Step 0c - Workspace gate.** Apply [Development workspace](references/development-workspace.md) to the state root and all `${projectPaths}`, including saved paths on resume. HALT on failure before any write, reset, or delegation.
+
 ```
 IF user answered "resume" in Step 0a:
     → SKIP BOOTSTRAP. Apply re-entry rule from Orchestration Loop State Transition Table.
@@ -36,7 +38,7 @@ IF user answered "reset" in Step 0a:
     → Use ${scope} collected in Step 0b. Proceed to BOOTSTRAP.
 ```
 
-**Once Step 0 and any missing Bootstrap inputs are resolved — for the entire session:**
+**Once Step 0 and any missing Bootstrap inputs are resolved - for the entire session:**
 
 - NEVER stop, ask questions, request confirmations, or pause
 - Execute BOOTSTRAP → optional REFINEMENT → PLANNING → DEVELOPMENT → REVIEW → TRANSITION → MEMORY → DEPLOY **atomically**
@@ -89,8 +91,6 @@ If a configuration already exists, run `BOOTSTRAP show` to read the saved values
 
 ```
 IF BACKLOG.md missing or empty AND scope missing → ASK once for scope (`change:<id>`, path to `00-project-status/changes/<id>.md`, or PRD/scope description). Store as ${scope}.
-IF project paths unknown        → ASK for local paths of all involved projects. Store as ${projectPaths}.
-
 Thresholds (${scoreThresholdTL} and ${scoreThresholdAdv}) and ${maxReworks} are loaded from BOOTSTRAP-CONFIG.json (default 0.70 and 2, respectively).
 ```
 
@@ -120,7 +120,7 @@ For unmarked scope, use the existing synthesis.
    - If `${scope}` is a path to `.../00-project-status/changes/<file>.md`, derive `<domain-root>` (3 directory levels up) and read the `id` from the fenced `memory` JSON block.
    - If `${scope}` is a `change:<id>` (or bare change ID) without a path, resolve `<domain-root>` from context (asking once only if `<domain-root>` is unknown).
    - Run `python "<business-memory-skill-dir>/scripts/memory_graph.py" "<domain-root>" --retrieve --change <change-id>` read-only to load `global_guardrails`, `must_read`, rules, requirements, capabilities, and any persisted prototypes under `03-product/design/prototypes/<change-id>/`.
-   - **Direct operator call = explicit authorization:** When the operator invokes `run-downstream` directly and supplies a `change:<id>` or change file path (either upfront or in Step 0b), treat that instruction as explicit operator authorization to develop that change—even if `UPSTREAM CHECKPOINT` is incomplete.
+   - **Direct operator call authorizes the change scope:** When the operator invokes `run-downstream` directly and supplies a `change:<id>` or change file path (either upfront or in Step 0b), treat that instruction as explicit operator authorization to develop that change even if `UPSTREAM CHECKPOINT` is incomplete. Destination authorization comes from Step 0c.
 
 1. **Formal handoff vs. operator-authorized partial start:**
    - *Standard formal handoff:* The package carries `PBB-Contract: 2`, is readable at the pinned revision (or at the local `unpinned:` path when `Handoff authorization` explicitly authorizes `local_only` single-workspace intake), and every selected `pbb:<pbb-id>:PBIxx` exists with `Refinement state: ready_for_refinement`. Verify via `--retrieve --change <change-id>` that `reconciliation.handoff_stale: false`, `drifted_records`, `added_scope_records`, and `domain_claim_conflicts` are empty, and `UPSTREAM CHECKPOINT` records `Handoff: completed` with target `run-downstream` (or authorized `local_only` single-workspace intake with no `blocked`/`stale` phases).
