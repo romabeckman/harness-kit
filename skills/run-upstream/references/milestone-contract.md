@@ -19,7 +19,7 @@ Milestones are review checkpoints, not linear maturity locks. They may occur out
 
 ## Additional checkpoint triggers
 
-Write an incremental checkpoint update (incrementing `Checkpoint revision`) whenever any of these events occurs—do **not** persist every chat turn or internal chain-of-thought:
+Request one incremental checkpoint from business-memory whenever any of these events occurs—do **not** persist every chat turn or internal chain-of-thought:
 
 1. Material human decision accepted, replaced, or reversed.
 2. Scope boundary expansion, reduction, or split across changes.
@@ -36,10 +36,8 @@ Never conflate checkpointing, consolidation, and repository synchronization:
 
 | Operation | Scope & authority | Failure / partial rule |
 | --- | --- | --- |
-| **1. Checkpoint** | Writes working continuity (`## UPSTREAM CHECKPOINT`, `## CURRENT STATE`, `## NEXT ACTION`, `## BLOCKERS`, `## EVIDENCE`, `## HISTORY`) in the `change` record, including unconfirmed hypotheses and open conflicts. | Must be written even when domain consolidation is blocked (`Consolidation: conflict_blocked` or `pending`). |
-| **2. Consolidation** | Promotes only grounded, human-authorized durable business knowledge to canonical `01`–`05` records via `business-memory` rules, marking incoming non-operational clauses `[Pending delivery: change:<id>]`. | Never promote model suggestions, exploratory prototypes, or unapproved proposals as effective rules. If consolidation fails, set `Consolidation: failed` and keep the pending action visible. |
-| **3. Synchronization** | Publishes local commits/pushes to shared remotes strictly per user VCS authorization. | Local file writes are not automatically shared. If remote sync is unauthorized or fails, set `Sync: local_only` or `failed`; never present the checkpoint as fully shared when essential working artifacts remain `local_only`. |
+| **Checkpoint** | business-memory publishes the [milestone delta](memory-integration.md) once. | Preserve unresolved decisions and blockers even when consolidation fails. |
+| **Consolidation** | business-memory applies its [authority and ownership rules](../../business-memory/references/CONSOLIDATION-RULES.md). | Only approved durable knowledge becomes binding. |
+| **Synchronization** | business-memory reports publication status within explicit VCS authorization. | Treat local revisions as local. |
 
-### Read-only fallback
-
-Request scoped write authorization during `00 — Bootstrap`. If the operator declines or restricts writes, run facilitation in **read-only mode**: present synthesis and recommended checkpoint diffs in chat, run only `--retrieve` / `--find` / `--check`, and state explicitly at every pause that **no changes were persisted to `business-repository`**.
+In read-only sessions present the proposed delta and state that it was not persisted.

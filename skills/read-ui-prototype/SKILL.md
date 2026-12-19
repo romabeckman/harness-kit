@@ -9,7 +9,7 @@ description: Extract a frontend specification from UI prototypes, frames, images
 
 ## Execution mode
 
-Use **Autonomous** when the caller runs autonomously or the requester explicitly selects it. Inherit this setting through nested calls. Otherwise use **Interactive** (default). A skill invocation alone does not imply autonomy.
+Use **Autonomous** when the caller runs autonomously or the requester explicitly selects it. Inherit this setting through nested calls. Otherwise use **Interactive** (default). A skill invocation alone does not imply autonomy. With explicit `invocation=Orchestrated`, route any interactive question to the caller for relay and preserve the reader output contract. Standalone is the default.
 
 ## Role
 

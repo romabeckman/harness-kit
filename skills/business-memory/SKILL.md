@@ -7,6 +7,10 @@ description: Maintains an independent, versioned business-domain memory across p
 
 Maintain persistent upstream business and product memory in a dedicated domain repository (`00`–`05`), never inside a software project's `docs/` tree. Preserve durable domain knowledge, living capability evolution, intended changes, verified implementation, and delivery as distinct facts. Working artifacts live under project `docs/`. Business Design attachments preserve selected upstream packages inside the domain repository. `project-memory` owns downstream technical knowledge.
 
+## Invocation
+
+Standalone is the default. In `invocation=Orchestrated`, the caller owns participant interaction and phase decisions. Return unresolved role, mapping, permission and evidence questions to the caller. Use the [publication contract](references/CONSOLIDATION-RULES.md#import-a-working-package) for checkpoint and attachment operations. Read-only operations retain their own output contracts.
+
 ## Input and boundaries
 
 - **REQUIRED:** Resolve an explicit or unambiguous business repository root, operation, scope, authorized writes, and source repositories first.

@@ -7,6 +7,14 @@ description: Generate a low-, medium-, or high-fidelity local UI prototype, from
 
 Choose one mode per request: **generate** a local prototype and its structural README for review or **read** an existing interface into a frontend specification. The read-only `read-ui-prototype` skill remains available directly.
 
+## Orchestrated generation
+
+Standalone is the default. With explicit `invocation=Orchestrated`, forward that setting and the interaction mode to the reader. Route unresolved questions through the caller. For generation return only this JSON with string arrays and null for missing scalars. Do NOT output conversational text.
+
+```json
+{"status":"COMPLETED|BLOCKED|FAILED","entry":null,"readme":null,"fidelity":null,"behavior":null,"implementation_fidelity":null,"review_status":null,"affected_ids":[],"omissions":[],"simulated":[],"gaps":[],"question":null}
+```
+
 ## Select the mode first
 
 Use the requester's instructions and any supplied attachments, paths, or links. A feature description explains what the UI should do; a visual source is a mockup, screen, frame, image, or a reference to one. A referenced visual source counts as supplied for routing even if it later proves inaccessible.

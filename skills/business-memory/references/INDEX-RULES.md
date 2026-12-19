@@ -103,3 +103,7 @@ For `--retrieve --scope` and `--retrieve --change`, derive `temperature: "hot" |
 For discovery edges, change isolation and Nano lookup candidates see [semantic mapping](DISCOVERY.md#mapping).
 
 For operational and historical routing of semantic documents, see [knowledge recovery](KNOWLEDGE-LIFECYCLE.md#recovery).
+
+## Business Design verification
+
+Use `--retrieve --change change:<id>` to inspect legacy locators for migration. Unscoped index checks validate the graph structure. For active publication and formal intake use `--check --change change:<id>` on the selected business-memory checkout to verify the package entry, local links, prototype ownership and review state. A legacy attachment reference requires [migration](CONSOLIDATION-RULES.md#import-a-working-package) before scoped publication. Use `--write --change change:<id>` for a scoped index refresh after checkpoint-only edits.

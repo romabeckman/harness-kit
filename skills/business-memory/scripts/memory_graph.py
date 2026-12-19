@@ -574,14 +574,9 @@ def validate_upstream_checkpoint(meta, sections):
 
     if prototype_waived:
         require(phases['prototyping'] != 'completed', 'waived Prototype cannot mark Prototyping as completed')
-    if prototype_detail and 'review_status' in prototype_detail:
-        if mp is not None and mp.group(4) is None and phases['prototyping'] == 'completed':
-            prototype_detail['review_status'] = 'reviewed'
-        if phases['prototyping'] == 'completed':
-            require(
-                prototype_detail['review_status'] != 'pending_review',
-                'Prototyping completed requires reviewed or changes_requested Prototype status, not pending_review',
-            )
+    if phases['prototyping'] == 'completed':
+        require(mp is not None and mp.group(4) == 'reviewed',
+                'Prototyping completed requires explicitly reviewed status, not pending_review or changes_requested')
 
     if meta['blocked'] or 'blocked' in phases.values():
         blocker_lines = [ln.strip() for ln in sections.get('BLOCKERS', ()) if ln.strip()]
@@ -1151,39 +1146,44 @@ def reconcile(root, write=False, prune=False, expectations=(), active_change=Non
 
     require(root.is_dir(), 'Domain root must exist')
     with publication_lock(root):
-        snapshot = {}
-        expected = build(root, snapshot)
-        if expectations or active_change:
-            exp_snap = {}
-            records, graphs = compile_domain(root, exp_snap)
-            require(snapshot == exp_snap, 'Canonical inputs changed during publication; rerun the check')
-            verify_expected_revisions(records, expectations)
-            if active_change:
-                verify_change_live_baseline(records, graphs, active_change)
-        current, changes, stale = inspect_indexes(root, expected)
-        if not changes and not (prune and stale):
-            return [], stale
-        latest = {}
-        build(root, latest)
-        require(snapshot == latest, 'Canonical inputs changed during publication; rerun the check')
-        require(current == inspect_indexes(root, expected)[0], 'Indexes changed during publication; rerun the check')
+        return publish_indexes(root, prune, expectations, active_change)
 
-        def unchanged(rel):
-            require(index_bytes(safe(root, rel)) == current[rel], f'Index changed during publication: {rel}')
 
-        for rel, target in changes.items():
-            atomic_write(safe(root, rel), target, lambda: unchanged(rel))
-        if prune:
-            for rel in stale:
-                unchanged(rel)
-                p = safe(root, rel)
-                p.unlink()
-                try:
-                    p.parent.rmdir()
-                except OSError as exc:
-                    if exc.errno not in {errno.ENOTEMPTY, errno.EEXIST}:
-                        raise
-        return list(changes), stale
+def publish_indexes(root, prune=False, expectations=(), active_change=None):
+    """Publish while the caller holds publication_lock."""
+    snapshot = {}
+    expected = build(root, snapshot)
+    if expectations or active_change:
+        exp_snap = {}
+        records, graphs = compile_domain(root, exp_snap)
+        require(snapshot == exp_snap, 'Canonical inputs changed during publication; rerun the check')
+        verify_expected_revisions(records, expectations)
+        if active_change:
+            verify_change_live_baseline(records, graphs, active_change)
+    current, changes, stale = inspect_indexes(root, expected)
+    if not changes and not (prune and stale):
+        return [], stale
+    latest = {}
+    build(root, latest)
+    require(snapshot == latest, 'Canonical inputs changed during publication; rerun the check')
+    require(current == inspect_indexes(root, expected)[0], 'Indexes changed during publication; rerun the check')
+
+    def unchanged(rel):
+        require(index_bytes(safe(root, rel)) == current[rel], f'Index changed during publication: {rel}')
+
+    for rel, target in changes.items():
+        atomic_write(safe(root, rel), target, lambda: unchanged(rel))
+    if prune:
+        for rel in stale:
+            unchanged(rel)
+            p = safe(root, rel)
+            p.unlink()
+            try:
+                p.parent.rmdir()
+            except OSError as exc:
+                if exc.errno not in {errno.ENOTEMPTY, errno.EEXIST}:
+                    raise
+    return list(changes), stale
 
 
 def main():
@@ -1248,6 +1248,9 @@ def main():
             # Compact output: LLM consumers pay for every whitespace token.
             print(json.dumps(result, ensure_ascii=False, separators=(',', ':')))
             return 0
+        if args.change:
+            from business_design import verify
+            verify(args.root.resolve(), args.change)
         changes, stale = reconcile(args.root, args.write, args.prune, args.expect, args.change)
         orphans = scan_domain(args.root)[2]
     except (ValueError, OSError) as exc:

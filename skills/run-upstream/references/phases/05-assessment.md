@@ -21,7 +21,4 @@ Evaluate Lean Inception business value, UX value/clarity, relative effort, confi
      Record functional prerequisites between slices and cross-change dependencies on `concurrent_changes`.
 2. **Resolve high-risk (`EEE` / `Low` confidence) trade-offs (one material question at a time).**
    - Recommend concrete risk-reduction actions for `Red` or oversized `EEE` slices: (a) reopen `04 — Design` (`pbb-design` `selective-review` slice) to split independent outcomes preserving retired `Origin` IDs, (b) schedule targeted validation in `07 — Prototyping`, or (c) defer/park uncertain slices outside the MVP.
-3. **Persist assessment and progressively consolidate (`M05`).**
-   - Update `change` `## CURRENT STATE` (compact assessment matrix + categorized **Business / UX / Technical** uncertainties), `## TRACEABILITY` (newly discovered dependencies), and `## BLOCKERS` (if an external dependency blocks progress).
-   - Reconcile baseline and promote human-confirmed cross-initiative risks and dependencies to `00-project-status/risks.md` and `00-project-status/dependencies.md` (`scopes: []`) linking owning `change:*` and `capability:*` IDs.
-   - Set `Assessment: completed`, `Latest milestone: M05`, increment `Checkpoint revision`, and validate via `memory_graph.py --write --expect ...` and `--check`.
+3. Request M05 with the assessment matrix, categorized uncertainties, confirmed cross-initiative risks, dependencies and blockers.

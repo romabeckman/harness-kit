@@ -27,8 +27,21 @@ Resolve locators against business-memory. Use the local exception below only whe
 ## Hard prohibitions at handoff
 
 - **Never** declare implementation readiness or `Handoff: completed` while `Consolidation` is `conflict_blocked` or `failed`, `Sync` is `failed`, `Last reconciled revision` is `none`/`unreconciled`/`provisional`, any phase is `blocked` or `stale`, essential working artifacts are `local_only` or `unavailable`, or mandatory business rules remain unknown.
-  - *Single-workspace / local-only exception:* When VCS commit/push is disabled or unauthorized in a single-workspace environment, keep `Artifact: unpinned:...`, `Artifact availability: local_only`, and `Handoff: awaiting_review` (never claim `shared`). If the operator explicitly authorizes local-workspace handoff (`Handoff authorization: authorized (<decision> — local_only accepted)`), downstream consumers may accept the local package under that explicit authorization once baseline reconciliation passes (`drifted_records: []`, `added_scope_records: []`, `domain_claim_conflicts: []`, no `blocked`/`stale` phases).
+  - *Single-workspace / local-only exception:* For a linked PBB when VCS commit/push is disabled or unauthorized in a single-workspace environment, keep `Artifact: unpinned:...`, `Artifact availability: local_only`, and `Handoff: awaiting_review` (never claim `shared`). If the operator explicitly authorizes local-workspace handoff (`Handoff authorization: authorized (<decision> — local_only accepted)`), downstream consumers may accept the local package under that explicit authorization once baseline reconciliation passes (`drifted_records: []`, `added_scope_records: []`, `domain_claim_conflicts: []`, no `blocked`/`stale` phases).
 - **Never** treat handoff gate approval as automatic downstream execution: invoke `scope-refinement`, `run-downstream`, or implementation **only** if the operator explicitly asked to continue immediately into that downstream stage; otherwise emit the verified handoff packet and stop.
-  - *Operator-authorized partial / direct `run-downstream` start:* When the operator explicitly authorizes starting `run-downstream` despite incomplete upstream elements (missing/partial `PBB.md`, `needs_clarification` PBIs, or uncompleted `UPSTREAM CHECKPOINT`), `run-downstream` initializes its state machine (`docs/product/`) from the available `business-memory` records and proceeds autonomously; operator authorization implicitly authorizes the LLM to fill remaining gaps and log those assumptions in `docs/product/DECISIONS.md` without pausing.
-- **Downstream feedback loop:** downstream refinement, validation, and delivery updates flow back into `business-memory` (`sync` / `consolidate`) against the originating `change:<id>` (or explicitly split sibling changes), preserving end-to-end traceability from discovery to delivery.
-- **Consumer intake contracts:** [scope-refinement](../../scope-refinement/SKILL.md) (`Upstream handoff intake`) and [run-downstream](../../run-downstream/SKILL.md) (`Upstream handoff intake`, `E3b`) re-verify the gate read-only, consume only `Selected PBIs`, record `change:<id>` origin, and never write `UPSTREAM CHECKPOINT`.
+- Route direct operator requests and partial starts through the [downstream intake policy](../../run-downstream/SKILL.md). A partial start leaves the upstream handoff incomplete.
+- Consumers read the selected scope and return delivery evidence through business-memory sync. Only business-memory publishes changes to the checkpoint.
+
+## Consumer eligibility
+
+For formal intake request the exact change via `--retrieve --change change:<id>` and verify the selected revision through business-memory. Require the requested target, explicit authorization and completed handoff or the authorized local exception above. Require `handoff_stale: false`, empty drift, additions and domain conflicts, and verified persistent references. For local prototypes without a PBB, use prototype availability and explicit local authorization with `Artifact: none`. Report failed gates with the affected IDs. Apply the destination matrix to the selected scope.
+
+## Orchestrated handoff
+
+After successful verification return this JSON. Use arrays of strings and null for absent locators. The verified change supplies the objective, business evidence, obligations, risks and remaining gaps. Do NOT output conversational text.
+
+```json
+{"change_id":"change:<id>","change_path":"<path>","target":"pause|scope-refinement|run-downstream|direct-development","authorization":null,"selected_pbis":[],"deferred_pbis":[],"artifact":null,"prototype":null,"domain_ids":[],"gaps":[]}
+```
+
+Use `["all"]` for full selection. Include the evidence locator for each authorized destination.

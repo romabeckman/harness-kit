@@ -41,10 +41,10 @@ Explicit dispositions: `deferred`, `cancelled`.
 When only an MVP subset of PBIs is selected for handoff while remaining PBIs stay in discovery:
 
 1. Record selected items in `- Selected PBIs: pbb:<pbb-id>:PBI01, ...` and remaining discovery items in `- Deferred PBIs: pbb:<pbb-id>:PBI02, ...`.
-2. **Keep `change.state` at `discovery`**—`memory_graph.py --check` rejects promoting the whole change to `ready_for_refinement` or beyond while `Deferred PBIs` remain on that change.
+2. Request discovery status for the originating change while deferred PBIs remain.
 3. Track per-slice delivery progress in `## DELIVERY PROGRESS` once downstream work starts, **or**, when independent delivery lifecycles are required, obtain an explicit human decision to split the deferred PBIs into a separate linked `change:*` record (clearing `Deferred PBIs` on the promoted change and wiring cross-change references in `## TRACEABILITY`).
 
 ## Reopening and archival continuity
 
 - Terminal changes (`delivered` or `cancelled`) auto-archive to `00-project-status/changes/archived/<id>.md` only through `business-memory` once the Archival Gate passes (all durable knowledge promoted and no unimplemented PBIs buried inside).
-- If an upstream request revisits an archived feature or rule, reopen `00-project-status/changes/archived/<id>.md` back to `00-project-status/changes/<id>.md` with its stable `id`, set `state: "discovery"`, preserve prior `## HISTORY`, increment `Checkpoint revision`, and mark affected phases `in_progress` or `stale`.
+- For an archived initiative, request reopening through business-memory. Reassess affected phases and prior authorizations.

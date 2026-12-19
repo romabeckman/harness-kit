@@ -12,7 +12,7 @@ Transform an initial product or feature scope into a traceable `PBB-Contract: 2`
 
 ## Mode and execution scope
 
-Resolve mode and slice before reading or writing records:
+Resolve mode and slice before reading or writing records. Standalone is the default, including existing callers without an invocation override. With explicit `invocation=Orchestrated`, forward invocation and interaction mode to nested calls. Return interactive questions to the caller instead of contacting the participant. Resume the same slice with the returned disposition. Preserve Autonomous gap handling.
 
 | Mode | Trigger | Question & gap handling |
 | --- | --- | --- |
@@ -124,7 +124,13 @@ Run contract checks across every PBI and material statement, then read back the 
 
 ### Structured Return Summary (Orchestrator & Caller Handoff)
 
-Return on every full, incremental, resumed, or selective-review run:
+For `invocation=Orchestrated`, return the following JSON. Do NOT output conversational text. Use string arrays for IDs, paths and findings. Set missing scalars to null. `prototype` holds the [generator result](../ui-prototype/SKILL.md#orchestrated-generation) when applicable. Return `BLOCKED` with one question when participant input is essential.
+
+```json
+{"status":"COMPLETED|BLOCKED|FAILED","pbb_id":null,"slice":null,"complexity":null,"entry":null,"companions":[],"created":[],"updated":[],"retired":[],"ready_for_refinement":[],"needs_clarification":[],"decisions":[],"hypotheses":[],"evidence":[],"gaps":[],"prototype":null,"question":null}
+```
+
+For Standalone calls return the following summary:
 - **Package identity & slice:** `pbb_id` (`<= 20` chars), executed slice (`full` | `discovery` | `personas` | `design` | `sequencing` | `prototype` | `selective-review`), complexity (`Low` | `Medium` | `High`), resolved working entry path, and touched companions.
 - **Record & readiness delta:** created, updated, and retired (`Origin`) IDs; PBIs in `ready_for_refinement` vs. `needs_clarification`; priority states (`confirmed`, `proposed`, `pending`).
 - **Decisions, hypotheses & evidence:** human-validated `Qxx` answers eligible for consolidation, provisional/`Axx` hypotheses, unresolved/deferred `Qxx` categorized by **Business / UX / Technical** impact, and qualified `Sxx` locators.

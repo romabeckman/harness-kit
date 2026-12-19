@@ -1546,6 +1546,107 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertEqual({}, index['prototypes'])
         self.assertNotIn(local, json.dumps(index))
 
+    def test_design_round_trip_conflict_and_recovery(self):
+        import business_design as design
+        self.checkout_domain()
+        change = self.write_upstream_change()
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            package = work / 'checkout-fast'
+            variant = package / 'ui-prototype/main'
+            variant.mkdir(parents=True)
+            (variant / 'README.md').write_text('[Backlog](../../PBB.md)', encoding='utf8')
+            (variant / 'index.html').write_text('<main>Test</main>', encoding='utf8')
+            (package / 'PBB.md').write_text('# Checkout\nPBB-Contract: 2\n[Review](ui-prototype/main/README.md#screen)', encoding='utf8')
+            candidate = work / 'candidate.md'
+            content = change.read_text(encoding='utf8').replace('docs/pbb/', '03-product/design/backlogs/')
+            content = content.replace('Checkpoint revision: 7', 'Checkpoint revision: 8')
+            content = content.replace('- Consolidation:', '- Prototype: 03-product/design/prototypes/chg-001/main/README.md (high, static, pending_review)\n- Consolidation:')
+            candidate.write_text(content, encoding='utf8')
+            args = (self.root, 'change:chg-001', 'checkout-fast')
+            token = design.snapshot(*args)
+            with patch.object(design, 'verify', side_effect=ValueError('interrupted')):
+                with self.assertRaisesRegex(ValueError, 'interrupted'):
+                    design.publish(*args, package, candidate, token)
+            self.assertEqual(token, design.snapshot(*args))
+            design.publish(*args, package, candidate, token)
+            design.verify(self.root, 'change:chg-001')
+            package.rename(work / 'discarded')
+            design.export(*args, package)
+            self.assertEqual((work / 'discarded/PBB.md').read_bytes(), (package / 'PBB.md').read_bytes())
+            self.assertEqual('[Backlog](../../PBB.md)', (variant / 'README.md').read_text(encoding='utf8'))
+            token = design.snapshot(*args)
+            (self.root / '03-product/design/prototypes/chg-001/main/index.html').unlink()
+            with self.assertRaisesRegex(ValueError, 'changed'):
+                design.publish(*args, package, candidate, token)
+            with self.assertRaisesRegex(ValueError, 'index.html'):
+                design.verify(self.root, 'change:chg-001')
+
+    def test_design_standalone_publish_and_export(self):
+        import business_design as design
+        self.checkout_domain()
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+        }))
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder) / 'work'
+            variant = work / 'ui-prototype/example'
+            variant.mkdir(parents=True)
+            (variant / 'README.md').write_text('[Open](index.html)', encoding='utf8')
+            (variant / 'index.html').write_text('<img src="logo.png">', encoding='utf8')
+            candidate = work.parent / 'draft.md'
+            content = change.read_text(encoding='utf8').replace('Checkpoint revision: 7', 'Checkpoint revision: 8')
+            content = content.replace('- Consolidation:', '- Prototype: 03-product/design/prototypes/chg-001/example/README.md (high, static, pending_review)\n- Consolidation:')
+            content = content.replace('docs/pbb/checkout-fast/PBB.md', '01-business/capabilities/checkout.md')
+            candidate.write_text(content, encoding='utf8')
+            args = (self.root, 'change:chg-001', 'none')
+            token = design.snapshot(*args)
+            with self.assertRaisesRegex(ValueError, 'logo.png'):
+                design.publish(*args, work, candidate, token)
+            (variant / 'logo.png').write_bytes(b'asset')
+            result = design.publish(*args, work, candidate, token)
+            self.assertEqual(result, design.publish(*args, work, candidate, token))
+            target = work.parent / 'copy'
+            design.export(*args, target)
+            self.assertEqual(b'asset', (target / 'ui-prototype/example/logo.png').read_bytes())
+
+    def test_design_cli_scoped_check_rejects_legacy_but_retrieval_allows_migration(self):
+        self.checkout_domain()
+        self.write_upstream_change()
+        m.reconcile(self.root, write=True)
+        cli = [sys.executable, '-X', 'utf8', str(Path(m.__file__)), str(self.root)]
+        for operation in ('--check', '--write', '--retrieve'):
+            result = subprocess.run([*cli, operation, '--change', 'change:chg-001'],
+                                    capture_output=True, encoding='utf8')
+            if operation == '--retrieve':
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual('change:chg-001', json.loads(result.stdout)['change']['id'])
+            else:
+                self.assertEqual(2, result.returncode)
+                self.assertIn('migration', result.stderr)
+
+    def test_design_rejects_cross_change_package(self):
+        import business_design as design
+        self.checkout_domain()
+        self.write_upstream_change()
+        self.write_upstream_change('00-project-status/changes/chg-002.md', 'change:chg-002')
+        with self.assertRaisesRegex(ValueError, 'already owned'):
+            design.snapshot(self.root, 'change:chg-002', 'checkout-fast')
+
+    def test_design_rejects_legacy_publication_and_missing_review(self):
+        import business_design as design
+        self.checkout_domain()
+        self.write_upstream_change()
+        with self.assertRaisesRegex(ValueError, 'Artifact'):
+            design.verify(self.root, 'change:chg-001')
+        for review in ('', ', changes_requested'):
+            self.write_upstream_change(checkpoint=self.checkpoint_block(
+                phases={'Prototyping': 'completed'}, extra_bullets=[
+                    f'- Prototype: 03-product/design/prototypes/chg-001/main/README.md (high, static{review})',
+                ]))
+            with self.assertRaisesRegex(ValueError, 'reviewed'):
+                m.build(self.root)
+
     def test_business_design_backlog_is_an_attachment_and_has_canonical_locator(self):
         self.checkout_domain()
         package = self.root / '03-product/design/backlogs/checkout-fast'
