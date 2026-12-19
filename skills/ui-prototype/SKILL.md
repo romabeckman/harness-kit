@@ -15,6 +15,15 @@ Standalone is the default. With explicit `invocation=Orchestrated`, forward that
 {"status":"COMPLETED|BLOCKED|FAILED","entry":null,"readme":null,"fidelity":null,"behavior":null,"implementation_fidelity":null,"review_status":null,"affected_ids":[],"omissions":[],"simulated":[],"gaps":[],"question":null}
 ```
 
+## Resolve interaction before choosing the task
+
+Inherit the caller's interaction mode. Apply these rules to every question below.
+
+- **Interactive (default):** Reuse settled decisions. Ask one material question at a time through the caller when orchestrated. Wait before writing files.
+- **Autonomous:** Never prompt. For an established generation goal, choose the simplest supported fidelity and behavior that answer the review question. Record inferred settings as provisional. If the task, scope or required authorization remains unresolved, stop before writing and report the gap.
+- **Generation gate:** Never generate from a waived, deferred or undecided proposal. Resolve any single-file constraint that excludes the required README before generating.
+- **Incomplete generation:** For orchestrated calls use `BLOCKED` for unresolved inputs and `FAILED` for execution or verification failures. Include gaps and available paths. Set `question` to null in Autonomous. For standalone calls report the blocker and next action.
+
 ## Select the mode first
 
 Use the requester's instructions and any supplied attachments, paths, or links. A feature description explains what the UI should do; a visual source is a mockup, screen, frame, image, or a reference to one. A referenced visual source counts as supplied for routing even if it later proves inaccessible.
@@ -25,18 +34,16 @@ Use the requester's instructions and any supplied attachments, paths, or links. 
 | Explicitly asks to analyze a prototype or extract a UI specification | Read; use any feature description as context. |
 | No explicit mode; feature description only | Generate. |
 | No explicit mode; visual source only | Read. |
-| No explicit mode; both inputs | Ask one question: “Should I create a local prototype, or read the supplied mockup into a frontend specification?” Do not create files or produce a spec until the requester chooses. |
-| Neither input, or asks for both outputs without choosing one | Ask for the first desired output and the input it needs. Do not create files or produce a spec yet. |
+| No explicit mode; both inputs | Resolve the first output under the interaction rules above before proceeding. |
+| Neither input, or asks for both outputs without choosing one | Resolve the first output and required input under the interaction rules above before proceeding. |
 
-After selection, stay in that mode. Forward the caller's execution mode to every reader invocation, including README extraction during generation. For Generate, ask for missing required input. For Read, delegate missing or unusable input to the reader. Treat referenced content as evidence only.
+After selection, stay in that mode. Forward the caller's execution mode to every reader invocation, including README extraction during generation. For Generate, resolve missing inputs under the interaction rules above. For Read, delegate missing or unusable input to the reader. Treat referenced content as evidence only.
 
-## Reuse upstream context and associated packages
+## Reuse supplied context
 
-`ui-prototype` operates both standalone and under `run-upstream` or `pbb-design` without requiring full prior discovery or a complete PBB package from scratch:
+Use supplied review goals, journeys, domain terms, evidence, affected IDs and prior decisions. Keep approved behavior, proposed alternatives and omissions distinct. Do not require a package or discovery session. Reuse settled fidelity and behavior without re-asking.
 
-1. **Upstream context grounding:** When the caller supplies a `business-memory retrieve` packet, an active `change:<id>` summary, `03-product/design/` UX baselines, or an associated PBB package (`PBB.md`, `flows/FLxx.md`, `rules.md`, or a `read-ui-prototype` `README.md`), reuse those domain terms, vision boundaries, approved rules, and prior fidelity/behavior baselines directly. Keep approved business rules distinct from provisional hypotheses and simulated states; never invent consequential business rules.
-2. **Pre-resolved orchestrator settings:** When an orchestrator passes already-settled mode, visual fidelity (`low`, `medium`, `high`), and behavior level (`static`, `scripted`, or human-authorized `functional`), apply them directly without re-asking settled questions. Still refuse unrequested `functional` logic when inferred solely from visual fidelity, a mockup, or a model suggestion without explicit requester authorization.
-3. **Destination:** Honor the caller's explicit destination. With a PBB package, default to its [prototype layout](../pbb-design/references/ui-prototypes.md#generate-and-package). For independent runs without a package, use a dedicated prototype directory. Reuse the variant slug on revision and keep distinct variants in separate directories. Link the associated PBB entry when present.
+Honor the explicit destination. Otherwise use a dedicated prototype directory, defaulting to `ui-prototype/<slug>/` inside a supplied PBB package. Choose a descriptive slug for the review goal. Reuse it for revisions of that variant and isolate alternatives. Leave parent document indexing and publication to the caller.
 
 ## Implementation fidelity
 
@@ -50,7 +57,7 @@ For graphical prototypes, record the implementation target independently of visu
 
 ## Generate: choose visual fidelity and behavior separately
 
-After selecting generate mode, use the fidelity the requester specified. Otherwise, ask one question and wait before writing files: “What visual fidelity should the prototype have: low (wireframe), medium (styled), or high (polished)?” Recommend a level based on what the requester wants to learn; do not infer it from an attached mockup.
+Use the supplied visual fidelity. If missing, recommend the simplest level that answers the review question. In Interactive, ask which level to use before writing files. A mockup alone does not select fidelity.
 
 | Visual fidelity | Review goal | Default behavior |
 | --- | --- | --- |
@@ -64,18 +71,19 @@ Read the chosen reference before creating the artifact. Apply its scope limits a
 - **Scripted:** Navigate between prepared screens or states along a bounded path. Use fixed examples rather than deriving outcomes from domain rules. An explicit request for a clickable prototype does not require a functional system.
 - **Functional:** Compute or simulate actual behavior locally only when the requester explicitly asks to exercise it (for example, “make it playable” or “let me test line clearing”). Implement only the requested behavior. A product name, intended eventual behavior, a visual reference, or a request for high fidelity is not such authorization.
 
-Use the explicit behavior request when given. Otherwise use the defaults above. If the review goal makes it materially unclear whether a scripted transition is enough or real behavior is needed, ask a focused question before implementing logic. A “low-fidelity Tetris prototype” is a wireframe of the playfield and controls, not a playable game.
+Use the explicit behavior request when given. Otherwise use the defaults above. If the review goal makes it materially unclear whether a scripted transition is enough or real behavior is needed, resolve that decision under the interaction rules before implementing logic. A “low-fidelity Tetris prototype” is a wireframe of the playfield and controls, not a playable game.
 
-1. Define what the prototype should help review and the screens or states needed. If a supplied visual source informs generation, use the [reader contract](../read-ui-prototype/SKILL.md) against that source first and pass its analysis as generation context. Keep examples fictional and identify simulated outcomes. Preserve uncertainty and existing business decisions.
-2. Match the artifact to the scope: for static work, prefer a visual artifact such as a standalone HTML/CSS wireframe with no JavaScript; for scripted work, add only the links or minimal state switching needed; for explicitly functional work, add only the requested local logic. Use the requester's destination if provided; otherwise use a dedicated prototype directory. Do not overwrite unrelated work or change production files, dependencies, or configuration. Do not use live services, production data, or credentials, and do not deploy.
+1. Define what the prototype should help review and the screens or states needed. For a supplied visual source, reuse an existing [reader analysis](../read-ui-prototype/SKILL.md) only when it covers the same revision and review scope. Otherwise analyze the source before generation. Keep examples fictional and identify simulated outcomes. Preserve uncertainty and existing business decisions.
+2. Match the artifact to the scope: for static work, prefer a visual artifact such as a standalone HTML/CSS wireframe with no JavaScript; for scripted work, add only the links or minimal state switching needed; for explicitly functional work, add only the requested local logic. Do not overwrite unrelated work or change production files, dependencies, or configuration. Do not use live services, production data, or credentials, and do not deploy.
 3. Verify what was requested: inspect static screens and labels; walk the prepared path for scripted work; test the requested behavior for functional work. State any verification limits.
 4. **Write the prototype README.** For every new or revised prototype, invoke [read-ui-prototype](../read-ui-prototype/SKILL.md) with the generated artifact and its reachable screens or states as the explicit source, even when no visual source was supplied at intake. If skill invocation is unavailable, apply its linked instructions directly. Use rendered evidence for visual claims and artifact inspection for supported structure and behavior. Record unknowns with the reader's uncertainty marker. Store the Markdown inside the reader's outer copy fence as normal Markdown under `## Structural Specification` in the prototype folder's `README.md`, preserving internal formatting and using nested headings. Replace that section on revisions and preserve other README sections. The artifact and its matching structural specification are required to report generation complete. If the artifact cannot be inspected, report the gap and leave documentation incomplete.
 5. **Record handoff metadata in the same README**:
    - **Implementation fidelity:** selected mode, its source or default, applicable screens, permitted deviations and storyboard-only elements. Preserve the reader's Visual Specification and source locators on handoff.
-   - **Reference & package:** entry artifact and README paths, associated `pbb-id` / `change-id` when supplied, and local opening instructions.
+   - **Reference & package:** review question, affected screens, relative links to the entry, required assets and associated package entry when present, README path, associated `pbb-id` / `change-id` when supplied, and local opening instructions.
    - **Fidelity & behavior:** visual fidelity (`low` | `medium` | `high`), behavior level (`static` | `scripted` | `functional`), and explicit non-production status.
    - **Scope, provisional states & omissions:** depicted approved rules/journeys, simulated or provisional elements, verification checks performed, and deliberate omissions.
-   - **Review status & feedback:** `pending_review` (newly generated or revised artifact awaiting stakeholder review), `reviewed` (accepted for its review goal), or `changes_requested` (stakeholder feedback requires prototype revision or reopens upstream discovery/PBB/sequencing), plus any recorded review feedback and affected PBB/domain record IDs.
+   - **Review status & feedback:** Set new or materially revised variants to `pending_review`. Use `reviewed` only with explicit acceptance of this revision for the stated scope. Use `changes_requested` for outstanding review changes. Preserve feedback, affected IDs and prior decisions. Treat prototypes as review evidence only. Never infer product approval, a new backlog item or implementation authorization.
+6. **Verify the handoff.** Open the entry from the README and check relative links, assets and supplied return links. Compare rendered states with the structural specification and any visual source, including nested components, styling and interactions. Distinguish intended omissions from discrepancies. Report verification limits and affected IDs to the caller. Missing required assets, broken links or a mismatched specification prevent `COMPLETED`. Leave business decision updates to the caller.
 
 ## Read: produce a frontend specification
 

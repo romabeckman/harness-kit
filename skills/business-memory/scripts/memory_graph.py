@@ -787,9 +787,10 @@ def change_preview(sections, state, blocked):
     return preview
 
 
-def read_record(root, path, snapshot=None):
+def read_record(root, path, snapshot=None, *, content=None):
     rel = path.relative_to(root).as_posix()
-    content = read_markdown(root, rel, snapshot)
+    if content is None:
+        content = read_markdown(root, rel, snapshot)
     fingerprint = hashlib.sha256(content.encode('utf-8')).hexdigest()[:16]
     memory_count, sections = markdown_structure(content)
     headings = set(sections)
@@ -878,6 +879,11 @@ def read_record(root, path, snapshot=None):
         out['preview'] = change_preview(sections, d['state'], d['blocked'])
     if upstream is not None:
         out['upstream'] = upstream
+        if '<!-- initiative:' in content:
+            import initiative_memory
+            head = initiative_memory.pointer(content)
+            initiative_memory.history(root, d['id'], head, upstream['checkpoint_revision'])
+            out['initiative_head'] = head
     if prototype_history:
         out['prototype_history'] = prototype_history
     if rel.startswith('03-product/design/'):
@@ -887,7 +893,7 @@ def read_record(root, path, snapshot=None):
     return out
 
 
-def scan_domain(root, snapshot=None):
+def scan_domain(root, snapshot=None, *, skip_backlogs=False):
     root = root.resolve()
     records = {}
     prototype_paths = set()
@@ -921,6 +927,8 @@ def scan_domain(root, snapshot=None):
                 require(item.name.lower() != 'upstream',
                         f'Prohibited standalone upstream directory in domain repository: {item.relative_to(root).as_posix()}')
         for file in sorted(p.rglob('*.md')):
+            if skip_backlogs and file.is_relative_to(root / BACKLOG_ROOT):
+                continue
             r = read_record(root, file, snapshot)
             if r is None:
                 rel = file.relative_to(root).as_posix()
@@ -955,8 +963,8 @@ def scan_domain(root, snapshot=None):
     return records, result, find_orphan_prototypes(records, prototype_paths)
 
 
-def compile_domain(root, snapshot=None):
-    records, result, _ = scan_domain(root, snapshot)
+def compile_domain(root, snapshot=None, *, skip_backlogs=False):
+    records, result, _ = scan_domain(root, snapshot, skip_backlogs=skip_backlogs)
     return records, result
 
 
@@ -993,7 +1001,7 @@ def history_response(plan, records, previous):
 
 
 def retrieve_plan(root, requested_scopes=(), expectations=(), *, history=False, history_only=None):
-    records, graphs = compile_domain(root)
+    records, graphs = compile_domain(root, skip_backlogs=True)
     verify_expected_revisions(records, expectations)
     plan = retrieve_plan_from_compiled(records, graphs, requested_scopes, history=history or history_only is not None)
     return history_response(plan, records, history_only)
@@ -1005,7 +1013,7 @@ def find_plan(root, terms):
 
 
 def change_plan(root, change_id, requested_scopes=(), expectations=(), *, history=False, history_only=None):
-    records, graphs = compile_domain(root)
+    records, graphs = compile_domain(root, skip_backlogs=True)
     verify_expected_revisions(records, expectations)
     plan = change_plan_from_compiled(records, graphs, change_id, requested_scopes, history=history or history_only is not None)
     return history_response(plan, records, history_only)
@@ -1117,7 +1125,7 @@ def publication_lock(root):
 
 def atomic_write(path, data, verify):
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f'{path.name}.{uuid4().hex}.tmp')
+    temporary = path.with_name(f'.{uuid4().hex}.tmp')
     try:
         with temporary.open('xb') as stream:
             if path.exists() and hasattr(os, 'fchmod'):

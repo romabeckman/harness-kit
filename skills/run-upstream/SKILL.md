@@ -1,31 +1,35 @@
 ---
 name: run-upstream
-description: Orchestrates collaborative, incremental upstream discovery inspired by Lean Inception, integrating business-memory, pbb-design, and ui-prototype from problem framing through vision, PBB, MVP sequencing, prototyping, and authorized handoff without parallel state files.
+description: Run reusable product discovery, backlog, assessment, sequencing, prototype and synthesis phases independently or orchestrate a persistent initiative through authorized handoff. Use for focused product decisions or full upstream work. Use the document skill for a standalone PBB package.
 ---
 
 # Run Upstream
 
-Orchestrate collaborative, resumable upstream discovery and product framing across sessions, participants, and agents. `run-upstream` coordinates existing specialized skills without replacing them or introducing a second memory store:
+## Route before bootstrap
 
-- `business-memory` owns the `business-repository` (durable domain knowledge in `01`–`05` and initiative execution state in `00-project-status/changes/<change-id>.md` via `## UPSTREAM CHECKPOINT`).
-- `pbb-design` authors the temporary PBB Contract 2 package. `run-upstream` invokes the [Business Memory import](../business-memory/references/CONSOLIDATION-RULES.md#import-a-working-package) to persist it.
-- `ui-prototype` and `read-ui-prototype` produce exploratory UI prototypes and visual specifications at the destination defined by [Phase 07](references/phases/07-prototyping.md).
+| Request | Execution |
+| --- | --- |
+| One or more named phases 01–08 with no initiative or persistence requested | Isolated. Load the [phase contract](references/phase-contract.md) and only the requested guides. Use supplied context. No repository setup, memory calls, checkpoint, handoff or automatic predecessor phases. |
+| Full upstream, active initiative, persistent work, resume, evaluation or handoff | Integrated. Use the [execution modes](references/execution-modes.md) and facilitation cycle below. |
+| Ambiguous persistence intent | Ask once in Interactive. In Autonomous keep work isolated and disclose the unresolved destination. |
+
+For isolated human output use headings **Result**, **Evidence and artifacts**, **Gaps**, **Next action**. For an explicit orchestrated phase call return the internal result unchanged. Honor the participant's language. Preserve requested deliverables in the caller's destination. For missing generation destinations use the generator's standalone default. Stop after the requested work. Apply repository-specific rules below only to integrated sessions.
 
 ## Architectural invariants
 
 1. **Single source of state.** Persist initiative state exclusively in the canonical `change` record (`00-project-status/changes/<id>.md`) using `## UPSTREAM CHECKPOINT` without adding keys to the v1 `memory` JSON block. **Never** create `docs/upstream/`, `workspaces/upstream/`, `UPSTREAM-STATE.json`, `UPSTREAM.md`, `MVP-CANVAS.md`, or any `run-upstream`-specific state folder or file in the working repository or `business-repository`.
 2. **Initiative isolation & shared baseline.** One initiative maps to one stable `change:<id>`. Multiple active changes may run simultaneously on the same domain scope without copying domain files or auto-merging scopes. `change-id` and `pbb-id` are independent identifiers; an initiative may have no PBB, one active PBB, or multiple linked packages with one unambiguous active `PBB ID` in `UPSTREAM CHECKPOINT`.
 3. **Authority separation.** Distinguish `hypothesis`, `proposal`, `human-validated decision`, and `effective operational behavior`. Generating a PBB package, UI prototype, or synthesis never approves business rules, promotes change lifecycle automatically, or authorizes implementation.
-4. **Memory boundary.** Request scoped retrieval, impact analysis, working copies, validation and publication through [business-memory](../business-memory/SKILL.md). Use its verified change packet for resume and handoff. NEVER edit the domain repository directly.
-5. **Orchestrated invocation.** Set `invocation=Orchestrated` explicitly for upstream delegation, independently of Interactive or Autonomous mode. Forward both through nested calls. Only the orchestrator communicates with the participant. Collect specialist questions and evidence gaps, resolve them from existing decisions first, then follow the interaction policy. Resume the same slice with the answer or disposition.
+4. **Memory boundary.** Request scoped retrieval, impact analysis, semantic revisions, validation and publication through [business-memory](../business-memory/SKILL.md). Use its verified change packet for resume and handoff. NEVER edit the domain repository directly.
+5. **Orchestrated invocation.** Set `invocation=Orchestrated` explicitly for upstream delegation, independently of Interactive or Autonomous mode. Forward both through nested calls. Only the orchestrator communicates with the participant. Collect specialist questions and evidence gaps, resolve them from existing decisions first, then follow the interaction policy. Resume the same phase with the answer or disposition.
 
 ## Interaction policy
 
 - **Interactive (default).** Ask one material question at a time in plain business language. Accept confirmations, replacements, deferrals and unknowns. Preserve exact answers and the recommendation separately. Keep internal IDs and milestone codes in the record.
 - **Participant messages.** Use the [participant templates](templates/participant-messages.md) for interviews, evidence, review, approvals and errors, including visible tool prompts. At a phase boundary offer the next action without starting it. Honor pause or stop requests and omit questions when no participant input is needed.
 - **Offer a broader proposal.** When related flows, rules, or dependencies could materially affect the current decision, offer to outline them in one guiding question. Name what the proposal would cover and why it matters. If accepted, distinguish the current scope, candidate MVP changes, and later options. Acceptance authorizes drafting the proposal only. Obtain a separate decision before changing scope, approving rules, or handing off.
-- **Parking lot for off-phase ideas.** When a participant raises a valuable idea outside the active phase or current MVP scope, acknowledge it explicitly and ask business-memory to park it in `## CURRENT STATE` (`### Parking Lot`) of the `change` record (never a separate file) so it can be revisited in `04 — Design`, `06 — Sequencing`, or a later wave without derailing the active step.
-- **Autonomous (explicit request only).** Run without interactive prompts only when the operator explicitly requests autonomous execution. Record grounded recommendations as provisional (`hypothesis` in `business-memory`, `Provisional model assumption` in PBB) and ungrounded or conflicting items as `unresolved` with an explicit `gap`. Never convert unapproved suggestions into confirmed decisions or authorized handoffs.
+- **Parking lot for off-phase ideas.** In integrated mode, when a participant raises a valuable idea outside the active phase or current MVP scope, acknowledge it explicitly and ask business-memory to park it in `## CURRENT STATE` (`### Parking Lot`) of the `change` record (never a separate file) so it can be revisited in `04 — Design`, `06 — Sequencing`, or a later wave without derailing the active step.
+- **Autonomous (explicit request only).** Run without interactive prompts only when the operator explicitly requests autonomous execution. Record grounded recommendations as provisional (`hypothesis`) and ungrounded or conflicting items as `unresolved` with an explicit `gap`. Never convert unapproved suggestions into confirmed decisions or authorized handoffs.
 
 ## Phases and selective reference loading
 
@@ -36,13 +40,13 @@ Load only the references required for the current mode and active phase:
 | Phase | Milestone | Purpose | Delegated / integrated skills | Phase guide |
 | --- | --- | --- | --- | --- |
 | `00 — Bootstrap` | `M00` | Resolve repositories, write/sync permissions, active vs. new `change`, scope, mode, baseline, and working artifacts. | `run-upstream` + `business-memory` | [00-bootstrap.md](references/phases/00-bootstrap.md) |
-| `01 — Discovery` | `M01` | Frame problem, AS-IS/TO-BE context, evidence, goals, constraints, hypotheses, and expected outcomes. | `run-upstream` + `pbb-design` | [01-discovery.md](references/phases/01-discovery.md) |
+| `01 — Discovery` | `M01` | Frame problem, AS-IS/TO-BE context, evidence, goals, constraints, hypotheses, and expected outcomes. | `run-upstream` | [01-discovery.md](references/phases/01-discovery.md) |
 | `02 — Vision` | `M02` | Define product/change vision, `Is / Is Not / Does / Does Not` boundaries, objectives, and success criteria. | `run-upstream` + `business-memory` | [02-vision.md](references/phases/02-vision.md) |
-| `03 — Personas` | `M03` | Identify actors, current/desired activities, needs, expectations, and relevant journeys. | `pbb-design` | [03-personas.md](references/phases/03-personas.md) |
-| `04 — Design` | `M04` | Elaborate functionalities, PBIs, flows, atomic rules, exceptions, dependencies, and acceptance criteria. | `pbb-design` | [04-design.md](references/phases/04-design.md) |
+| `03 — Personas` | `M03` | Identify actors, current/desired activities, needs, expectations, and relevant journeys. | `run-upstream` | [03-personas.md](references/phases/03-personas.md) |
+| `04 — Design` | `M04` | Elaborate functionalities, PBIs, flows, atomic rules, exceptions, dependencies, and acceptance criteria. | `run-upstream` | [04-design.md](references/phases/04-design.md) |
 | `05 — Assessment` | `M05` | Evaluate relative business value, relative effort, Business/UX/Technical uncertainties, risks, and feasibility. | `run-upstream` | [05-assessment.md](references/phases/05-assessment.md) |
 | `06 — Sequencing` | `M06` | Prioritize backlog, define MVP and roadmap waves, and separate selected vs. deferred PBIs. | `run-upstream` + `business-memory` | [06-sequencing.md](references/phases/06-sequencing.md) |
-| `07 — Prototyping` | `M07` | Assess prototype need (or explicit waiver), choose fidelity and behavior separately, generate/read, and review. | `pbb-design` + `ui-prototype` | [07-prototyping.md](references/phases/07-prototyping.md) |
+| `07 — Prototyping` | `M07` | Assess prototype need (or explicit waiver), choose fidelity and behavior separately, generate/read, and review. | `ui-prototype` + `read-ui-prototype` | [07-prototyping.md](references/phases/07-prototyping.md) |
 | `08 — Synthesis` | `M08` | Synthesize Lean Inception vision/MVP outcomes, metrics, risks, and assumptions; audit traceability. | `run-upstream` + `business-memory` | [08-synthesis.md](references/phases/08-synthesis.md) |
 | `09 — Handoff` | `M09` | Reconcile baseline, verify artifact availability and consumer gates, record selected scope and authorization. | `run-upstream` + target skill | [09-handoff.md](references/phases/09-handoff.md) |
 
@@ -52,12 +56,12 @@ For discovery depth or post-delivery evaluation, route through [adaptive discove
 
 ## Facilitation cycle (every phase)
 
-Execute [00-bootstrap.md](references/phases/00-bootstrap.md) first on every session start or resume, then run each selected phase through one facilitation loop:
+Execute [00-bootstrap.md](references/phases/00-bootstrap.md) first on every integrated session start or resume, then run each selected phase through one facilitation loop:
 
 1. Request the [scoped context](references/memory-integration.md) for the active phase. Apply [conflict routing](references/concurrency.md) before proceeding.
-2. Facilitate the phase decision. Delegate PBB work via [bootstrap](references/phases/00-bootstrap.md#work-on-a-pbb-package) and UI work via [Phase 07](references/phases/07-prototyping.md). Reject malformed returns and request correction from the producer.
+2. Execute 01–08 through the [phase contract](references/phase-contract.md). Supply a fresh isolated destination for generation. Reject malformed returns. Process partial results through step 4 before relaying questions or pausing. For 09 use the handoff contract directly.
 3. Review outcomes, uncertainties and impact with the participant in interactive mode. Apply the autonomous policy otherwise. For Phase 07, request publication before inspection. Record the review outcome as a separate milestone only when it changes the verified state.
-4. Submit one [milestone request](references/milestone-contract.md) to business-memory with the decision delta, specialist results, scope, affected phases, proposed status and next action. Await its publication result before advancing or pausing. In read-only sessions report the proposed delta without submitting a write.
+4. For each distinct result or subsequent decision submit one [milestone request](references/milestone-contract.md) to business-memory with the decision delta, specialist results, scope, affected phases, proposed status and next action. Never checkpoint the same delta twice. Await its publication result before advancing or pausing. In read-only sessions report the proposed delta without submitting a write.
 5. Advance only after verified persistence and the phase gate. On failure follow [recovery](references/concurrency.md). Synchronize only within explicit VCS authorization.
 
 On a shared failure during any phase, use [troubleshooting](../troubleshooting/SKILL.md) for symptom lookup. Pass the current interaction mode. Apply its selection gates at resolution or transfer in the work repository. When an approved decision changes a shared condition, review only the affected cases there. Preserve the canonical change checkpoint even if case persistence fails.

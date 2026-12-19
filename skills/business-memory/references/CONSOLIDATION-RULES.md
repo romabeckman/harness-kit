@@ -4,14 +4,14 @@
 
 ## Boundaries and provenance
 
-- **Progressive consolidation:** Promote grounded, durable business knowledge at reviewed upstream milestones without waiting for full upstream completion. Keep working hypotheses, unapproved proposals, session checkpoints, and initiative-specific MVP synthesis notes in the `change` record — **never** in a standalone `MVP-CANVAS.md` or `docs/upstream/` folder.
+- **Progressive consolidation:** Promote grounded, durable business knowledge at reviewed upstream milestones without waiting for full upstream completion. Keep the checkpoint in the `change` record and detailed decisions, hypotheses and MVP synthesis in [initiative memory](INITIATIVE-MEMORY.md). Never create a standalone `MVP-CANVAS.md` or `docs/upstream/` folder.
 - **Source hygiene:** Read only source artifacts relevant to the selected change. Preserve `PBB-Contract: 2`, its package layout, and record identities; never move or edit source artifacts.
 - **Qualified sourcing:** Cite `repository@revision:<path>#<ID>` plus scope and evidence (bare `PBI01` is not globally unique). An upstream package uses `03-product/design/backlogs/<pbb-id>/PBB.md`; downstream-origin features resolve PBI/source via `docs/product/DECISIONS.md` (which may record `docs/product/PBB.md` for inline or reset input). Preserve independently retrievable original sources and distinguish them from persisted copies; note whenever no immutable revision exists.
 - **PROHIBITED:** Infer a business decision from code or runtime completion.
 
 ## Import a working package
 
-Apply when `run-upstream` produces a package or an authorized business-memory operation imports a package or prototype. Require a selected `change:<id>` and the exact source directory from the producer, an explicitly supplied artifact, or the legacy checkpoint. Use that directory solely as the import source. A read-only operation reports the import gap.
+Apply only to a compatibility projection, authorized standalone import or prototype publication. Require a selected `change:<id>` and the exact source directory from the producer or an explicitly supplied artifact. Never discover a package from a checkpoint on resume. A read-only operation reports the import gap.
 
 Use `scripts/business_design.py` from this skill. All commands take `<business-root> change:<id> <pbb-id>` after the operation. Use `none` for standalone prototypes. Keep candidate Markdown and the working directory outside business-memory and separate from each other.
 

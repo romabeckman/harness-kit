@@ -4,6 +4,8 @@ The domain root is a dedicated business-memory repository, never a software proj
 
 ## Layout and ownership
 
+The [initiative memory protocol](INITIATIVE-MEMORY.md) owns immutable JSON attachments under `00-project-status/initiatives/<change-id>/`. The owning change's fingerprint covers its verified head. Attachments carry no standalone metadata or lifecycle.
+
 ```text
 ecommerce/
 ├── AGENTS.md

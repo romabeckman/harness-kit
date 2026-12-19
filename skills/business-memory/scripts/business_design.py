@@ -195,6 +195,9 @@ def publish(root, change, package, work, candidate, token):
         output = {target: transform(path, target, mapping) for path, target in mapping.items()}
         change_path = safe(root, record['path'])
         output[change_path] = candidate.read_bytes()
+        from initiative_memory import pointer
+        require(pointer(output[change_path].decode('utf8').replace('\r\n', '\n')) == record.get('initiative_head'),
+                'Preserve the initiative pointer in the change candidate')
         for target, data in output.items():
             if target.suffix.lower() == '.md':
                 require(b'docs/pbb/' not in data.replace(b'\\', b'/'), f'Working package reference in {target}')

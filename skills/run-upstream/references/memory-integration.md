@@ -1,13 +1,20 @@
-# Memory integration
+# Integrated sessions only
 
-Delegate to [business-memory](../../business-memory/SKILL.md) with the selected root, role, permissions and qualified change ID. Use scope retrieval before selecting an initiative. Apply its reading policy to the returned guardrails, related records, decisions, conflicts and evidence gaps. Consult relevant project learning proposals as unapproved discovery inputs.
+Ask [business-memory](../../business-memory/SKILL.md) for the authorized scope, guardrails, baseline and change. Apply its reading policy. Treat project learning proposals as unapproved inputs. Use [initiative memory](../../business-memory/references/INITIATIVE-MEMORY.md) for phase data.
 
-| Event | Requested operation |
+| Event | Required action |
 | --- | --- |
-| Start, resume, reopen | Retrieve the current change and baseline. Request reopening only for an authorized archived initiative. |
-| Edit an existing slice | Request an isolated working export and retain the returned fingerprint. |
-| New package or prototype | Request a snapshot for the selected ID before generation. |
-| Milestone, review, pause or conflict | Submit the [milestone delta](milestone-contract.md) for consolidation and one checkpoint. Include the original fingerprint and exact working directory when artifacts changed. |
-| Review or handoff | Request verification of the persisted attachment set, current baseline, coverage and publication status. |
+| Start or resume | Retrieve current semantic records, pending questions, evidence and historical decisions for the selected change. If a legacy initiative lacks essential records, report a migration gap. NEVER infer missing decisions from a published package or search project PBB directories. |
+| Phase 01–08 or participant decision | Take a semantic snapshot before edits. Submit the [phase result](phase-contract.md) and [milestone delta](milestone-contract.md) as one guarded initiative publication. Include exact answers and provenance. Keep prior checkpoint pointers in drafts. Failed and blocked results preserve partial evidence without replacing verified records. |
+| Phase 07 | Stage a new variant outside the repository or revise an isolated copy of its verified persistent files. Request prototype publication through the [attachment protocol](../../business-memory/references/CONSOLIDATION-RULES.md#import-a-working-package). Use permanent locators in the semantic result. Do not mark M07 reviewed until explicit review evidence matches the current specification. On correction reopen affected phases and invalidate stale handoffs. |
+| Review or handoff | Verify scope, semantic coverage, authority, asset availability and baseline. Require a fresh compatibility publication only for a destination requiring a package or an existing publication affected by changes. |
+| Read-only or failure | Report non-persistence or last verified revision and unresolved gaps. Preserve pending files. Reconcile before retrying. |
 
-Use the [business-memory publication result](../../business-memory/references/CONSOLIDATION-RULES.md#import-a-working-package). Pass only verified persistent references to consumers. A working path is an import input.
+Keep each guarded attachment operation separate from semantic confirmation. If attachment staging requires a checkpoint, keep review and handoff pending until the semantic record references verified files. Never reuse a stale fingerprint or mark a partial publication ready. Preserve the initiative pointer across checkpoint-only changes.
+
+## Compatibility publication
+
+1. Reconcile selected and deferred items against verified semantic records. Preserve qualified IDs and historical mapping. If any required content is missing, block that destination and return the affected IDs.
+2. Request the shared serializer through Business Memory using the verified revision and an isolated destination. Preserve the nine sections, decision history, companions and relative prototype links. Use the existing package identity for revisions. No discovery, canvas editing or package import on resume.
+3. Verify the resulting persistent entry, assets and consumer eligibility against the same revision. Recheck stale decisions, permissions, selected items and availability under the [handoff contract](handoff-contract.md). Preserve previous valid publication on failure. Do not automatically switch to a partial start.
+4. Clean up only authorized disposable files after verifying ownership, real paths, unchanged inventory, no redirections, independent recovery and no consumer dependencies. Preserve originals, user files, permanent prototypes and SDK destinations. If uncertain keep the files and report the remaining action.

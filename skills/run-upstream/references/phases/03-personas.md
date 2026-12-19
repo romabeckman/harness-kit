@@ -1,18 +1,11 @@
-# Phase 03 — Personas and Journeys
+# Phase 03 — Personas and journeys
 
-Identify the actors/personas, their current vs. desired activities, responsibilities, pain points, expectations, and relevant end-to-end business journeys using `pbb-design` contracts and existing domain baselines.
+Apply the [phase contract](../phase-contract.md). Require a goal with an actor, activity or handoff. Reuse supplied roles, glossary, problems, expectations and process evidence.
 
-## Inputs
+1. Include directly affected people and participants materially influencing results or handoffs. Distinguish market segments from individual actors. For external personas capture triggers, needs and perception. For operational actors emphasize responsibilities, authority, existing work, difficulty and desired activity.
+2. Link each persona to relevant problems and expectations. Never infer authorization from a role title. Resolve uncertain activity or authority only where it changes behavior, scope, constraints, value or priority.
+3. Walk the main journey from trigger to outcome. Include meaningful off-system context, alternatives, waiting, decision points, handoffs, exceptions and recovery. Distinguish observed activities from proposed behavior. Identify who acts, receives and decides at each material transition.
 
-- Grounded problem and vision boundaries (`M01`/`M02` or retrieved `03-product/` and `02-processes/` records).
-- Existing `03-product/design/backlogs/<pbb-id>/` package when present.
+## Result
 
-## Facilitation steps
-
-1. **Reuse canonical personas and flows first.**
-   - Check retrieved `03-product/product-briefs/`, `03-product/user-journeys/`, and `02-processes/<scope>/` records. Reuse established domain actor names and glossary terms rather than inventing synonyms.
-2. **Facilitate actor and journey gaps (`pbb-design` `personas` slice).**
-   - Distinguish **external/market personas** (capture triggers, needs, and perception alongside activities) from **internal/operational personas** (focus on role, authority, current workflow, pain, and desired activity without forcing empathy-map exercises where operational clarity suffices).
-   - Ask one material question at a time for unresolved actor authorities, handoffs, or journey branches (happy path, key alternatives, business exceptions, and relevant **off-system context steps** before/after system interaction that trigger or conclude the goal).
-   - Delegate the `personas` slice. Review returned actors, authority and journeys with the participant.
-3. Request M03 with approved reusable facts, outstanding uncertainties, affected flows and the specialist result.
+Return `persona` content with `role`, `responsibilities`, `authority`, `current_activity`, `difficulty`, `desired_activity`. Return `flow` content with `trigger`, `steps`, `branches`, `handoffs` and `outcome` for grounded journeys. Complete when participants and transitions can be traced to the goal and missing authority or branches are explicit.

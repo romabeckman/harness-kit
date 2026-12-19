@@ -4,6 +4,7 @@ description: >
   Designs a Product Backlog using the Product Backlog Building (PBB)
   methodology from scope, evidence and decision history. Produces a standalone
   backlog or a linked package, with UI prototypes when needed for discovery.
+  Use for PBB authoring and revision, never for initiative orchestration or implementation.
 ---
 
 # PBB Design
@@ -14,82 +15,52 @@ Transform an initial product or feature scope into a traceable `PBB-Contract: 2`
 
 Resolve mode and slice before reading or writing records. Standalone is the default, including existing callers without an invocation override. With explicit `invocation=Orchestrated`, forward invocation and interaction mode to nested calls. Return interactive questions to the caller instead of contacting the participant. Resume the same slice with the returned disposition. Preserve Autonomous gap handling.
 
-| Mode | Trigger | Question & gap handling |
+| Mode | Trigger | PBB mapping |
 | --- | --- | --- |
-| **Interactive** (default) | Standalone or interactive caller | Ask **one material question at a time** with suggested answer, rationale, and affected scope. Let the person accept, replace, defer, or mark unknown; preserve their exact wording and original suggestion. Finalize after each question has a disposition. |
-| **Autonomous** | Invoked by `run-downstream` or explicit autonomous context | Continue without prompts. For each new material gap, record suggested answer and rationale; use provisionally only when supported, otherwise preserve unresolved state when ungrounded or conflicting. A model suggestion **never** confirms a business decision. |
-
-- **REQUIRED (both modes):** Consult existing answers before asking or inferring; preserve prior human answers, deferrals, and unknowns entry by entry. Apply explicit human decisions to affected records even when replacing a prior decision or contradicting a suggestion, and record which decision it revises.
+| **Interactive** (default) | Standalone or interactive caller | Present the phase question with its suggestion, rationale and affected scope. Let the person accept, replace, defer or mark unknown. Keep each disposition in its own decision record. |
+| **Autonomous** | Invoked by `run-downstream` or explicit autonomous context | Continue without prompts. Map proposed answers and rationale to provisional or unresolved records, preserving any prior human decision. |
 
 ### Incremental slices and resume
 
-Run Steps 1–9 end-to-end by default when invoked standalone without a stage selector. For incremental calls (`run-upstream` or targeted request), run only the requested slice while keeping `docs/pbb/{unique-id}/PBB.md` valid under `PBB-Contract: 2`:
+Run Steps 1–9 end-to-end by default when invoked standalone without a stage selector. For targeted requests, run only the requested slice while keeping `docs/pbb/{unique-id}/PBB.md` valid under `PBB-Contract: 2`:
 
 | Slice | Active steps | Required behavior |
 | --- | --- | --- |
 | `full` (default) | Steps 1–9 | Complete discovery, backlog decomposition, traceability, gap review, and UI prototype assessment. |
-| `discovery` | Steps 1–3, 8 | Author/update `1. Product`, `2. Problems`, `3. Expectations`, `8. Assumptions`, `9. Open Questions`. Keep unelaborated sections (`4`–`7`) present with `[]` bodies (and header-only `Traceability` table) — never invent placeholder personas or PBIs. |
+| `discovery` | Steps 1–3, 8 | Author/update `1. Product`, `2. Problems`, `3. Expectations`, `8. Assumptions`, `9. Open Questions`. Apply the [incremental structure](references/output-contract.md#structure) to remaining sections. |
 | `personas` | Steps 4, 8 (+ `flows/`) | Reuse grounded `Product`, `Problems`, `Expectations`; author/revise `4. Personas` (`PE01…`) and warranted `flows/FLxx.md`. |
 | `design` | Steps 5–8 (+ companions) | Author/revise `5. Functionalities` (`FN01…`), `6. Product Backlog` (`PBI01…`), `7. Traceability`, and warranted `rules.md`, `details/FNxx.md`, `decisions.md`, `coverage.md`. |
 | `sequencing` | Step 6 (ranking), 7–8 | Update `Delivery rank`, `Priority status`, `Priority reason`, and affected `Decision refs` / `Refinement state` without rewriting unrelated behavior. |
 | `prototype` | Step 9 (+ Steps 7–8 if findings change behavior) | Assess or run UI prototyping (`ui-prototype` / `read-ui-prototype`) against existing PBB or upstream context, or record explicit waiver/disposition. |
 | `selective-review` | Targeted records + Steps 7–8 | Revise/audit specified records or companions (`PBIxx`, `FNxx`, `FLxx`, `rules.md`, `Qxx`) and re-verify bidirectional traceability on affected items without disturbing independent verified records. |
 
-- **Resume invariant:** When resuming `docs/pbb/{unique-id}/` (or explicit `{unique-id}` from `run-upstream`), load `PBB.md` and only relevant companions; preserve all assigned IDs, retired `Origin` history, and `Answered by` provenance. If an existing package is inaccessible on disk, stop file edits and report `unavailable` rather than reconstructing IDs from summary.
+- **Resume invariant:** When resuming `docs/pbb/{unique-id}/` (or explicit `{unique-id}` from the caller), load `PBB.md` and only relevant companions; preserve all assigned IDs, retired `Origin` history, and `Answered by` provenance. If an existing package is inaccessible on disk, stop file edits and report `unavailable` rather than reconstructing IDs from summary.
 
 ## Input and grounding
 
 - **Primary scope:** Use supplied product/feature scope, project context, and decision history; tie every material claim to evidence or mark it unknown/provisional.
-- **Upstream `business-memory`:** When given a `business-memory retrieve` packet (or `run-upstream` context with `change:<id>`, vision guardrails, and prior decisions), apply its canonical rules, living capabilities, UX baselines (`03-product/design/`), decisions, qualified sources, and evidence gaps before asking discovery questions. If given only an authorized domain-repository root, run `business-memory retrieve` read-only for the scope.
-  - **PROHIBITED:** Infer or edit a business root. The caller owns persistence into business-memory. Keep business authority separate from implementation evidence and surface contradictions.
-- **Project context:** When refining an existing project, read `docs/business/intent.md` if present; read other business docs only when they inform boundaries or priorities via `docs/.graph.json` or `docs/business/`. Also check `docs/harness-history/learning/proposals/*.md` with `status: proposed` as unapproved candidate inputs—surface relevant proposals to the participant/operator to accept, defer, or reject (never auto-approve).
+- **Supplied context:** Accept provided guardrails, capabilities, evidence, UX baselines and decision history as inputs. Preserve source authority and surface contradictions. Do not infer a business root, start a memory session or write initiative state.
+- **Project context:** If relevant, use `docs/.digest.md` → `docs/.graph.json` → matching `must_read` and conditional `optional[]` records (including `docs/business/intent.md` and relevant learning proposals). Consult targeted ADRs or source only for unresolved details. Missing optional records neither block nor reduce quality. Treat proposed learning as unapproved.
 - **Technical context:** Consult supplied technical context or existing docs/code as needed to verify; record sources and separate established constraints from suggestions or unknowns. Preserve supplied commands, schemas, data models, diagrams, and technical artifacts in original notation when available; mark redacted secrets and flag unavailable sources or conflicting versions.
   - **PROHIBITED:** Introduce a stack, architecture, or implementation plan to fill gaps.
 
 ## Discovery and design process
 
-### 1. Understand the product
-- **REQUIRED (before summarizing):** Inventory material statements from initial scope, attachments, conversation, and later corrections. Split compound answers into individual obligations; preserve source locators, exact qualifications, examples, exclusions, and direction changes. Link short/letter answers to the option text shown in that turn. Separate accepted behavior from incidental examples, proposed defaults, and implementation suggestions. **PROHIBITED:** reconstruct a quote.
-- Extract product name (or temporary name), intention, included scope, boundaries, motivation, AS-IS, TO-BE, objectives, and material constraints. Catalogue supporting excerpts (`Sxx`); a capability can be confirmed while its cause or benefit stays uncertain.
-- Classify complexity via [the output contract](references/output-contract.md) and store level + short rationale in Product's supplemental caption. Reassess when discovery reveals critical integration, dependency, uncertainty, or cross-cutting concern (`unknown` never proves simplicity). Consult each responsibility's reference even when embedding into `PBB.md`; separate only when independent ownership is warranted.
+Consume the [phase contract](../run-upstream/references/phase-contract.md) and only the phase files selected below, relative to this skill. Do not invoke the upstream entrypoint, bootstrap, milestones or handoff. Check selected references and the [output contract](references/output-contract.md) before editing. If unavailable, STOP and report `BLOCKED` with missing paths. Never substitute a full pipeline.
 
-### 2. Identify problems
-Record each concrete current difficulty (`PRxx`) with its `Basis`. Separate difficulty from cause, impact, and proposed solution at evidence-supported confidence. If scope supplies only a solution, record a grounded assumption or preserve the gap.
+| PBB steps | Shared procedure | Document mapping |
+| --- | --- | --- |
+| 1–3 · Understand product, identify problems and expectations | [01 Discovery](../run-upstream/references/phases/01-discovery.md), [02 Vision](../run-upstream/references/phases/02-vision.md) only for unclear boundaries | Product and complexity caption, sources, PR and EX records |
+| 4 · Identify personas | [03 Personas](../run-upstream/references/phases/03-personas.md) | PE records and relevant journeys |
+| 5–6 · Identify functionalities and generate PBIs | [04 Design](../run-upstream/references/phases/04-design.md) | FN and PBI blocks, rules, dependencies, acceptance and details |
+| 6 · Rank | [05 Assessment](../run-upstream/references/phases/05-assessment.md) only for material feasibility, risk or priority questions, then [06 Sequencing](../run-upstream/references/phases/06-sequencing.md) | Journey step, rank, priority status and rationale. Ranking-only slices skip decomposition. |
+| 7–8 · Validate traceability and review gaps | [08 Synthesis](../run-upstream/references/phases/08-synthesis.md) scoped to the requested records | Derive traceability from PBIs. Apply A and Q records, reciprocal references, evidence and readiness deltas. |
+| 9 · Assess prototypes | [07 Prototyping](../run-upstream/references/phases/07-prototyping.md) | Apply the [prototype package contract](references/output-contract.md#prototype-packaging). |
 
-### 3. Identify expectations
-Link each expectation (`EXxx`) to addressed `PRxx` items and state the observable change expected by users, business, or operations. Cite metrics only when supplied; **PROHIBITED:** invent targets.
-
-### 4. Identify personas
-Include directly interacting/affected personas (`PExx`) plus participants materially affecting a result or handoff. Capture role, responsibilities, authority to act/decide, current activity, difficulty, desired activity, and linked problems/expectations. **PROHIBITED:** infer permission from a role title. Ask about missing activity/authority only when it changes scope, behavior, value, constraints, or priority; mark grounded inferences provisional and preserve other gaps as unknown.
-
-### 5. Identify functionalities
-Start from a persona activity and coherent objective; name each functionality (`FNxx`) as an action (e.g., "Browse courses"). Link personas, problems, expectations, specific benefit, and `Basis`. Group supporting PBIs and identify which benefit each PBI enables when a functionality has several.
-
-### 6. Generate PBIs
-1. **Behavior & quality discovery:** Before/during decomposition, investigate main and alternate journeys, rules, states/transitions, exceptions, integrations, permissions, handoffs, and recovery behavior affecting outcomes. Walk each functionality in persona usage order. Probe material quality attributes (security, privacy, performance, availability, accessibility, reliability, auditability, compliance, compatibility, recovery); record supplied constraints without inventing metrics, SLAs, architecture, or implementation choices, placing each in Product context, a flow, or PBI detail by scope.
-2. **Splitting & acceptance:** Express each `PBIxx` as an independently understandable result with observable outcome and benefit (concise description or user story).
-   - **Split when:** independent observable results, separately verifiable acceptance, distinct commercial priorities, or a decision blocks only one independent result.
-   - **Keep together when:** indivisible result, split has no observable value, or split is purely technical layer.
-   - **Cross-cutting obligations:** Make a PBI only if itself an independent verifiable capability; otherwise record as a rule, constraint, or AC. Write verifiable acceptance criteria for every known behavior (use [functionality details](references/functionality-details.md) when warranted).
-3. **Sequence vs. dependency vs. commercial rank:** Record `Journey step` where order matters (`null` for parallel/alternative actions). Keep journey sequence (used first), functional dependency (prerequisite outcome in flow or PBI detail), and commercial priority (delivered first) strictly separate — sequence alone establishes neither dependency nor rank.
-   - Compare PBIs in the same scope for commercial delivery using declared objective and impact, frequency, or commitment evidence. Explain order in one sentence (`Priority reason`), distinguishing `confirmed`, `proposed`, and `pending` and keeping justified ties. **PROHIBITED:** derive delivery rank from file position or journey position.
-   - In interactive mode, show proposed order when material choice remains, preferring comparative questions settling multiple ranks and reusing supplied ordering evidence.
-4. **Refinement readiness:**
-   - `ready_for_refinement`: central behavior, result, boundaries, known acceptance criteria, applicable rules, and dependencies are clear enough for refinement (missing commercial priority or complementary uncertainty alone does not block).
-   - `needs_clarification`: a material decision controlling central behavior remains open. Give an uncertain independent outcome with its own value its own PBI.
-
-### 7. Validate traceability
-Verify each PBI's links to functionality, persona, main problem, and main expectation, the source/decision behind every material claim, and all affected/inherited assumptions or questions (`Decision refs`). Check behavior, exceptions, rules, acceptance, dependencies, and quality constraints alongside structural links; keep evidence coverage distinct from behavioral completeness. Derive `## 7. Traceability` from PBI blocks and verify bidirectional parity.
-
-### 8. Review gaps and apply decisions
-- Raise gaps during discovery before consolidating affected decisions; ask **only** when the answer changes behavior, scope, value, constraints, or delivery priority. Describe affected behavior/records and ground recommendations in evidence. When sources disagree, cite both and keep disagreement open until resolved. Revisit affected steps when new facts change earlier results.
-- Apply question outcomes per mode; recheck affected outcomes, benefits, relative priorities, refinement states, and index links after any decision change (even late) while preserving independent work. Documented questions with impact and affected records are valid discovery results. Resolve or record material gaps (impact, affected records, next action) before Step 9. Use `No open questions.` when scope supplies all decisions.
-
-### 9. Investigate UI prototypes before closing discovery
-Assess UI prototypes before final validation/publication **if** frontend scope is identified, the requester requested one, or discovery found a concrete review need; read [UI prototype discovery and handoff](references/ui-prototypes.md). Frontend scope triggers assessment, not automatic generation.
-- Reuse existing evidence when sufficient; define review goal, journeys/PBIs, fidelity, and behavior level first, applying interactive/autonomous decision handling before writing files.
-- When generation is selected, pass the approved scope and any supplied visual source to `ui-prototype` per [UI prototype discovery and handoff](references/ui-prototypes.md).
-- **Packaging & revalidation:** Use the [prototype layout and review gates](references/ui-prototypes.md#generate-and-package). Revisit affected discovery records and repeat Step 7 when findings change behavior. Record unresolved findings with impact, affected IDs and next action.
+1. Pass scope, relevant existing records, supplied evidence, prior decisions, mode and allowed destination. For `selective-review`, select the owning procedure by affected subject. Never regenerate a prototype merely because a PBI changed.
+2. Resolve local references to stable package IDs. Preserve qualifications, contradictory evidence, omissions and exact human answers. Apply returned changes only within the slice and affected links. Existing facts satisfy prerequisites without rerunning previous phases.
+3. Adapt a phase question through the active mode, then resume the same procedure. Track partial results separately from completed work. On blocking input or failure preserve the last valid package and report affected IDs, gaps and next action. Use the public handoff below, never expose internal phase envelopes.
+4. If Step 9 findings change behavior, revisit the owning procedure and Steps 7–8 for the affected records. Keep unresolved feedback visible. Do not repeat generation without a new review need.
 
 ## Output location
 
@@ -102,25 +73,13 @@ Use caller-supplied `{unique-id}` verbatim; otherwise:
 
 ## Document layout
 
-Read [the output contract](references/output-contract.md) before drafting. Classify scope and reassess layout as discovery progresses, preserving IDs and history when moving content. Choose the simplest valid layout preserving evidence and behavior:
+Apply the [layout and companion ownership table](references/output-contract.md#package-layout-and-companion-ownership) before drafting. Classify scope and reassess complexity as evidence changes. Consult matching references even when embedding their content inline.
 
-| Output | Reference | Separate when |
-| --- | --- | --- |
-| `PBB.md` | [Output contract](references/output-contract.md) | Always (entry point, nine sections, core records, companion index). |
-| `context.md` | [Context](references/context.md) | Cross-cutting context, constraints, or responsibilities. |
-| `flows/FLxx.md` | [Flows](references/flows.md) | Journeys with material branches, states, handoffs, integrations, or dependencies. |
-| `rules.md` | [Rules](references/rules.md) | Shared rules or complex conditions/precedence. |
-| `details/FNxx.md` | [Functionality details](references/functionality-details.md) | Functional detail that obscures `PBB.md`. |
-| `decisions.md` | [Decisions](references/decisions.md) | Option history, excerpts, or propagation beyond core `Qxx`. |
-| `coverage.md` | [Coverage](references/coverage.md) | Obligations needing an independent coverage map. |
-| `ui-prototype/{slug}/` | [UI prototypes](references/ui-prototypes.md) | Generated discovery evidence (index its README once in `PBB.md`). |
-
-- **Standalone vs. linked:** In standalone output, embed flow details (and supplied technical blocks) under Functionalities, place shared/unestablished context in a bold caption under Product, use the companion references to embed applicable content when separate files are unnecessary, and omit unavailable technical blocks. In linked packages, keep `PBB.md` as entrypoint indexing every companion once with a one-line explanation, using the flow technical block (choosing sections/formats from input) or `context.md` / Product caption for shared material. Single-file requests embed all applicable detail in that file.
 - **Existing & legacy backlogs:** Preserve IDs and decision history. Reuse legacy backlogs by section headings; convert only when requested, preserving unknowns; treat external legacy docs as input, save revised output under `docs/pbb/{unique-id}/`, and validate before publishing.
 
 ## Validation and handoff
 
-Run contract checks across every PBI and material statement, then read back the output as a fresh participant: reconstruct a normal journey, a blocked/exceptional path, and the effect of a revised decision; repair lost conditions and broken links. Verify visual-source prototypes (`README.md` vs. image for nested components/styling; HTML vs. `README.md` and source, preserving uncertainty without invented details) and supplied technical fidelity (commands, models, diagrams, asset refs). Report entry point, prototype links or disposition, coverage gaps, and remaining decisions; never claim complete coverage from section counts or parsing alone.
+Apply the [publication gate](references/output-contract.md#completeness-and-publication-gate). Preserve the SDK-reserved destination and original scope placeholder when requested. Caller-specific response constraints take precedence over the standalone summary.
 
 ### Structured Return Summary (Orchestrator & Caller Handoff)
 

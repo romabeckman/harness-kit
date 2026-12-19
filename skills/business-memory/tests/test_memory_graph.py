@@ -1490,6 +1490,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
             'references/discovery.md',
             'references/execution-modes.md',
             'references/lifecycle.md',
+            'references/phase-contract.md',
             'references/milestone-contract.md',
             'references/memory-integration.md',
             'references/concurrency.md',
@@ -1545,6 +1546,44 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertIsNone(index['changes']['change:chg-001']['prototype'])
         self.assertEqual({}, index['prototypes'])
         self.assertNotIn(local, json.dumps(index))
+
+    def test_initiative_history_without_canvas(self):
+        import initiative_memory as im
+        self.checkout_domain()
+        change = self.write_upstream_change()
+        args = self.root, 'change:chg-001'
+        delta = dict(phase='01', status='COMPLETED', changes=[dict(
+            id='Q01', kind='decision', authority='user', refs=[], content={'answer':'7 days'})],
+            evidence=[], artifacts=[], affected_ids=['Q01'], gaps=[], question=None, next_action=None)
+        token = im.retrieve(*args)['fingerprint']
+        candidate = change.read_text(encoding='utf8').replace('revision: 7', 'revision: 8')
+        with self.assertRaises(ValueError):
+            im.publish(*args, candidate, dict(delta, changes=[{}]), token)
+        with patch.object(im.graph, 'publish_indexes', side_effect=ValueError('failure')):
+            with self.assertRaises(ValueError):
+                im.publish(*args, candidate, delta, token)
+        self.assertEqual(im.retrieve(*args)['fingerprint'], token)
+        first = im.publish(*args, candidate, delta, token)
+        self.assertEqual(im.publish(*args, candidate, delta, token), first)
+        with self.assertRaises(ValueError):
+            im.publish(*args, candidate, dict(delta, phase='02'), token)
+        candidate = change.read_text(encoding='utf8').replace('revision: 8', 'revision: 9')
+        delta['changes'][0]['content']['answer'] = '15 days'
+        im.publish(*args, candidate, dict(delta, status='BLOCKED'), first['fingerprint'])
+        packet = im.retrieve(*args)
+        self.assertEqual(packet['records'][0]['content']['answer'], '7 days')
+        self.assertEqual(len(packet['history']), 2)
+        self.assertEqual(m.reconcile(self.root), ([], []))
+        backlog = self.root / m.BACKLOG_ROOT / 'unrelated' / 'PBB.md'
+        backlog.parent.mkdir(parents=True)
+        backlog.write_bytes(b'\xff')
+        self.assertEqual(im.retrieve(*args), packet)
+        m.change_plan(*args)
+        backlog.unlink()
+        entry = next((self.root / '00-project-status/initiatives/chg-001').glob('*.json'))
+        entry.write_text('{}')
+        with self.assertRaisesRegex(ValueError, 'initiative'):
+            m.reconcile(self.root)
 
     def test_design_round_trip_conflict_and_recovery(self):
         import business_design as design

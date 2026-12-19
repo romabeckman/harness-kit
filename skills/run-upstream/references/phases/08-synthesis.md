@@ -1,25 +1,12 @@
-# Phase 08 — Synthesis and Review
+# Phase 08 — Synthesis and review
 
-Synthesize the Lean Inception MVP Canvas dimensions across existing canonical `business-memory` owners and the `change` record—**never** creating a standalone `MVP-CANVAS.md`—and execute a full traceability and authority audit (`08 — Synthesis` and `review` mode).
+Apply the [phase contract](../phase-contract.md). Require identified claims, decisions, journeys or outcomes to review. Use supplied authority, evidence, scope and related records. For selective review, restrict checks to the affected relationships.
 
-## Inputs
+1. Verify each item against its functionality, persona, main problem and expectation. Check both directions, including inherited assumptions, open questions, decisions, supersessions and evidence. Separate source coverage from behavioral completeness. For earlier discovery work, verify only relationships applicable to the supplied material.
+2. Reconstruct an ordinary journey, a blocked or exceptional path and the effect of a revised decision where applicable. Check rules, acceptance criteria, dependencies, integration constraints, quality obligations and omitted states. Identify conflicts with both sources and keep unresolved authority explicit.
+3. For changed decisions, identify impacted outcomes, benefits, relative priorities, readiness and links. Preserve independent results. For read-only review report findings by severity without edits. Otherwise return scoped corrections and decisions requiring review.
+4. For MVP synthesis only, reconcile seven dimensions: segmented personas, proposal, expected result or hypothesis, metrics, selected functionality and backlog, journeys improved, and cost or schedule constraints. Distinguish selected and deferred work. Report ungrounded estimates as unknown. Include risks and residual Business, UX and Technical questions.
 
-- Active `change` record (`## UPSTREAM CHECKPOINT`, `## OBJECTIVE`, `## CURRENT STATE`, `## TRACEABILITY`, `## EVIDENCE`, `## HISTORY`), consolidated `01`–`05` records, `00-project-status/{overview,roadmap,risks,dependencies}.md`, and associated `03-product/design/backlogs/<pbb-id>/` package / prototype descriptors.
+## Result
 
-## Facilitation steps
-
-1. **Map the 7 Lean Inception MVP Canvas dimensions to canonical owners.**
-   - Assemble and verify coherence across all 7 dimensions without creating `MVP-CANVAS.md` or duplicating canonical claims:
-
-   | Lean Inception MVP dimension | Durable canonical owner (`business-memory`) | Initiative-specific detail (`change` / PBB) |
-   | --- | --- | --- |
-   | **1. Segmented personas** | [Persona owner](../../../business-memory/references/DISCOVERY.md) and linked product briefs | PBB `## 4. Personas` (`PE01…`) & `change` scope summary |
-   | **2. MVP proposal** | `01-business/strategy/vision.md` (`Is / Is Not / Does / Does Not`) | `change` `## OBJECTIVE` |
-   | **3. Expected result / hypothesis** | `00-project-status/roadmap.md` (`Wave 1 — MVP` objective & hypothesis) | `change` `## OBJECTIVE` & `## CURRENT STATE` |
-   | **4. Metrics to validate hypothesis** | [Metric owner](../../../business-memory/references/DISCOVERY.md) (`hypothesis` claims until baseline/target confirmed) | `change` `## CURRENT STATE` / PBB `## 3. Expectations` |
-   | **5. Features & selected PBIs** | `01-business/capabilities/<cap>.md` (`[Pending delivery: change:<id>]` slices) & `01-business/rules/` | `UPSTREAM CHECKPOINT` `Selected PBIs` vs. `Deferred PBIs` & PBB `PBI01…` |
-   | **6. Journeys improved** | `03-product/user-journeys/`, `02-processes/<scope>/`, `03-product/design/` (approved UX baselines only) | PBB `flows/FLxx.md` & persisted `Prototype` locator |
-   | **7. Cost & schedule constraints** | `00-project-status/risks.md` / `dependencies.md` (durable cross-change constraints only) | `change` `## CURRENT STATE` (explicitly state `not estimated in upstream` when ungrounded—never fabricate) |
-
-2. Request traceability verification from pbb-design for selected PBIs. Request authority, attachment, structural and graph coverage audits from business-memory. Keep M08 pending on failure.
-3. Present the synthesis, approval status and outstanding Business/UX/Technical questions. In read-only review report findings by severity. Otherwise request M08 after review and confirm the returned coverage result before advancing.
+Return `review` content with `scope`, `coverage`, `findings`, `decisions` and `impact`. Include `synthesis` with the seven dimensions when requested. Complete when findings identify severity, evidence, affected records and next action, and uncovered obligations remain visible. Never infer approval from structural completeness.

@@ -9,6 +9,8 @@ Maintain persistent upstream business and product memory in a dedicated domain r
 
 ## Invocation
 
+For integrated phase results or resumption, use [initiative memory](references/INITIATIVE-MEMORY.md). Route the owning change before reading its semantic history. Never load a working or published PBB as a substitute for initiative knowledge.
+
 Standalone is the default. In `invocation=Orchestrated`, the caller owns participant interaction and phase decisions. Return unresolved role, mapping, permission and evidence questions to the caller. Use the [publication contract](references/CONSOLIDATION-RULES.md#import-a-working-package) for checkpoint and attachment operations. Read-only operations retain their own output contracts.
 
 ## Input and boundaries

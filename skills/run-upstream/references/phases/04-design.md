@@ -1,15 +1,13 @@
-# Phase 04 — Design (PBB Functionalities, PBIs, Rules, and Traceability)
+# Phase 04 — Functionalities and backlog
 
-Elaborate functionalities, Product Backlog Items (PBIs), business rules, exceptions, dependencies, and acceptance criteria by orchestrating `pbb-design` incrementally while keeping PBB Contract 2 intact.
+Apply the [phase contract](../phase-contract.md). Require an actor activity or capability with a desired result. Reuse supplied journeys, problems, expectations, obligations, policies and operational constraints.
 
-## Inputs
+1. Compare requested behavior with active rules and pending proposals. Identify contradictions before decomposition. Name each functionality as an action fulfilling a coherent persona objective. Link actors, problems, expectations, benefits and evidence.
+2. Walk each functionality in usage order. Identify states, transitions, alternatives, exceptions, recovery, rules and precedence, integrations, permissions and handoffs. Preserve relevant security, privacy, accessibility, performance, availability, reliability, audit, compliance, compatibility and recovery constraints without inventing targets or architecture.
+3. Express each backlog item as an independently understandable observable result with its specific benefit. Split for independent outcomes, separately verifiable acceptance, distinct commercial priorities or a decision blocking only one valuable outcome. Keep indivisible results together. Never split solely by technical layer. Represent cross-cutting obligations as rules or acceptance criteria unless independently valuable and verifiable.
+4. Give each known behavior testable acceptance criteria, including applicable exceptions and boundary conditions. Distinguish journey position from prerequisite outcomes. Use a null step for parallel or alternative actions. Identify external dependencies and unresolved decisions. Leave delivery ordering to the caller's sequencing request.
+5. Classify each item as `ready_for_refinement` when central behavior, outcome, boundaries, rules, known acceptance and dependencies are sufficiently defined. Use `needs_clarification` when a material decision controls the result. Missing commercial priority or complementary uncertainty alone does not block refinement.
 
-- Grounded problem, vision, personas, and journeys (`M01`–`M03` or retrieved domain/PBB baseline).
-- Canonical `01-business/capabilities/`, `01-business/rules/`, `01-business/policies/`, and `04-architecture/contracts/` records for the scope.
+## Result
 
-## Facilitation steps
-
-1. **Reconcile against living capabilities and operational rules.**
-   - Inspect operational vs. pending slices in `01-business/capabilities/` and numbered `R1…` obligations in `01-business/rules/`. Surface any contradiction between requested behavior and active rules before drafting PBIs.
-2. Delegate the `design` slice to [pbb-design](../../../pbb-design/SKILL.md), or `selective-review` for scoped corrections. Request its validated backlog, readiness changes, traceability findings and unresolved decisions.
-3. Review the affected outcomes, exceptions and business obligations. Request M04 with the specialist result, approved changes and open decisions. Keep partial review in progress or awaiting review.
+Return `functionality` content with `action`, `benefits`, `basis` and `pbi` content with `description`, `outcome`, `benefit`, `journey_step`, `dependencies`, `acceptance`, `readiness`, `origin` and `next_action`. Include applicable rules, conditions and exceptions with stable refs. Complete when each proposed result has a traceable need, coverage and readiness rationale or an explicit gap. Preserve retired origins on splits and merges.

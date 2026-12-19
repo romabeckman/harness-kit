@@ -96,7 +96,7 @@ Record result under `## 1. Product` after typed fields as a non-typed caption:
 
 ### Package layout and companion ownership
 
-Apply the [output location](../SKILL.md#output-location) for the package and companions. Keep one authoritative owner per fact and keep required core fields in `PBB.md` (a link alone never replaces an outcome, decision, or source); never split solely by length or create empty files. Discovery prototypes do not reclassify complexity; single-file requests follow [UI prototype discovery and handoff](ui-prototypes.md) and embed detail directly. Read each target reference before drafting (this contract remains authoritative for core records/typed fields):
+Apply the [output location](../SKILL.md#output-location) for the package and companions. Keep one authoritative owner per fact and keep required core fields in `PBB.md` (a link alone never replaces an outcome, decision, or source); never split solely by length or create empty files. Discovery prototypes do not reclassify complexity; single-file requests follow [prototype packaging](#prototype-packaging) and embed detail directly. Read each target reference before drafting (this contract remains authoritative for core records/typed fields):
 
 | Companion | Depth (L/M/H) | Separation trigger & authoritative scope | Reference |
 | --- | --- | --- | --- |
@@ -107,7 +107,7 @@ Apply the [output location](../SKILL.md#output-location) for the package and com
 | `details/FNxx.md` | Inc / Cond / Exp | Functional behavior, scenarios, artifacts, ACs (`ACxx`) that would clutter `PBB.md`. | [Functionality details](functionality-details.md) |
 | `decisions.md` | Inc / Cond / As warranted | Supporting excerpts, option history, change propagation beyond core `Qxx`. | [Decision history](decisions.md) |
 | `coverage.md` | Inc / Cond / Exp | Source-statement map (`EVxx`) to owners and independent semantic checks. | [Source coverage](coverage.md) |
-| `ui-prototype/{slug}/README.md` | Discovery artifact | Prototype entrypoint linking artifact/assets and `PBB.md` (index README once; never list raw assets as companions). | [UI prototypes](ui-prototypes.md) |
+| `ui-prototype/{slug}/README.md` | Discovery artifact | Prototype entrypoint linking artifact/assets and `PBB.md` (index README once; never list raw assets as companions). | [Prototype packaging](#prototype-packaging) |
 
 - **Navigation & backlinks:** Under `## 1. Product`, add `**Reading guide**` and `**Index**` linking every companion file once with a one-line purpose; leave no orphan files. Every companion links back to `PBB.md` (`../PBB.md`, `../../PBB.md`); for generated prototypes, index `README.md` once and use it to reach the entry artifact and assets without listing raw assets as companions. PBIs link to their details and details name parent IDs. Use relative links and stable anchors (`<a id="fl01"></a>` -> `[FL01](flows/FL01.md#fl01)`).
 - **Package-scoped IDs:** Scope `FL`, `ST`, `BR`, `AC`, `EV` to the package and keep them **outside** typed core fields (`Basis` and `Decision refs` use only `S`, `Q`, `A`; `Affects` uses only `PR`, `EX`, `PE`, `FN`, `PBI`, `A`, `Q`). Preserve IDs on move/reclassification; retire removed IDs without reusing or renumbering unrelated records. Merge small companion roles when appropriate.
@@ -129,6 +129,13 @@ Start with the Product Backlog (section 6). Each PBI links to its journey and de
 - [coverage.md](coverage.md) — Map from source statements to owners and checks.
 ```
 
+### Prototype packaging
+
+1. For Step 9, pass the authorized destination `ui-prototype/<slug>/` inside the selected package, the PBB entry path, review scope, source locators and affected IDs to the phase. Reuse the existing variant for revisions. Do not create directories until generation is selected.
+2. For a single-file deliverable, embed the disposition, scope and rationale directly in Product. Never emit additional files. If generation is explicitly requested too, resolve this conflict before generation in Interactive or record it unresolved and preserve the backlog in Autonomous.
+3. Apply the navigation rules above for each verified variant. Link relevant PBIs and flows to its README from supplemental captions. Preserve the generator's structured result for caller handoff. Failed or incomplete outputs must not replace verified references.
+4. Record reused evidence with its locator. For waiver, deferral, pending or unnecessary work, capture rationale and next action in Product without dangling links. Apply review findings through the affected records' decision references.
+
 ### Preserving compound statements and evidence
 
 Inventory material statements before reducing to PBIs: keep passages, speakers, qualifications, examples, exclusions, corrections, and option text alongside short letter answers. Record additions/exceptions separately; never infer value-level approval from broader approval.
@@ -141,6 +148,8 @@ Illustrative check (do not transfer into unrelated products): `"Design requires 
 | AC02 | No role selected and next step eligible | Participant continues | The next eligible step runs in sequence |
 
 ## Completeness and publication gate
+
+Follow the [shared package component](../scripts/README.md) for CLI arguments and projection fields. Use `write` for structured projections into fresh directories. For SDK-reserved destinations or existing packages, draft in place and use `check` before publication. On failure, repair reported gaps and repeat. Never recreate a reserved directory or write temporary projections outside the caller's authorized scope.
 
 Verify across both standalone and linked layouts before publishing:
 

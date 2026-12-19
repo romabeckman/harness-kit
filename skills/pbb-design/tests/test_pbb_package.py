@@ -1,0 +1,96 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = Path(__file__).resolve().parent
+SCRIPT = HERE.parent / "scripts/pbb_package.py"
+
+
+class Publication(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(dir=os.getenv("PBB_TEST_ROOT"))
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.work = self.root / "package"
+        self.src = self.root / "projection.json"
+        self.doc = json.loads((HERE / "course.json").read_text(encoding="utf8"))
+
+    def call(self, *args, blocked=False):
+        result = subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True)
+        self.assertEqual(result.returncode, 1 if blocked else 0, result.stderr or result.stdout)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["status"], "BLOCKED" if blocked else "COMPLETED")
+        return data
+
+    def write(self, *args, blocked=False):
+        self.src.write_text(json.dumps(self.doc), encoding="utf8")
+        return self.call("write", self.src, self.work, *args, blocked=blocked)
+
+    def test_semantic_retrieval_and_linked_assets(self):
+        ui = self.root / "assets/ui-prototype/course"
+        ui.mkdir(parents=True)
+        (ui / "README.md").write_text("[View](index.html) [Back](../../PBB.md)")
+        (ui / "index.html").write_text("<h1>Catalogue</h1>")
+        self.doc["companions"] = {
+            "rules.md": {"description": "Display rules", "content": "# Rules\n[Return](PBB.md)"},
+            "ui-prototype/course/README.md": {"description": "Reviewed catalogue"}
+        }
+        rows = self.doc.pop("records")
+        self.doc = {"status":"COMPLETED", "change_id":"change:course",
+                    "records":[{"content":{"pbb":v}} for v in [*rows, self.doc]]}
+        self.write("--assets", ui.parents[1])
+        self.call("check", self.work)
+        original = (self.work / "PBB.md").read_bytes()
+        self.assertIn(b"| PBI01 | FN01 | PE01 | PR01 | EX01 | Q01 |", original)
+        self.assertEqual(original.count(b"](ui-prototype/course/README.md)"), 1)
+        self.write(blocked=True)
+        self.assertEqual(original, (self.work / "PBB.md").read_bytes())
+        (self.work / "ui-prototype/course/index.html").unlink()
+        self.call("check", self.work, blocked=True)
+
+    def test_sdk_and_traceability(self):
+        self.doc["records"][-1]["fields"]["Human statement"] = "  Literal\nanswer"
+        self.write("--sdk")
+        self.call("check", self.work, "--sdk")
+        entry = self.work / "PBB.md"
+        data = entry.read_text(encoding="utf8")
+        self.assertIn('json:"  Literal\\nanswer"', data)
+        entry.write_text(data.replace("| FN01 |","| FN02 |"), encoding="utf8")
+        self.call("check", self.work, blocked=True)
+
+    def test_reject_invalid_without_partial_output(self):
+        pbi = self.doc["records"][4]["fields"]
+        for key, value in [("Functionality","FN99"), ("Persona","PR01"),
+                           ("Decision refs",[]), ("Delivery rank",0), ("Priority status","later")]:
+            old = pbi[key]
+            pbi[key] = value
+            self.write(blocked=True)
+            self.assertFalse(self.work.exists())
+            pbi[key] = old
+        self.doc["companions"] = {"../escape.md":{"description":"desc","content":"bad"}}
+        self.write(blocked=True)
+        self.assertFalse((self.root / "escape.md").exists())
+
+    def test_partial(self):
+        self.doc["records"] = self.doc["records"][:2]
+        self.write()
+        self.call("check", self.work)
+        self.assertIn("No open questions.", (self.work / "PBB.md").read_text(encoding="utf8"))
+
+    def test_index_backlink_and_anchor(self):
+        self.doc["companions"] = {"rules.md":{"description":"Limits", "content":"# Rules\n[Back](PBB.md#1-product)"}}
+        self.write()
+        text = (self.work / "PBB.md").read_text(encoding="utf8")
+        self.assertIn("**Index**", text)
+        file = self.work / "rules.md"
+        for content in ("# Rules", "[Back](PBB.md#missing)"):
+            file.write_text(content)
+            self.call("check", self.work, blocked=True)
+
+    def test_duplicate_projection_fields_rejected(self):
+        self.src.write_text('{"title":"lost",' + json.dumps(self.doc)[1:])
+        self.call("write", self.src, self.work, blocked=True)

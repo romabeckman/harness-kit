@@ -1,24 +1,12 @@
 # Phase 01 — Discovery
 
-Understand the business problem, opportunity, AS-IS vs. TO-BE context, supporting evidence, constraints, hypotheses, and expected outcomes without jumping to technical architecture or repeating facts already grounded in `business-memory`.
+Apply the [phase contract](../phase-contract.md). Require a problem, opportunity, requested capability or concrete incident. Use supplied scope, attachments, constraints, evidence, decisions and corrections.
 
-## Inputs
+1. Inventory material statements before summarizing. Split compound answers into atomic obligations. Preserve exact qualifications, exclusions, examples, source locators and changes in direction. Resolve short answers against the alternatives actually shown. Never reconstruct a quote.
+2. Identify the product or working name, intent, motivation, included and excluded scope, constraints, current operation (AS-IS) and desired result (TO-BE). Separate approved requirements, observations, examples, proposed defaults and implementation suggestions. Preserve supplied technical notation and flag conflicting versions without inventing architecture.
+3. Apply [adaptive discovery](../discovery.md) to unresolved material dimensions. Identify each difficulty separately from its cause, frequency, impact and suggested solution. A requested capability can be confirmed while its cause and benefit remain unknown.
+4. Link each expectation to the problems it addresses and an observable outcome for users, business or operations. Preserve supplied metrics and baselines without inventing targets. If only a solution is known, retain the missing problem as a gap.
 
-- Grounded retrieval packet from [00-bootstrap.md](00-bootstrap.md) (`global_guardrails`, `must_read` capabilities/rules/processes, active `change` record, and `concurrent_changes` in scope).
-- Existing `<business-root>/03-product/design/backlogs/<pbb-id>/PBB.md` (sections `1. Product`, `2. Problems`, `3. Expectations`, `8. Assumptions`, `9. Open Questions`) when an accessible PBB package is already associated.
-- Operator-supplied problem statement, PRD, feedback, metrics, or constraints.
+## Result
 
-## Facilitation steps
-
-1. **Inventory grounded facts and prior answers.**
-   - Extract confirmed problems, current operational capabilities/rules, and prior human `Qxx` or `change` decisions.
-   - Separate verified facts (`requirement` / `observation`) from unverified claims (`hypothesis`) and missing evidence.
-2. Apply [adaptive discovery](../discovery.md) before selecting questions. **Facilitate material gaps one question at a time (interactive mode).**
-   - Cover only unresolved material dimensions:
-     1. Core problem/opportunity and affected business outcomes (who suffers the pain, trigger, observable frequency/impact).
-     2. AS-IS operational behavior vs. desired TO-BE outcome.
-     3. Hard business, regulatory, or operational constraints and known exclusions.
-     4. Key hypotheses requiring validation and evidence sources.
-   - Present retrieved domain context, one grounded recommendation with rationale, and scope impact per question. Record human disposition (`accept`, `replace`, `defer`, `unknown`) verbatim.
-3. Delegate the `discovery` slice for full, design or linked PBB work. For standalone discovery send grounded findings directly to business-memory.
-4. Request M01 with the objective, evidence, hypotheses, unknowns, Business/UX/Technical gaps, review disposition and next question. Use partial status while review is pending.
+Return `product` content with `name`, `intent`, `scope`, `boundaries`, `as_is`, `to_be`, `constraints` and `depth` with rationale. Return `problem` content with `difficulty`, `cause`, `impact`, `basis` and `expectation` content with `outcome`, `metrics`, `basis`. Link related records through refs. Include hypotheses, uncertainties and their next validation action. Complete when material claims have evidence or an explicit uncertainty and the objective is distinguishable from proposed means.
