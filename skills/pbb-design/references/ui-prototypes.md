@@ -17,22 +17,10 @@ Trigger assessment if scope identifies a frontend, someone requests a prototype,
 
 ## Generate and package
 
-1. Resolve the PBB package directory first via normal naming/revision rules; create `ui-prototype/` only when generating a prototype (never share one prototype directory across different PBB packages).
-2. Assign a unique descriptive slug per review goal, journey, or comparison variant under `docs/pbb/{unique-id}/ui-prototype/{prototype-slug}/`. Keep related screens of one prototype together; reuse the slug when revising the same prototype instead of replacing a distinct variant.
-3. **Generate:** Run [ui-prototype](../../ui-prototype/SKILL.md#generate-choose-visual-fidelity-and-behavior-separately) in explicit generate mode with destination, review scope, resolved fidelity and behavior, and any supplied visual source. Consume the generated artifact and README together. If skill invocation is unavailable, apply its linked instructions directly. Report incomplete output when either deliverable is missing.
-4. **Link & index:** Ensure the generated README links to `../../PBB.md`, the entry artifact and any other needed local assets. Index each README once under `## 1. Product` in `PBB.md` and link relevant PBIs/flows by supplemental caption. Keep generated assets in the prototype directory.
-
-```text
-docs/pbb/{unique-id}/
-├── PBB.md
-└── ui-prototype/
-    ├── checkout-layout/
-    │   ├── README.md
-    │   └── index.html
-    └── shipping-error-flow/
-        ├── README.md
-        └── index.html
-```
+1. Resolve the working package via the [output location](../SKILL.md#output-location). Create its `ui-prototype/` directory only when generating.
+2. Assign a descriptive slug for the review goal and use `ui-prototype/<slug>/` within the package. Reuse the slug for revisions of the same variant.
+3. Invoke [ui-prototype](../../ui-prototype/SKILL.md#generate-choose-visual-fidelity-and-behavior-separately) with the explicit destination, review scope, resolved fidelity and behavior, and any supplied visual source. Verify the README and entry artifact together.
+4. Link the generated README to the PBB entry and the assets needed to open the prototype. Index the README once under `## 1. Product` in `PBB.md` and link relevant PBIs/flows from their captions. Verify the relative links.
 
 - **Non-authority & feedback:** A prototype is supporting discovery evidence, never authoritative for product rules, an automatic implementation PBI, or proof of approval. Apply substantive findings to existing PBB records and recheck acceptance, `Decision refs`, priorities, and `Refinement state`. For `pending`, `deferred`, or `not needed`, record disposition and next action in `PBB.md` with zero unresolvable links.
 - **Single-file caller constraint:** If a caller requires a single-file deliverable, do not silently emit extra files — record the prototype decision/scope inside `PBB.md`. If the same request explicitly demands both single-file output and a generated artifact, resolve the conflict in interactive mode or record it unresolved while preserving the backlog in autonomous mode.

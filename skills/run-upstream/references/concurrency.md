@@ -4,7 +4,7 @@
 
 ## Isolation of parallel initiatives
 
-- Every distinct initiative owns its own `00-project-status/changes/<change-id>.md` record, `## UPSTREAM CHECKPOINT`, working hypotheses, and `<work-repository>/docs/pbb/<pbb-id>/` package.
+- Every distinct initiative owns its own `00-project-status/changes/<change-id>.md`, checkpoint, hypotheses, and linked `03-product/design/backlogs/<pbb-id>/` package.
 - Parallel changes read the same canonical `01`–`05` baseline; **never duplicate domain records** per initiative and **never auto-merge initiatives** that share a scope name.
 - Link explicit inter-initiative relationships in `memory.edges` (`depends-on`, `conflicts-with`, `coordinates-with`, `split-from`) while retaining at least one edge to a canonical `01`–`05` domain record.
 
@@ -45,5 +45,5 @@ Markdown `Checkpoint revision` is an informational sequence counter, not a lock.
 ## Failure recovery playbooks (no false shared checkpoints)
 
 - **Consolidation failure:** Write the `change` checkpoint with `Consolidation: failed`, record the error and pending target records in `## NEXT ACTION`, and retry consolidation on resume (`shared_complete` remains `false`; `Handoff: completed` is blocked).
-- **Two-repository partial publication:** When `<work-repository>` (`docs/pbb/<pbb-id>/`) and `<business-repository>` are separate, **publish the recoverable artifact revision first**, then write `<work-repo>@<rev>:docs/pbb/<pbb-id>/PBB.md` (`Artifact availability: shared`) to the `change`. If artifact publication fails, keep `unpinned:docs/pbb/...` with `Artifact availability: local_only`. If `<business-repository>` sync fails after artifact publication, set `Sync: failed`, record the pinned artifact locator locally, and reconcile remote sync on resume.
-- **Unavailable working artifact on resume:** Preserve the recorded `Artifact` locator (never clear it to `none`), set `Artifact availability: unavailable`, resume business-level facilitation from semantic synthesis in the `change`, and block file-level PBB/prototype edits and `Handoff: completed` until access is restored.
+- **Artifact publication:** Publish the Business Design files in a recoverable business-memory revision before pinning their checkpoint locators. Until then, keep an unpinned locator and `Artifact availability: local_only` for any PBB. If checkpoint sync fails, set `Sync: failed` and retry from the same artifact revision on resume.
+- **Unavailable Business Design artifact on resume:** Apply [bootstrap recovery](phases/00-bootstrap.md#procedure). Resume business discussion from the change synthesis and block only operations that require the missing artifact.

@@ -4,7 +4,7 @@ Prioritize functionalities and PBIs, define the Minimum Viable Product (`Wave 1 
 
 ## Inputs and selective entry (`sequencing` mode)
 
-- Candidate `PBIxx` / `FNxx` items (`docs/pbb/<pbb-id>/PBB.md`) or living `capability:*` slices, paired with assessment ratings (`M05` or inline relative value/effort/confidence/dependency inputs; unvisited earlier phases remain `pending`).
+- Candidate `PBIxx` / `FNxx` items (`03-product/design/backlogs/<pbb-id>/PBB.md`) or living `capability:*` slices, paired with assessment ratings (`M05` or inline relative value/effort/confidence/dependency inputs; unvisited earlier phases remain `pending`).
 - Domain `00-project-status/roadmap.md` Wave Sequencer and `concurrent_changes`.
 
 ## Facilitation steps
@@ -21,6 +21,6 @@ Prioritize functionalities and PBIs, define the Minimum Viable Product (`Wave 1 
    - Present the proposed wave table (wave objective, validation hypothesis, included PBIs/capabilities, and deferred items) one material trade-off question at a time.
    - If non-MVP PBIs remain in discovery (`Deferred PBIs` != `none`), clarify whether they stay parked on this `change` (keeping `change.state` at `discovery` per [../lifecycle.md](../lifecycle.md)) or should be split by explicit human decision into a separate linked `change:*` record for independent lifecycle tracking.
 3. **Synchronize PBB `sequencing` slice, `roadmap.md`, and checkpoint (`M06`).**
-   - When a PBB package is active (`PBB ID` != `none`), invoke [pbb-design](../../../pbb-design/SKILL.md) in its **`sequencing` slice** to update `Delivery rank`, `Priority status`, `Priority reason`, and affected `Decision refs` in `docs/pbb/<pbb-id>/PBB.md`, and record **mandatory** `- Selected PBIs:` (`all` or `pbb:<pbb-id>:PBIxx, ...`) plus `- Deferred PBIs:` (`none` or `pbb:<pbb-id>:PBIxx, ...`) in `## UPSTREAM CHECKPOINT`.
+   - When a PBB package is active (`PBB ID` != `none`), invoke [pbb-design](../../../pbb-design/SKILL.md) in its **`sequencing` slice** to update `Delivery rank`, `Priority status`, `Priority reason`, and affected `Decision refs` in the [working package](00-bootstrap.md#work-on-a-pbb-package), and record **mandatory** `- Selected PBIs:` (`all` or `pbb:<pbb-id>:PBIxx, ...`) plus `- Deferred PBIs:` (`none` or `pbb:<pbb-id>:PBIxx, ...`) in `## UPSTREAM CHECKPOINT`.
    - Reconcile baseline and update `00-project-status/roadmap.md` (`scopes: []`) Wave Sequencer (`Wave 1 — MVP`, `Wave 2…`, `Deferred`) with each wave's business objective, validation hypothesis, linked `change:*` / `capability:*` IDs, and derived status (`pending`, `in_progress`, `completed`/`archived`) when authorized.
    - Set `Sequencing: completed`, `Latest milestone: M06`, increment `Checkpoint revision`, and validate via `memory_graph.py --write --expect ...` and `--check`.

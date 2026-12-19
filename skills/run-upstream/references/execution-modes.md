@@ -20,7 +20,7 @@ Execution modes express operator intent, not rigid CLI subcommands. Infer the in
 
 ## Selective execution and sufficiency rules
 
-1. **No forced linear prerequisites.** Earlier phases are not mandatory when grounded inputs from `business-memory`, an existing `docs/pbb/<pbb-id>/` package, or user-supplied evidence already satisfy the target phase's entry needs:
+1. **No forced linear prerequisites.** Earlier phases are not mandatory when grounded inputs from `business-memory`, an existing `03-product/design/backlogs/<pbb-id>/` package, or user-supplied evidence already satisfy the target phase's entry needs:
    - `vision` requires identifiable problem or strategic intent (`01-business/strategy/` or change `## OBJECTIVE`).
    - `design` requires problem/goal framing; if personas are absent, run `03 — Personas` before `04 — Design`.
    - `assessment` and `sequencing` require identifiable functionalities or PBIs (`PBB.md` or capability slices).

@@ -4,7 +4,7 @@ Synthesize the Lean Inception MVP Canvas dimensions across existing canonical `b
 
 ## Inputs
 
-- Active `change` record (`## UPSTREAM CHECKPOINT`, `## OBJECTIVE`, `## CURRENT STATE`, `## TRACEABILITY`, `## EVIDENCE`, `## HISTORY`), consolidated `01`–`05` records, `00-project-status/{overview,roadmap,risks,dependencies}.md`, and associated `docs/pbb/<pbb-id>/` package / prototype descriptors.
+- Active `change` record (`## UPSTREAM CHECKPOINT`, `## OBJECTIVE`, `## CURRENT STATE`, `## TRACEABILITY`, `## EVIDENCE`, `## HISTORY`), consolidated `01`–`05` records, `00-project-status/{overview,roadmap,risks,dependencies}.md`, and associated `03-product/design/backlogs/<pbb-id>/` package / prototype descriptors.
 
 ## Facilitation steps
 

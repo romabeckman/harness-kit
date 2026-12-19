@@ -158,12 +158,12 @@ A `change` record optionally includes `## UPSTREAM CHECKPOINT` (typically after 
 | `Latest milestone` | Required | `M00`–`M09` (`none` valid only during `bootstrap`), optional `(partial)`, `(waived)`, `(reopened)` and/or `— <label>`. Non-linear review events (`M00` Context loaded, `M01` Discovery, `M02` Vision, `M03` Users/journeys, `M04` PBB, `M05` Assessment, `M06` MVP sequenced, `M07` Prototype, `M08` Synthesis, `M09` Handoff), not maturity gates. |
 | `Checkpoint revision` | Required | Positive integer (`>= 1`) incremented per write (informational sequence; enforce concurrency via VCS revision and `--expect <id>=<fingerprint>`) |
 | `PBB ID` | Required | `none` or valid slug (`<= 20` chars, lowercase ASCII/digits/hyphens). Independent from `change-id`; list secondary packages in `## TRACEABILITY` without ambiguity. |
-| `Artifact` | Required | `none` or `[repo:]<repo>@<rev>:<path>` / `unpinned:<path>`; must reference `docs/pbb/<pbb-id>/` when `PBB ID` != `none` |
+| `Artifact` | Required | `none` or `[repo:]<repo>@<rev>:<path>` / `unpinned:<path>`; when `PBB ID` is set, reference `03-product/design/backlogs/<pbb-id>/PBB.md`. Use `none` without a PBB. Legacy `docs/pbb/` checkpoints are readable for migration. |
 | `Artifact availability` | Required | `none` (requires `Artifact: none` and `PBB ID: none`) \| `shared` (requires immutable `[repo:]<repo>@<rev>:<path>`, never `unpinned:`/`HEAD`/`local`/`provisional`) \| `local_only` \| `unavailable` |
 | `Consolidation` | Required | `not_applicable` \| `pending` \| `partial` \| `consolidated` \| `conflict_blocked` \| `failed` |
 | `Baseline snapshots` | Optional | `none` or comma-separated `<record-id>=<16-hex-fingerprint>` for selective `stale` detection |
 | `Sync` | Optional | `not_applicable` \| `local_only` \| `pending` \| `synced` \| `failed` |
-| `Prototype` | Optional | `none` \| `waived (<justification>)` \| `<locator> (<low\|medium\|high>, <static\|scripted\|functional>[, <pending_review\|reviewed\|changes_requested>])` |
+| `Prototype` | Optional | `none` \| `waived (<justification>)` \| `<locator> (<low\|medium\|high>, <static\|scripted\|functional>[, <pending_review\|reviewed\|changes_requested>])`. Resolve the Business Design README independently of `Artifact`. |
 | `Selected PBIs` | Optional | `none` \| `all` \| comma-separated `pbb:<pbb-id>:PBIxx` |
 | `Deferred PBIs` | Optional | `none` \| comma-separated `pbb:<pbb-id>:PBIxx` (disjoint from `Selected PBIs`) |
 | `Handoff target` | Optional | `none` \| `pause` \| `scope-refinement` \| `run-downstream` \| `direct-development` |
@@ -181,7 +181,7 @@ Follow bullets immediately with a 9-row table (`| Phase | Status |` or `| Phase 
 
 ## Parallel changes and optimistic reconciliation
 
-Multiple active changes may share one scope and baseline concurrently (with separate `change:*` IDs, checkpoints, and `docs/pbb/<pbb-id>/` packages) without duplicating domain files per initiative.
+Multiple active changes may share one scope and baseline concurrently (with separate `change:*` IDs, checkpoints, and Business Design backlog packages) without duplicating domain files per initiative.
 
 Reconcile mandatory checkpoints on resume, before consolidating domain records, before declaring shared knowledge updated, and before handoff:
 

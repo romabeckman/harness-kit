@@ -24,7 +24,7 @@ flowchart TD
 
     BM <-->|"Project Federation"| PM
     EXP -->|"Validated guidance published to feature docs"| PM
-    BM -->|"Context for run-upstream & PBB"| STM["Short-Term Working Memory<br/>(PBB, Scope Refinement, docs/product/)"]
+    BM -->|"Business context and persisted evidence"| STM["Short-Term Working Memory<br/>(PBB, Scope Refinement, docs/product/)"]
     PM -->|"ADRs, feature routes & RED guidance"| STM
     STM -->|"Verified delivery & consolidated decisions"| LTM
 ```

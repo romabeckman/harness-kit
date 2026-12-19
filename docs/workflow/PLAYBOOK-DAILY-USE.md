@@ -106,7 +106,9 @@ Use this flow for complex scenarios where business intent, domain boundaries, in
 /harness-kit:run-upstream
 ```
 
-For multi-session product discovery, Lean Inception vision/MVP sequencing, PBB, and prototyping backed by persistent [`business-memory`](LONG-TERM-MEMORY.md#2-business-memory-business-memory--upstream-domain-truth), start with `run-upstream`. It orchestrates phases `00` (Bootstrap) through `09` (Handoff), persisting resumable progress in `00-project-status/changes/<change-id>.md` (`## UPSTREAM CHECKPOINT`), delegating backlog construction to `pbb-design` and prototyping to `ui-prototype`, and producing an authorized handoff to `scope-refinement`, `run-downstream`, or direct development. See [SHORT-TERM-MEMORY.md](SHORT-TERM-MEMORY.md) for PBB and Scope Refinement working artifacts.
+For multi-session product discovery, Lean Inception vision/MVP sequencing, PBB, and prototyping backed by persistent [`business-memory`](LONG-TERM-MEMORY.md#2-business-memory-business-memory--upstream-domain-truth), start with `run-upstream`. It orchestrates phases `00` (Bootstrap) through `09` (Handoff), persisting resumable progress in `00-project-status/changes/<change-id>.md` (`## UPSTREAM CHECKPOINT`), delegating backlog construction to `pbb-design` and prototyping to `ui-prototype`, and producing an authorized handoff to `scope-refinement`, `run-downstream`, or direct development. See [SHORT-TERM-MEMORY.md](SHORT-TERM-MEMORY.md) for Business Design and Scope Refinement artifacts.
+
+In an interactive interview, the phase appears at the start of each question or evidence request. For example, `[Phase 01 - Discovery] Can you share a recent example of when this problem occurred?`
 
 ### 2.1 Business refinement: PBB Design
 
@@ -116,7 +118,7 @@ For multi-session product discovery, Lean Inception vision/MVP sequencing, PBB, 
 
 Provide the product or feature scope, business context, intended outcomes, and known constraints. The skill produces a Markdown backlog with `PBB-Contract: 2`, observable outcomes, commercial order, and evidence by Product Backlog Item (PBI).
 
-At the end of discovery, the skill assesses prototypes when frontend scope is identified, a prototype is requested, or a prototype would answer a concrete discovery question. Generated prototypes live under `docs/pbb/{unique-id}/ui-prototype/`, one subdirectory per prototype, and are indexed in `PBB.md`. Frontend scope alone does not require generating one.
+At the end of discovery, the skill assesses prototypes when frontend scope is identified, a prototype is requested, or a prototype would answer a concrete discovery question. Generated prototypes live under the working package's `ui-prototype/` directory and are indexed in `PBB.md`. `run-upstream` imports the package and prototypes into Business Design. Frontend scope alone does not require generating one.
 
 Use the traceability index to select PBIs and recover their sources and decisions before handing the scope to technical refinement. In interactive mode, the skill asks about decision-relevant gaps. Autonomous proposals remain provisional. Prior human answers, deferrals, and unknowns retain their original status.
 

@@ -62,7 +62,8 @@ HEADING = re.compile(r'^ {0,3}##[ \t]+(.+?)[ \t]*$')
 LIST_ITEM = re.compile(r'^[ \t]*(?:[-*+]|\d+\.)[ \t]+(.+?)[ \t]*$')
 EVIDENCE_LOCATOR = re.compile(r'(?:(?:repo|scope|decision|unpinned|pbb|source):|@|/|\.[a-z0-9]{2,4}\b)', re.I)
 TABLE_DELIMITER = re.compile(r':?-{3,}:?\Z')
-ASSET_DIRS = {'wireframes', 'mockups', 'prototypes', 'design-system'}
+BACKLOG_ROOT = '03-product/design/backlogs'
+ASSET_DIRS = {'wireframes', 'mockups', 'prototypes', 'design-system', 'backlogs'}
 MARKDOWN_LIMIT = 20_000
 KNOWLEDGE_AREAS = ('01-business/', '02-processes/', '03-product/', '04-architecture/', '05-knowledge/')
 ONTOLOGY_TYPES = {'capability', 'rule', 'contract', 'decision'}
@@ -309,7 +310,7 @@ def find_orphan_prototypes(records, prototype_paths):
     for record in records.values():
         if record['type'] == 'change':
             detail = (record.get('upstream') or {}).get('prototype_detail') or {}
-            locator = detail.get('locator')
+            locator = detail.get('path')
             if locator and not record['archived']:
                 referenced.add(locator)
             for row in record.get('prototype_history', ()):
@@ -456,7 +457,10 @@ def validate_upstream_checkpoint(meta, sections):
         require(availability != 'none', 'non-none Artifact requires shared, local_only, or unavailable availability')
         art_path = _validate_artifact_locator(artifact, shared=(availability == 'shared'))
         if pbb_id != 'none':
-            require(art_path.startswith(f'docs/pbb/{pbb_id}/'), f'Artifact path must reference docs/pbb/{pbb_id}/')
+            canonical = f'{BACKLOG_ROOT}/{pbb_id}/PBB.md'
+            legacy = f'docs/pbb/{pbb_id}/'
+            require(art_path == canonical or art_path.startswith(legacy),
+                    f'Artifact path must reference {legacy} (legacy) or {canonical}')
 
     consolidation = bullets['Consolidation']
     require(consolidation in UPSTREAM_CONSOLIDATION, f'invalid Consolidation: {consolidation}')
@@ -489,10 +493,10 @@ def validate_upstream_checkpoint(meta, sections):
                     'invalid Prototype; expected none, waived (<reason>), or <locator> (<fidelity>, <behavior>[, <status>])',
                 )
                 proto_loc, proto_fid, proto_beh, proto_rev_status = mp.groups()
-                _validate_artifact_locator(proto_loc, shared=False)
+                proto_path = _validate_artifact_locator(proto_loc, shared=False)
                 require(
-                    artifact != 'none',
-                    'generated Prototype requires Artifact and Artifact availability to track working package or standalone prototype',
+                    artifact != 'none' or is_prototype_path(proto_path),
+                    'generated Prototype without Artifact must reference a business-memory prototype README',
                 )
                 mps = SHARED_ARTIFACT_RE.fullmatch(proto_loc)
                 prototype_pinned = (
@@ -502,6 +506,7 @@ def validate_upstream_checkpoint(meta, sections):
                 )
                 prototype_detail = {
                     'locator': proto_loc,
+                    'path': proto_path,
                     'fidelity': proto_fid,
                     'behavior': proto_beh,
                     'review_status': proto_rev_status or 'pending_review',
@@ -858,7 +863,7 @@ def read_record(root, path, snapshot=None):
             prototype_history = validate_prototype_history(sections)
             if upstream is not None and prototype_history:
                 archived_protos = {r['path'] for r in prototype_history if r['lifecycle'] == 'archived'}
-                active_proto = (upstream.get('prototype_detail') or {}).get('locator')
+                active_proto = (upstream.get('prototype_detail') or {}).get('path')
                 require(
                     active_proto not in archived_protos,
                     f'archived prototype cannot remain the active UPSTREAM CHECKPOINT Prototype: {active_proto}',

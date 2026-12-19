@@ -5,7 +5,7 @@ Understand the business problem, opportunity, AS-IS vs. TO-BE context, supportin
 ## Inputs
 
 - Grounded retrieval packet from [00-bootstrap.md](00-bootstrap.md) (`global_guardrails`, `must_read` capabilities/rules/processes, active `change` record, and `concurrent_changes` in scope).
-- Existing `<work-repository>/docs/pbb/<pbb-id>/PBB.md` (sections `1. Product`, `2. Problems`, `3. Expectations`, `8. Assumptions`, `9. Open Questions`) when an accessible PBB package is already associated.
+- Existing `<business-root>/03-product/design/backlogs/<pbb-id>/PBB.md` (sections `1. Product`, `2. Problems`, `3. Expectations`, `8. Assumptions`, `9. Open Questions`) when an accessible PBB package is already associated.
 - Operator-supplied problem statement, PRD, feedback, metrics, or constraints.
 
 ## Facilitation steps

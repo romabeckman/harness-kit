@@ -52,7 +52,7 @@ def build_initiative_graph(records, prototype_paths):
                 links.append({'ref': ref, 'relation': edge['relation']})
                 document_paths[ref] = records[ref]['path']
         detail = record.get('upstream', {}).get('prototype_detail') or {}
-        locator = detail.get('locator')
+        locator = detail.get('path')
         archived_protos = {
             row['path'] for row in record.get('prototype_history', ())
             if row.get('lifecycle') == 'archived'

@@ -18,11 +18,11 @@ flowchart LR
 
 ---
 
-## 2. Upstream Working Memory: `pbb-design` & `ui-prototype`
+## 2. PBB Working Packages
 
-When framing a product or feature scope, **`pbb-design`** (often orchestrated by `run-upstream`) builds a traceable working package under `<work-repository>/docs/pbb/<pbb-id>/` (`<= 20`-character ID) following **`PBB-Contract: 2`**.
+When framing a product or feature scope, **`pbb-design`** writes the working backlog and companions under `docs/pbb/<pbb-id>/` following **`PBB-Contract: 2`**. Use the package directly with the SDK or `run-downstream`, or use its selected PBIs as scope for `tdd-orchestrator`.
 
-### Artifacts in `docs/pbb/<pbb-id>/`
+### Backlog package and linked prototypes
 
 | Artifact | Purpose |
 | --- | --- |
@@ -30,7 +30,9 @@ When framing a product or feature scope, **`pbb-design`** (often orchestrated by
 | `flows/FLxx.md` | Main, alternate, and exception user/system flows when journey complexity warrants separation. |
 | `details/FNxx.md` | Detailed acceptance criteria, atomic rules, and edge cases per functionality. |
 | `rules.md` / `decisions.md` / `coverage.md` | Warranted companion indexes for business rules, human `Qxx` dispositions, and traceability coverage. |
-| `ui-prototype/` | Exploratory local prototypes (`ui-prototype` / `read-ui-prototype`) indexed in `PBB.md` with explicit fidelity (`low`, `medium`, `high`) and behavior (`static`, `scripted`, `functional`). |
+| `ui-prototype/<slug>/` | Exploratory prototypes (`ui-prototype` / `read-ui-prototype`) indexed in `PBB.md` with explicit fidelity (`low`, `medium`, `high`) and behavior (`static`, `scripted`, `functional`). |
+
+During `run-upstream`, business-memory imports the package into `03-product/design/backlogs/<pbb-id>/` and linked prototypes into `03-product/design/prototypes/<change-id>/<slug>/`. The change links the persisted files for resumption and handoff.
 
 ### Incremental Slices & Readiness
 
@@ -77,8 +79,8 @@ During an autonomous delivery run, `run-downstream` maintains ephemeral orchestr
 
 ## 5. Promotion & Cleanup Lifecycle
 
-Short-term memory is **disposable once promoted**:
+Technical working files can be retired once their verified outcomes are promoted. Business Design retains the upstream source material.
 
-1. **Upstream → Long-Term:** Approved vision, rules, capabilities, and UX baselines from `docs/pbb/<pbb-id>/` are consolidated into `business-memory` (`01`–`05`), and self-contained prototypes are mirrored to `03-product/design/prototypes/<change-id>/<slug>/` so `docs/pbb/` can be cleaned up safely.
+1. **Upstream → Long-Term:** Approved vision, rules, capabilities, and UX baselines from the imported package are consolidated into their owning business-memory records. The persisted package retains provisional evidence and open decisions.
 2. **Downstream → Long-Term:** After Phase C `PASS`, `project-memory` updates `docs/feature/*.md`, ADRs, `.digest.md`, and `.graph.json` from verified code and specs, while `business-memory sync` reconciles `DELIVERY PROGRESS` on the originating `change:<id>`.
 3. **Reset Safety:** Running `run-downstream` with `reset` discards `docs/product/` to start a clean cycle—it never deletes `business-memory` or `project-memory`.

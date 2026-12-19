@@ -37,7 +37,7 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 
 | Skill | Use when | Primary output |
 | --- | --- | --- |
-| `run-upstream` | Orchestrate collaborative, resumable upstream discovery, Lean Inception vision/MVP sequencing, PBB, and prototyping | Progressive updates in `business-memory` (`00-project-status/changes/<id>.md` `UPSTREAM CHECKPOINT` and `01`–`05`), `docs/pbb/<id>/`, and authorized handoffs |
+| `run-upstream` | Orchestrate collaborative, resumable upstream discovery, Lean Inception vision/MVP sequencing, PBB, and prototyping | Progressive updates in `business-memory` (`00-project-status/changes/<id>.md` `UPSTREAM CHECKPOINT` and `01`–`05`), Business Design backlogs and prototypes under `03-product/design/`, and authorized handoffs |
 | `run-downstream` | Drive a backlog through planning, implementation, review, memory, and authorized deployment | Product state under `docs/product/` |
 | `ui-prototype` | Try a feature before implementation, or analyze a supplied mockup | Static, scripted, or explicitly functional local prototype, or a structural frontend specification |
 | `read-ui-prototype` | Use the existing read-only entry point for supplied screens or frames | Semantic UI specification for `developer-frontend` |

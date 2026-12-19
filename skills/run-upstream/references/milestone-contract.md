@@ -26,7 +26,7 @@ Write an incremental checkpoint update (incrementing `Checkpoint revision`) when
 3. Detection of a domain conflict, cross-change overlap, or external blocker.
 4. Invalidation of a previously recorded hypothesis.
 5. Approval of durable domain knowledge for promotion.
-6. Material change to a `docs/pbb/<pbb-id>/` package or UI prototype revision/availability.
+6. Material change to a `03-product/design/backlogs/<pbb-id>/` package or UI prototype revision/availability.
 7. Explicit operator pause or mode switch.
 8. Pre-handoff reconciliation check.
 
@@ -42,4 +42,4 @@ Never conflate checkpointing, consolidation, and repository synchronization:
 
 ### Read-only fallback
 
-Request scoped write authorization during `00 — Bootstrap`. If the operator declines or restricts writes, run facilitation in **read-only mode**: present synthesis and recommended checkpoint diffs in chat, run only `--retrieve` / `--find` / `--check`, and state explicitly at every pause that **no changes were persisted to `business-repository` or `docs/pbb/`**.
+Request scoped write authorization during `00 — Bootstrap`. If the operator declines or restricts writes, run facilitation in **read-only mode**: present synthesis and recommended checkpoint diffs in chat, run only `--retrieve` / `--find` / `--check`, and state explicitly at every pause that **no changes were persisted to `business-repository`**.

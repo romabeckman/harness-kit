@@ -41,7 +41,7 @@ Run Steps 1–9 end-to-end by default when invoked standalone without a stage se
 
 - **Primary scope:** Use supplied product/feature scope, project context, and decision history; tie every material claim to evidence or mark it unknown/provisional.
 - **Upstream `business-memory`:** When given a `business-memory retrieve` packet (or `run-upstream` context with `change:<id>`, vision guardrails, and prior decisions), apply its canonical rules, living capabilities, UX baselines (`03-product/design/`), decisions, qualified sources, and evidence gaps before asking discovery questions. If given only an authorized domain-repository root, run `business-memory retrieve` read-only for the scope.
-  - **PROHIBITED:** Infer or edit a domain root. Keep business authority separate from implementation evidence; surface material contradictions between requested scope, existing PBB records, and canonical rules.
+  - **PROHIBITED:** Infer or edit a business root. The caller owns persistence into business-memory. Keep business authority separate from implementation evidence and surface contradictions.
 - **Project context:** When refining an existing project, read `docs/business/intent.md` if present; read other business docs only when they inform boundaries or priorities via `docs/.graph.json` or `docs/business/`. Also check `docs/harness-history/learning/proposals/*.md` with `status: proposed` as unapproved candidate inputs—surface relevant proposals to the participant/operator to accept, defer, or reject (never auto-approve).
 - **Technical context:** Consult supplied technical context or existing docs/code as needed to verify; record sources and separate established constraints from suggestions or unknowns. Preserve supplied commands, schemas, data models, diagrams, and technical artifacts in original notation when available; mark redacted secrets and flag unavailable sources or conflicting versions.
   - **PROHIBITED:** Introduce a stack, architecture, or implementation plan to fill gaps.
@@ -89,11 +89,11 @@ Verify each PBI's links to functionality, persona, main problem, and main expect
 Assess UI prototypes before final validation/publication **if** frontend scope is identified, the requester requested one, or discovery found a concrete review need; read [UI prototype discovery and handoff](references/ui-prototypes.md). Frontend scope triggers assessment, not automatic generation.
 - Reuse existing evidence when sufficient; define review goal, journeys/PBIs, fidelity, and behavior level first, applying interactive/autonomous decision handling before writing files.
 - When generation is selected, pass the approved scope and any supplied visual source to `ui-prototype` per [UI prototype discovery and handoff](references/ui-prototypes.md).
-- **Packaging & revalidation:** Save each prototype in its own subdirectory under `docs/pbb/{unique-id}/ui-prototype/` (multiple artifacts allowed; **PROHIBITED:** placeholders or dangling links for ungenerated proposals). Record how each artifact informs the backlog without treating prototype/proposed behavior as confirmed. Revisit affected discovery records and repeat Step 7 if findings reveal gaps or corrections. Complete when prototype decisions/findings are resolved or recorded with impact, affected records, and next action; adds **no** heading to `PBB.md`.
+- **Packaging & revalidation:** Use the [prototype layout and review gates](references/ui-prototypes.md#generate-and-package). Revisit affected discovery records and repeat Step 7 when findings change behavior. Record unresolved findings with impact, affected IDs and next action.
 
 ## Output location
 
-Save all PBB documents under `docs/pbb/{unique-id}/` relative to project root (`{unique-id}` `<= 20` chars including hyphens; entry `docs/pbb/{unique-id}/PBB.md`, companions inside that directory).
+Save the working package under `docs/pbb/{unique-id}/` relative to the caller's working root. Use `PBB.md` as the entry point and keep companions in the package. Honor the caller's explicit working package directory. Use `{unique-id}` of at most 20 characters including hyphens.
 
 Use caller-supplied `{unique-id}` verbatim; otherwise:
 1. Check `docs/pbb/`: when revising the same backlog, reuse its directory name even if its title changed.
@@ -113,7 +113,7 @@ Read [the output contract](references/output-contract.md) before drafting. Class
 | `details/FNxx.md` | [Functionality details](references/functionality-details.md) | Functional detail that obscures `PBB.md`. |
 | `decisions.md` | [Decisions](references/decisions.md) | Option history, excerpts, or propagation beyond core `Qxx`. |
 | `coverage.md` | [Coverage](references/coverage.md) | Obligations needing an independent coverage map. |
-| `ui-prototype/{slug}/` | [UI prototypes](references/ui-prototypes.md) | Generated discovery prototypes (index `README.md` once in `PBB.md`). |
+| `ui-prototype/{slug}/` | [UI prototypes](references/ui-prototypes.md) | Generated discovery evidence (index its README once in `PBB.md`). |
 
 - **Standalone vs. linked:** In standalone output, embed flow details (and supplied technical blocks) under Functionalities, place shared/unestablished context in a bold caption under Product, use the companion references to embed applicable content when separate files are unnecessary, and omit unavailable technical blocks. In linked packages, keep `PBB.md` as entrypoint indexing every companion once with a one-line explanation, using the flow technical block (choosing sections/formats from input) or `context.md` / Product caption for shared material. Single-file requests embed all applicable detail in that file.
 - **Existing & legacy backlogs:** Preserve IDs and decision history. Reuse legacy backlogs by section headings; convert only when requested, preserving unknowns; treat external legacy docs as input, save revised output under `docs/pbb/{unique-id}/`, and validate before publishing.
@@ -125,7 +125,7 @@ Run contract checks across every PBI and material statement, then read back the 
 ### Structured Return Summary (Orchestrator & Caller Handoff)
 
 Return on every full, incremental, resumed, or selective-review run:
-- **Package identity & slice:** `pbb_id` (`<= 20` chars), executed slice (`full` | `discovery` | `personas` | `design` | `sequencing` | `prototype` | `selective-review`), complexity (`Low` | `Medium` | `High`), entry path `docs/pbb/{unique-id}/PBB.md`, and touched companions.
+- **Package identity & slice:** `pbb_id` (`<= 20` chars), executed slice (`full` | `discovery` | `personas` | `design` | `sequencing` | `prototype` | `selective-review`), complexity (`Low` | `Medium` | `High`), resolved working entry path, and touched companions.
 - **Record & readiness delta:** created, updated, and retired (`Origin`) IDs; PBIs in `ready_for_refinement` vs. `needs_clarification`; priority states (`confirmed`, `proposed`, `pending`).
 - **Decisions, hypotheses & evidence:** human-validated `Qxx` answers eligible for consolidation, provisional/`Axx` hypotheses, unresolved/deferred `Qxx` categorized by **Business / UX / Technical** impact, and qualified `Sxx` locators.
-- **Prototype disposition:** `not_needed` / `waived` (justification), `reused_evidence` (locator), `generated` (`docs/pbb/{unique-id}/ui-prototype/{slug}/index.html`, `fidelity`, `behavior`, `review_status`), or `deferred` (next action).
+- **Prototype disposition:** `not_needed` / `waived` (justification), `reused_evidence` (locator), `generated` (working entry path, `fidelity`, `behavior`, `review_status`), or `deferred` (next action).

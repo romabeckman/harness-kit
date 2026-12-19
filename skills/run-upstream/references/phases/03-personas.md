@@ -5,7 +5,7 @@ Identify the actors/personas, their current vs. desired activities, responsibili
 ## Inputs
 
 - Grounded problem and vision boundaries (`M01`/`M02` or retrieved `03-product/` and `02-processes/` records).
-- Existing `docs/pbb/<pbb-id>/` package when present.
+- Existing `03-product/design/backlogs/<pbb-id>/` package when present.
 
 ## Facilitation steps
 
@@ -14,7 +14,7 @@ Identify the actors/personas, their current vs. desired activities, responsibili
 2. **Facilitate actor and journey gaps (`pbb-design` `personas` slice).**
    - Distinguish **external/market personas** (capture triggers, needs, and perception alongside activities) from **internal/operational personas** (focus on role, authority, current workflow, pain, and desired activity without forcing empathy-map exercises where operational clarity suffices).
    - Ask one material question at a time for unresolved actor authorities, handoffs, or journey branches (happy path, key alternatives, business exceptions, and relevant **off-system context steps** before/after system interaction that trigger or conclude the goal).
-   - Invoke [pbb-design](../../../pbb-design/SKILL.md) in its incremental **`personas` slice** (Step 4, Step 8, and warranted `flows/FLxx.md`), passing the `business-memory retrieve` packet and existing `docs/pbb/<pbb-id>/` package when present. Materialize or update `## 4. Personas` (`PE01…`: `Current activity`, `Desired activity`, `Problems`, `Expectations`, `Basis`) and modular journey companions without disturbing existing `PRxx`/`EXxx`/`Qxx` IDs. Consume `pbb-design`'s structured return summary to update traceability and uncertainties.
+   - Invoke [pbb-design](../../../pbb-design/SKILL.md) in its incremental **`personas` slice** (Step 4, Step 8, and warranted `flows/FLxx.md`), passing the `business-memory retrieve` packet and the [working package](00-bootstrap.md#work-on-a-pbb-package) seeded from Business Design when available. Materialize or update `## 4. Personas` (`PE01…`: `Current activity`, `Desired activity`, `Problems`, `Expectations`, `Basis`) and modular journey companions without disturbing existing `PRxx`/`EXxx`/`Qxx` IDs. Consume `pbb-design`'s structured return summary to update traceability and uncertainties.
 3. **Review, consolidate, and checkpoint (`M03`).**
    - Present actors and journey steps for participant review.
    - Promote only approved, reusable domain actor facts (`03-product/product-briefs/`), user journeys (`03-product/user-journeys/`), and business process flows (`02-processes/<scope>/`) via `business-memory` consolidation rules after baseline reconciliation.

@@ -1504,6 +1504,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
             'references/phases/07-prototyping.md',
             'references/phases/08-synthesis.md',
             'references/phases/09-handoff.md',
+            'templates/participant-messages.md',
         }
         actual_files = {p.relative_to(skill_dir).as_posix() for p in skill_dir.rglob('*') if p.is_file()}
         self.assertEqual(expected_files, actual_files)
@@ -1544,6 +1545,50 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertIsNone(index['changes']['change:chg-001']['prototype'])
         self.assertEqual({}, index['prototypes'])
         self.assertNotIn(local, json.dumps(index))
+
+    def test_business_design_backlog_is_an_attachment_and_has_canonical_locator(self):
+        self.checkout_domain()
+        package = self.root / '03-product/design/backlogs/checkout-fast'
+        (package / 'flows').mkdir(parents=True)
+        (package / 'PBB.md').write_text('# Checkout\n\nPBB-Contract: 2\n', encoding='utf-8')
+        (package / 'flows/FL01.md').write_text('# Checkout flow\n', encoding='utf-8')
+        locator = 'unpinned:03-product/design/backlogs/checkout-fast/PBB.md'
+        path = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Artifact': locator, 'Artifact availability': 'local_only',
+        }))
+        m.build(self.root)
+        self.assertEqual(locator, m.read_record(self.root, path)['upstream']['artifact'])
+        self.assertIsNone(m.read_record(self.root, package / 'flows/FL01.md'))
+
+        self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Artifact': locator.replace('PBB.md', 'flows/FL01.md'),
+            'Artifact availability': 'local_only',
+        }))
+        with self.assertRaisesRegex(ValueError, 'Artifact path must reference'):
+            m.build(self.root)
+
+    def test_canonical_standalone_prototype_needs_no_pbb_artifact(self):
+        self.checkout_domain()
+        prototype = '03-product/design/prototypes/chg-001/main/README.md'
+        (self.root / prototype).parent.mkdir(parents=True)
+        (self.root / prototype).write_text('# Prototype\n', encoding='utf-8')
+        path = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Mode': 'prototype', 'Current phase': 'prototyping', 'Latest milestone': 'M00',
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+        }, {'Prototyping': 'awaiting_review'}, extra_bullets=[
+            f'- Prototype: {prototype} (high, static, pending_review)',
+        ]))
+        m.build(self.root)
+        self.assertEqual(prototype, m.read_record(self.root, path)['upstream']['prototype_detail']['path'])
+
+        self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Mode': 'prototype', 'Current phase': 'prototyping', 'Latest milestone': 'M00',
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+        }, {'Prototyping': 'awaiting_review'}, extra_bullets=[
+            f'- Prototype: business-repo@def789:{prototype} (high, static, pending_review)',
+        ]))
+        index = m.build(self.root)[m.INITIATIVE_INDEX]
+        self.assertEqual(prototype, index['changes']['change:chg-001']['prototype'])
 
     def test_standalone_prototyping_without_pbb_and_incremental_feedback_loop(self):
         self.checkout_domain()
