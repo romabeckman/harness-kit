@@ -126,7 +126,7 @@ For unmarked scope, use the existing synthesis.
    - *Standard formal handoff:* The package carries `PBB-Contract: 2`, is readable at the pinned revision (or at the local `unpinned:` path when `Handoff authorization` explicitly authorizes `local_only` single-workspace intake), and every selected `pbb:<pbb-id>:PBIxx` exists with `Refinement state: ready_for_refinement`. Verify via `--retrieve --change <change-id>` that `reconciliation.handoff_stale: false`, `drifted_records`, `added_scope_records`, and `domain_claim_conflicts` are empty, and `UPSTREAM CHECKPOINT` records `Handoff: completed` with target `run-downstream` (or authorized `local_only` single-workspace intake with no `blocked`/`stale` phases).
    - *Operator-authorized partial start (including direct `change` calls):* If upstream artifacts are incomplete (e.g., `Handoff` not yet `completed`, missing/partial `PBB.md`, `needs_clarification` PBIs, or open business/UX gaps) **and** the operator explicitly instructed `run-downstream` to develop that scope/change, **do not halt** and **do not** skip state-machine initialization (`docs/product/`). Synthesize `BACKLOG.md` from all available `business-memory` records (`change:<id>`, rules, requirements, capabilities, persisted prototypes in `03-product/design/prototypes/<change-id>/`) and any partial PBB. Operator authorization implicitly authorizes the LLM and its sub-agents (`scope-refinement`, `tdd-orchestrator`) to fill remaining gaps autonomously with coherent defaults grounded in `business-memory`, logging those assumptions in `DECISIONS.md` (`Upstream partial intake authorized by operator — gaps resolved autonomously`). Halt before Step 1.3 **only** on unrecoverable structural corruption or when an incomplete handoff arrives without operator instruction to proceed.
 2. Import **only** `Selected PBIs` (all PBIs when `all`; or all synthesized features when starting from a partial upstream/change scope). Never plan, implement, or rank `Deferred PBIs`; record them once with `PRODUCT decision --feature "-" --decision "Deferred upstream PBIs excluded" --rationale "change:<id>; <deferred IDs>" --once`.
-3. Record the origin mapping for every imported feature with `PRODUCT decision --feature <id> --decision "Origin change:<id>" --rationale "<pinned PBB locator or business-memory change>; PBIs <ids>" --once`, alongside the standard PBI mapping. When `UPSTREAM CHECKPOINT` references a persisted prototype under `03-product/design/prototypes/<change-id>/<slug>/` in `business-memory`, pass its `README.md` (and `index.html` reference, marked non-production) to frontend implementation tasks even if `docs/pbb/` is no longer present locally. Do not copy or mirror `UPSTREAM CHECKPOINT` into `docs/product/`.
+3. Record the origin mapping for every imported feature with `PRODUCT decision --feature <id> --decision "Origin change:<id>" --rationale "<pinned PBB locator or business-memory change>; PBIs <ids>" --once`, alongside the standard PBI mapping. Resolve applicable prototype sources using the [frontend UX contract](../scope-refinement/references/frontend-ux-traceability.md#source-intake) and pass their locators and review scope to refinement and frontend implementation tasks. Do not copy or mirror `UPSTREAM CHECKPOINT` into `docs/product/`.
 4. Stay inside the authorized boundaries: selected PBIs, approved rules and acceptance criteria. Under standard formal handoff, log newly discovered business questions as pending outcomes; under operator-authorized partial start, resolve implementation-blocking gaps autonomously, log each assumption in `DECISIONS.md`, and keep the autonomous loop running without pausing.
 
 **1.3 Create files (Initialize by copying templates):**
@@ -257,7 +257,7 @@ inputs:
   ${rules}        = "No additional rules provided"  // unless constraints exist
 ```
 
-**A3. Verify:** Require a non-empty `docs/specs/{domain}/004-*-test-scenarios.md` and a corresponding `003-*-tactical-design.md` for each project in `${projectPaths}` before proceeding to A4.
+**A3. Verify:** Require a non-empty `docs/specs/{domain}/004-*-test-scenarios.md` and a corresponding `003-*-tactical-design.md` for each project in `${projectPaths}` before proceeding to A4. Apply the [UX planning check](../scope-refinement/references/frontend-ux-traceability.md#planning-and-review). Route failures through the invalid-spec path and re-run A3 before importing affected tasks.
 
 **A4. Task breakdown:**\
 In each expected `003-*-tactical-design.md`, parse the fenced JSON array immediately after `## Section 6 — Ordered Development Tasks`. Require at least one task per file and a non-empty `id` and `title` for every task. After validating all files, add only rows missing from `DEVELOPMENT-STATE.md` by `Feature ID + Project + Task ID`. Preserve existing rows and statuses.
@@ -371,6 +371,8 @@ Read `docs/specs/${domain}/TL.json` (Score A) and `docs/specs/${domain}/QA.json`
 
 **C6. Verdict Gate & DECISIONS.md update:**
 
+Apply the [UX review check](../scope-refinement/references/frontend-ux-traceability.md#planning-and-review). Record UX evidence or gaps in the verdict rationale and include unresolved UX findings in the rework log on RETRY.
+
 Run the matching commands below in the order required by the verdict's steps. Use the saved verdict and target rework count on recovery. Use `PRODUCT decision --feature <id> --decision <verdict-message> --scores <scores> --rationale <evidence> --once` at the audit step, and persist the next phase after completing the corresponding report and evidence operations.
 
 | Verdict | Backlog command | Task command | Next phase command |
@@ -386,7 +388,8 @@ Evaluate the gates below in order and apply the first match. Treat `isCrashing` 
 
 ```
 IF feature's Score A >= ${scoreThresholdTL} AND Score B >= ${scoreThresholdAdv}
-   AND no HIGH/CRITICAL vulnerability AND isCrashing != true:
+   AND no HIGH/CRITICAL vulnerability AND isCrashing != true
+   AND UX review is satisfied or not applicable:
 ```
 
 1. `BACKLOG.md[feature]` (the active feature in backlog) → `Status: COMPLETED`, `Score (TL): A`, `Score (Adv): B`

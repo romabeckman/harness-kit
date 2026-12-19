@@ -13,6 +13,8 @@ Before recording `M09 — Handoff recorded` (`Handoff: completed`), ensure the `
 5. **Risks, dependencies & accepted open items:** unresolved non-blocking assumptions/questions explicitly accepted for downstream refinement, plus cross-change/project dependencies.
 6. **Destination & explicit authorization:** `Handoff target` (`pause`, `scope-refinement`, `run-downstream`, or `direct-development`) and `Handoff authorization` (`authorized (<human-decision-or-request-locator>)` required for any target other than `pause`).
 
+For selected UI work, pass the reviewed prototype README and its structural specification per [Phase 07](phases/07-prototyping.md), with the source revision or authorized local locator. A missing spec or unresolved review scope remains an explicit handoff gap. Apply the existing partial handoff rule when authorized.
+
 ## Destination gate matrix
 
 | `Handoff target` | Mandatory gate conditions | Lifecycle & consumer behavior |

@@ -88,10 +88,7 @@ Verify each PBI's links to functionality, persona, main problem, and main expect
 ### 9. Investigate UI prototypes before closing discovery
 Assess UI prototypes before final validation/publication **if** frontend scope is identified, the requester requested one, or discovery found a concrete review need; read [UI prototype discovery and handoff](references/ui-prototypes.md). Frontend scope triggers assessment, not automatic generation.
 - Reuse existing evidence when sufficient; define review goal, journeys/PBIs, fidelity, and behavior level first, applying interactive/autonomous decision handling before writing files.
-- **Visual source supplied** (image/screen/frame/mockup informing a prototype):
-  1. Run `read-ui-prototype` first to create a structural Markdown specification (preserving component hierarchy down to internal elements, layout, visible states, interactions, content, navigation, responsive behavior, observed styling; marking illegible details unknown) and save as the prototype's `README.md`.
-  2. Run `ui-prototype` in explicit `generate` mode passing both the visual source and `README.md`. Neither turns proposed behavior into a confirmed decision.
-- **No visual source:** Run `ui-prototype` `generate` mode directly from approved scope (never invoke reader or fabricate a visual spec; use generator handoff `README.md`).
+- When generation is selected, pass the approved scope and any supplied visual source to `ui-prototype` per [UI prototype discovery and handoff](references/ui-prototypes.md).
 - **Packaging & revalidation:** Save each prototype in its own subdirectory under `docs/pbb/{unique-id}/ui-prototype/` (multiple artifacts allowed; **PROHIBITED:** placeholders or dangling links for ungenerated proposals). Record how each artifact informs the backlog without treating prototype/proposed behavior as confirmed. Revisit affected discovery records and repeat Step 7 if findings reveal gaps or corrections. Complete when prototype decisions/findings are resolved or recorded with impact, affected records, and next action; adds **no** heading to `PBB.md`.
 
 ## Output location

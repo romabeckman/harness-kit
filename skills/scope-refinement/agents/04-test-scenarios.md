@@ -20,13 +20,16 @@ NO CODE — scenarios are specifications only, not executable tests.
 NAMING  — "Should [expected behavior] when [condition/context]"
 FORMAT  — Given / When / Then for every scenario
 SOURCE  — derive ONLY from Aggregates, VOs, Use Cases, and Events
-          in 003-*-tactical-design.md of that project.
+          in 003-*-tactical-design.md of that project, plus accepted frontend UX criteria
+          in the tactical design under the frontend UX contract.
           Do NOT invent scenarios not traceable to the Tactical Design.
 LANGUAGE — use Ubiquitous Language terms exclusively — no generic placeholders.
 APPLICABILITY — every checklist item below is a candidate, not a mandatory scenario.
                 Include it only when traceable to the Tactical Design or an existing project contract.
                 Mark an inapplicable subsection N/A with one-line justification; never invent behavior.
 ```
+
+For frontend UX, apply the [frontend UX contract](../references/frontend-ux-traceability.md#specification).
 
 </spec_rules>
 

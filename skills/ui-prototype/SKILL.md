@@ -5,7 +5,7 @@ description: Generate a low-, medium-, or high-fidelity local UI prototype, from
 
 # UI Prototype
 
-Choose one mode per request: **generate** a local prototype for review or **read** an existing interface into a frontend specification. The read-only `read-ui-prototype` skill remains available directly.
+Choose one mode per request: **generate** a local prototype and its structural README for review or **read** an existing interface into a frontend specification. The read-only `read-ui-prototype` skill remains available directly.
 
 ## Select the mode first
 
@@ -48,9 +48,11 @@ Read the chosen reference before creating the artifact. Apply its scope limits a
 
 Use the explicit behavior request when given. Otherwise use the defaults above. If the review goal makes it materially unclear whether a scripted transition is enough or real behavior is needed, ask a focused question before implementing logic. A “low-fidelity Tetris prototype” is a wireframe of the playfield and controls, not a playable game.
 
-1. Define what the prototype should help review and the screens or states needed. Use supplied assets as evidence; do not invent consequential business rules. Keep examples fictional and visibly distinguish static or simulated outcomes from working behavior.
+1. Define what the prototype should help review and the screens or states needed. If a supplied visual source informs generation, use the [reader contract](../read-ui-prototype/SKILL.md) against that source first and pass its analysis as generation context. Keep examples fictional and identify simulated outcomes. Preserve uncertainty and existing business decisions.
 2. Match the artifact to the scope: for static work, prefer a visual artifact such as a standalone HTML/CSS wireframe with no JavaScript; for scripted work, add only the links or minimal state switching needed; for explicitly functional work, add only the requested local logic. Use the requester's destination if provided; otherwise use a dedicated prototype directory. Do not overwrite unrelated work or change production files, dependencies, or configuration. Do not use live services, production data, or credentials, and do not deploy.
-3. Verify what was requested: inspect static screens and labels; walk the prepared path for scripted work; test the requested behavior for functional work. State any verification limits. In the handoff, include the artifact path, how to open it, the fidelity and behavior levels, and what is deliberately not implemented:
+3. Verify what was requested: inspect static screens and labels; walk the prepared path for scripted work; test the requested behavior for functional work. State any verification limits.
+4. **Write the prototype README.** For every new or revised prototype, invoke [read-ui-prototype](../read-ui-prototype/SKILL.md) with the generated artifact and its reachable screens or states as the explicit source, even when no visual source was supplied at intake. If skill invocation is unavailable, apply its linked instructions directly. Use rendered evidence for visual claims and artifact inspection for supported structure and behavior. Record unknowns with the reader's uncertainty marker. Store the Markdown inside the reader's outer copy fence as normal Markdown under `## Structural Specification` in the prototype folder's `README.md`, preserving internal formatting and using nested headings. Replace that section on revisions and preserve other README sections. The artifact and its matching structural specification are required to report generation complete. If the artifact cannot be inspected, report the gap and leave documentation incomplete.
+5. **Record handoff metadata in the same README**:
    - **Reference & package:** entry artifact path (`docs/pbb/<pbb-id>/ui-prototype/<prototype-slug>/index.html` and `README.md`, or standalone directory), associated `pbb-id` / `change-id` when supplied, and local opening instructions.
    - **Fidelity & behavior:** visual fidelity (`low` | `medium` | `high`), behavior level (`static` | `scripted` | `functional`), and explicit non-production status.
    - **Scope, provisional states & omissions:** depicted approved rules/journeys, simulated or provisional elements, verification checks performed, and deliberate omissions.
