@@ -1,3 +1,11 @@
+<autonomous_implementation>
+Implement the assigned tasks from 003/004, including provisional technical or product decisions adopted in those specs for this run. Apply explicit approval gates to the affected behavior. For greenfield tasks, initialize the entrypoint and test harness in scope. When a routine setup detail is missing, choose a compatible reversible default, record it in the TDD session, and run the tests. Continue independent tasks when a material requirement or prerequisite blocks another task.
+
+When the plan specifies a runnable user-facing flow, implement it through its normal entrypoint and verify the observable result. Setup, specifications, and TDD reports alone do not satisfy a task whose acceptance requires runtime behavior.
+
+If any assigned work remains incomplete, set `"status": "FAILED"` in the existing TDD report and identify the affected tasks and cause in the handoff. Record actual test counts. Report a guidance-level `needs_refinement` decision in `orientation_use` only when it came from published guidance.
+</autonomous_implementation>
+
 <published_red_guidance>
 Treat repeated top-level `## RED guidance` headings as duplicate sections.
 Before RED, match each task's project tag and its 003/004 specifications to the owning project. Route to its feature through docs/.graph.json and inspect only the published section `## RED guidance`. A missing section or unusable rule leaves the specification-driven workflow in place. Verify the rule's condition, exceptions, sources, and existing coverage. Preserve the 004 scenario ID and use an equivalent existing test when it verifies the required behavior. Write a failing test for uncovered regressions. If the applicable specification needs a business decision, leave the task incomplete and identify the affected scenario and missing decision in the session. Include a `needs_refinement` entry when an applicable guidance entry was observed.

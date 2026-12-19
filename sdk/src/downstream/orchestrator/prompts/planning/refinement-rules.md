@@ -9,6 +9,5 @@ Use Delivery rank and Priority status together. Treat proposed ranks as recommen
 any differences between commercial order and operational dependencies.
 For older PBB records, use their headings for mapping. When the context contains only scope and
 business answers, use the recorded question IDs and refine from the supported scope.
-Preserve deferred and unknown answers. Identify affected questions and PBIs where available.
-Resolve ambiguous mappings or missing references before deriving affected tasks. Refine independent supported behavior.
+Preserve explicit deferrals and answers recorded as unknown. Identify the affected questions and PBIs where available. Apply the planning workflow to missing references and delegated choices when deriving independent tasks.
 </refinement_rules>
