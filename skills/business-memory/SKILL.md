@@ -81,3 +81,5 @@ Return an operation-specific summary without implying implementation authorizati
 - **`sync`:** Assessed change/project IDs, reconciled states and slice checkpoints, auto-archived change IDs, checked source revisions, blockers, unavailable sources, index check results.
 - **`archive`:** Archived/reopened change IDs, Archival Gate or reopening rationale check, moved paths, `--write`/`--check` results.
 - **`review`:** Audit findings by severity, structural (`--check`) vs. semantic/evidence gaps, archival candidates, stale/conflicted records, recommended repairs.
+
+For discovery consolidation, evaluation or cross-layer traceability use [semantic ownership and routes](references/DISCOVERY.md).

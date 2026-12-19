@@ -2,6 +2,8 @@
 """Macro-level domain index (`.graph.json`), global orientation/guardrails, catalog, and find."""
 import re
 
+from document_lifecycle import operational
+
 AREAS = ('00-project-status', '01-business', '02-processes', '03-product', '04-architecture', '05-knowledge')
 GLOBAL_STATUS_PATHS = {
     '00-project-status/overview.md',
@@ -49,7 +51,14 @@ def reading_policy(policy):
 
 def entry(records, i, *keys):
     r = records[i]
-    return {'id': i, **{k: sorted(r[k]) if isinstance(r[k], list) else r[k] for k in keys}}
+    result = {'id': i, **{k: sorted(r[k]) if isinstance(r[k], list) else r[k] for k in keys}}
+    if 'lifecycle' in r:
+        result['lifecycle'] = r['lifecycle']
+        if r['lifecycle']['status'] == 'superseded':
+            result['superseded_by'] = next(
+                edge['target'] for edge in r['edges'] if edge['relation'] == 'superseded-by'
+            )
+    return result
 
 
 def objects(value, keys, unique_key, valid):
@@ -77,7 +86,7 @@ def valid_rel_path(path):
 
 def is_macro_record(r):
     """Macro keeps global orientation, cross-scope/shared records, projects, and active changes."""
-    if r.get('archived'):
+    if r.get('archived') or not operational(r):
         return False
     if r['type'] in {'change', 'project'} or not r['scopes']:
         return True
@@ -150,7 +159,7 @@ def orientation_paths(records):
 
 def guardrail_ids(records):
     """Mandatory domain-wide reads: strategy and glossary only."""
-    return sorted(i for i, r in records.items() if r['path'].startswith(GLOBAL_PREFIXES))
+    return sorted(i for i, r in records.items() if operational(r) and r['path'].startswith(GLOBAL_PREFIXES))
 
 
 def catalog_plan(records, graphs):
@@ -167,7 +176,7 @@ def catalog_plan(records, graphs):
     guards = set(guardrail_ids(records))
     unrouted = sorted(
         i for i, r in records.items()
-        if not r['scopes'] and not r.get('routing') and i not in guards and r['path'] not in GLOBAL_STATUS_PATHS
+        if operational(r) and not r['scopes'] and not r.get('routing') and i not in guards and r['path'] not in GLOBAL_STATUS_PATHS
     )
     return {
         'mode': 'catalog',

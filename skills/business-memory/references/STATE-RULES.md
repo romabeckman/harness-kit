@@ -67,6 +67,10 @@ Keep prototype retention `lifecycle` (`active` | `retained` | `archived`) strict
 
 If commit recovery or deletion authorization is missing during `archive`, keep the working copy, leave the prototype marked pending removal in the gate report, and **never** delete silently.
 
+### Semantic continuity at archival
+
+Apply the [knowledge lifecycle closeout](KNOWLEDGE-LIFECYCLE.md#closeout) before moving the change. Delivery and outcome measurement have independent evidence.
+
 ### Reopening an archived item
 
 When an existing feature, rule, or capability is revisited (e.g., modifying an operational coupon rule or payment flow), reopen rather than abandoning history (create a new `change` ID only for a genuinely distinct initiative):

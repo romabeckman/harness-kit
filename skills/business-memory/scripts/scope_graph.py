@@ -8,6 +8,7 @@ _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
+from document_lifecycle import HISTORICAL, lifecycle_status, operational  # noqa: E402
 from initiative_graph import change_bucket  # noqa: E402
 from macro_graph import (  # noqa: E402
     FINGERPRINT_RE,
@@ -45,6 +46,8 @@ def build_scope_graph(records, all_edges, scope):
         r = records[i]
         default_when = 'Historical consultation of archived change' if r.get('archived') else 'Relevant to the requested change'
         policy = r.get('routing', {}).get(scope, {'read': 'optional', 'when': default_when})
+        if not operational(r):
+            policy = {'read': 'optional', 'when': 'Explicit historical or initiative review'}
         refs.append({'ref': i, 'type': r['type'], 'path': r['path'], **policy})
         if r['type'] == 'change':
             changes[change_bucket(r)].append(i)
@@ -119,6 +122,14 @@ def valid_scope_index(data, scope):
 def record_affected_phases(rec):
     path = rec['path']
     rtype = rec['type']
+    if rtype in {'organization', 'business-model', 'problem', 'opportunity', 'outcome'}:
+        return ['discovery', 'vision', 'assessment', 'sequencing', 'synthesis']
+    if rtype in {'stakeholder', 'customer', 'job', 'research', 'feedback'}:
+        return ['discovery', 'personas', 'design', 'synthesis']
+    if rtype in {'metric', 'experiment', 'learning'}:
+        return ['discovery', 'assessment', 'sequencing', 'synthesis']
+    if rtype == 'constraint':
+        return ['discovery', 'design', 'assessment', 'sequencing', 'synthesis']
     if path.startswith('01-business/strategy/') or rtype == 'vision':
         return ['vision', 'synthesis']
     if path.startswith('01-business/glossary/') or rtype == 'glossary':
@@ -174,7 +185,8 @@ def _scope_baseline_fingerprint(records, graphs, selected):
             r = records[ref]
             if r['type'] in {'change', 'project'} or ref in guards or r['path'] in GLOBAL_STATUS_PATHS:
                 continue
-            member_ids.add(ref)
+            if operational(r):
+                member_ids.add(ref)
     baseline_ids = sorted(guards | member_ids)
     payload = '\n'.join(f"{rid}:{records[rid]['fingerprint']}" for rid in baseline_ids)
     return hashlib.sha256(payload.encode('utf-8')).hexdigest()[:16]
@@ -248,11 +260,12 @@ def _route_reads(plan, records):
     return plan
 
 
-def _scoped_plan(records, graphs, selected, history, targets=()):
+def _scoped_plan(records, graphs, selected, history, targets=(), *, focus=None):
     guards = set(guardrail_ids(records))
     must_ids, optional_when, member_ids = set(), {}, set()
     pending_ids, in_progress_ids, archived_ids = set(), set(), set()
     project_ids, related_scopes = set(), set()
+    historical_ids = set()
     for s in selected:
         scope_graph = graphs[f'02-processes/{s}/.graph.json']
         pending_ids.update(scope_graph['changes']['pending'])
@@ -264,6 +277,10 @@ def _scoped_plan(records, graphs, selected, history, targets=()):
             ref = node['ref']
             r = records[ref]
             if r['type'] in {'change', 'project'} or ref in guards or r['path'] in GLOBAL_STATUS_PATHS:
+                continue
+            if not operational(r):
+                if history and lifecycle_status(r) in HISTORICAL:
+                    historical_ids.add(ref)
                 continue
             member_ids.add(ref)
             if node['read'] == 'must':
@@ -287,7 +304,7 @@ def _scoped_plan(records, graphs, selected, history, targets=()):
                 neighbor_ids.add(b)
     neighbor_ids = {
         i for i in neighbor_ids
-        if records[i]['path'] not in GLOBAL_STATUS_PATHS and records[i]['type'] not in {'project', 'change'}
+        if operational(records[i]) and records[i]['path'] not in GLOBAL_STATUS_PATHS and records[i]['type'] not in {'project', 'change'}
     }
 
     baseline_fp = _scope_baseline_fingerprint(records, graphs, selected)
@@ -306,10 +323,14 @@ def _scoped_plan(records, graphs, selected, history, targets=()):
             'archived_total': len(archived_ids),
         },
         'optional_read': [{**entry(records, i, 'title', 'path', 'fingerprint'), 'when': optional_when[i]} for i in sorted(optional_when)],
+        **({'historical_documents': [
+            entry(records, i, 'type', 'title', 'path', 'fingerprint')
+            for i in sorted(historical_ids)
+        ]} if history and historical_ids else {}),
         'scope_index': [entry(records, i, 'title', 'path') for i in sorted(other_ids)],
         'one_hop_related': [entry(records, i, 'title', 'path') for i in sorted(neighbor_ids)],
         'related_scopes': sorted(related_scopes - set(selected)),
-        'projects': federated_project_entries(records, project_ids),
+        'projects': federated_project_entries(records, project_ids, {focus} if focus else pending_ids | in_progress_ids),
     }
 
 
@@ -334,7 +355,7 @@ def change_plan_from_compiled(records, graphs, change_id, requested_scopes=(), *
     selected = sorted(set(requested_scopes) | set(chg['scopes']))
     target_edges = sorted(chg.get('edges', []), key=lambda x: (x['target'], x['relation']))
     domain_target_ids = {e['target'] for e in target_edges if records[e['target']]['type'] != 'change'}
-    scoped = _scoped_plan(records, graphs, selected, history, domain_target_ids) if selected else {}
+    scoped = _scoped_plan(records, graphs, selected, history, domain_target_ids, focus=change_id) if selected else {}
     impacted_records = [
         {
             **entry(records, e['target'], 'type', 'title', 'path', 'scopes', 'fingerprint'),
@@ -401,6 +422,7 @@ def change_plan_from_compiled(records, graphs, change_id, requested_scopes=(), *
     domain_claim_conflicts = [
         {'record_id': rid, 'claim_id': c['id'], 'gap': c['gap']}
         for rid in sorted(watched_ids)
+        if operational(records[rid])
         for c in records[rid].get('knowledge', {}).get('claims', [])
         if c['status'] == 'conflicted'
     ]

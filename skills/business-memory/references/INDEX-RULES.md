@@ -99,3 +99,7 @@ For `--retrieve --scope` and `--retrieve --change`, derive `temperature: "hot" |
 2. Deterministic JSON sorts IDs and edges; unchanged byte payloads are not rewritten.
 3. Cooperating writers serialize via locks, recheck source/index snapshots, and replace changed files atomically. Because multi-file index writes are **not transactional**, rerun `--check` after any failure or concurrent manual edit before relying on indexes.
 4. `--write` reports obsolete Scope Graphs. Pass `--write --prune` **only** with explicit cleanup authorization. Pruning removes recognized v1 Scope Graphs and their immediate scope directories if empty. Malformed or unrecognized files require manual review. Structural errors block publication. External links, evidence support, business authority, and delivery remain separate semantic checks.
+
+For discovery edges, change isolation and Nano lookup candidates see [semantic mapping](DISCOVERY.md#mapping).
+
+For operational and historical routing of semantic documents, see [knowledge recovery](KNOWLEDGE-LIFECYCLE.md#recovery).

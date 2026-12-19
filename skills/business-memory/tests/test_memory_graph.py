@@ -68,6 +68,114 @@ class GraphTests(unittest.TestCase):
         self.assertEqual(indexes, m.build(self.root))
         self.assertEqual(packet, m.retrieve_plan(self.root, ['payment']))
 
+    def test_semantic_lifecycle_recovery_and_federation(self):
+        self.project()
+        old = 'problem:old'
+        current = 'problem:current'
+        self.record('01-business/problems/current.md', {
+            'id': current, 'type': 'problem', 'scopes': ['payment'],
+            'lifecycle': {'status': 'active', 'business_state': 'resolved'}})
+        self.record('01-business/problems/old.md', {
+            'id': old, 'type': 'problem', 'scopes': ['payment', 'order'],
+            'edges': [{'target': current, 'relation': 'superseded-by'}],
+            'lifecycle': {'status': 'superseded', 'reason': 'Reframed after review'}})
+        self.change(projects=['project:payment'], edges=[
+            {'target': ref, 'relation': 'tracks'} for ref in (old, current)])
+        graphs = m.build(self.root)
+        self.assertNotIn(old, {n['id'] for n in graphs['.graph.json']['nodes']})
+        self.assertIn(old, graphs[m.INITIATIVE_INDEX]['documents'])
+        plan = m.change_plan(self.root, 'change:refund')
+        self.assertEqual(['change:refund', current], plan['projects'][0]['business_refs'])
+        self.assertEqual([current], [row['id'] for row in plan['scope_index']])
+        history = m.retrieve_plan(self.root, ['payment'], history=True)
+        self.assertEqual([old], [row['id'] for row in history['historical_documents']])
+        self.assertEqual('superseded', history['historical_documents'][0]['lifecycle']['status'])
+        self.assertEqual(current, history['historical_documents'][0]['superseded_by'])
+        self.assertEqual(old, m.find_plan(self.root, ['problem:old'])['matches'][0]['id'])
+
+    def test_knowledge_survives_change_archival_and_reopening(self):
+        problem = 'problem:delay'
+        self.record('01-business/problems/delay.md', {
+            'id': problem, 'type': 'problem', 'scopes': ['payment'],
+            'lifecycle': {'status': 'deprecated', 'reason': 'Transition in progress'}})
+        edges = [{'target': problem, 'relation': 'tracks'}]
+        change = self.change(state='cancelled', edges=edges)
+        archived = change.parent / 'archived' / change.name
+        archived.parent.mkdir()
+        change.rename(archived)
+        graphs = m.build(self.root)
+        self.assertNotIn('change:refund', graphs[m.INITIATIVE_INDEX]['changes'])
+        self.assertEqual('deprecated', m.retrieve_plan(self.root, ['payment'])['scope_index'][0]['lifecycle']['status'])
+        archived.rename(change)
+        self.change(state='discovery', edges=edges)
+        self.assertIn(problem, m.build(self.root)[m.INITIATIVE_INDEX]['documents'])
+
+    def test_semantic_lifecycle_rejects_invalid_states_and_cycles(self):
+        def record(name, target, **lifecycle):
+            return self.record(f'01-business/problems/{name}.md', {
+                'id': f'problem:{name}', 'type': 'problem', 'scopes': ['payment'],
+                'lifecycle': lifecycle,
+                'edges': [{'target': f'problem:{target}', 'relation': 'superseded-by'}]})
+        record('old', 'new', status='superseded', reason='Replaced')
+        record('new', 'old', status='superseded', reason='Replaced')
+        with self.assertRaisesRegex(ValueError, 'cycle'):
+            m.build(self.root)
+        record('new', 'old', status='active', business_state='achieved')
+        with self.assertRaisesRegex(ValueError, 'business_state'):
+            m.build(self.root)
+
+    def test_discovery_routes_and_federation(self):
+        self.project()
+        self.record('01-business/metrics/local/time.md', {
+            'id':'metric:time', 'type':'metric', 'scopes':['payment']})
+        self.record('01-business/problems/delay.md', {
+            'id':'problem:delay', 'type':'problem', 'scopes':['payment','order'],
+            'edges':[{'target':'metric:time','relation':'measured-by'}]})
+        self.change(projects=['project:payment'], edges=[
+            {'target':'metric:time','relation':'tracks'}])
+        graphs = m.build(self.root)
+        macro = {n['id'] for n in graphs['.graph.json']['nodes']}
+        self.assertIn('problem:delay', macro)
+        self.assertNotIn('metric:time', macro)
+        self.assertIn('metric:time', graphs[m.INITIATIVE_INDEX]['documents'])
+        micro = graphs['02-processes/payment/.graph.json']
+        self.assertIn('metric:time', {n['ref'] for n in micro['nodes']})
+        self.assertIn('assessment', m.change_plan(self.root, 'change:refund')['impacted_records'][0]['affected_phases'])
+        self.assertIn('discovery', m.change_plan(self.root, 'change:refund')['impacted_records'][0]['affected_phases'])
+        self.assertEqual(['change:refund','metric:time'], m.retrieve_plan(self.root, ['payment'])['projects'][0]['business_refs'])
+
+    def test_semantic_coverage_across_graphs(self):
+        self.project()
+        edges = []
+        for area, kinds in {
+            '01-business': 'organization business-model stakeholder customer problem opportunity outcome metric constraint',
+            '02-processes/payment': 'process',
+            '03-product': 'persona job research experiment feedback',
+            '05-knowledge': 'learning',
+        }.items():
+            for kind in kinds.split():
+                ref = kind + ':example'
+                self.record(f'{area}/{kind}/example.md', {
+                    'id':ref, 'type':kind, 'scopes':['payment']})
+                edges.append({'target':ref,'relation':'informed-by'})
+        self.change(projects=['project:payment'], edges=edges)
+        graphs = m.build(self.root)
+        ids = {e['target'] for e in edges}
+        self.assertIn('payment', {s['id'] for s in graphs['.graph.json']['scopes']})
+        self.assertEqual(ids, set(graphs[m.INITIATIVE_INDEX]['documents']))
+        self.assertTrue(ids <= {n['ref'] for n in graphs['02-processes/payment/.graph.json']['nodes']})
+        plan = m.change_plan(self.root, 'change:refund')
+        self.assertEqual(ids | {'change:refund'}, set(plan['projects'][0]['business_refs']))
+
+    def test_project_lookup_isolated_by_change(self):
+        self.project()
+        self.change(projects=['project:payment'])
+        self.record('00-project-status/changes/other.md', {
+            'id':'change:other', 'type':'change', 'scopes':['payment'], 'state':'discovery',
+            'blocked':False, 'projects':['project:payment'], 'edges':self.default_change_edges()},
+            ('OBJECTIVE','CURRENT STATE','TRACEABILITY','DELIVERY PROGRESS','NEXT ACTION','BLOCKERS','EVIDENCE','HISTORY'))
+        self.assertNotIn('change:other', m.change_plan(self.root, 'change:refund')['projects'][0]['business_refs'])
+
     def test_macro_scope_graph_and_project_federation(self):
         self.rule(routing={'payment':{'read':'must'}})
         self.project(); self.change(projects=['project:payment'])
@@ -1283,6 +1391,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertTrue(skill_dir.is_dir(), 'skills/run-upstream directory must exist')
         expected_files = {
             'SKILL.md',
+            'references/discovery.md',
             'references/execution-modes.md',
             'references/lifecycle.md',
             'references/milestone-contract.md',

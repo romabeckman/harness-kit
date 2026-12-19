@@ -129,6 +129,7 @@ Material gaps only; omit if none.
 | Key | Requirement | Constraints |
 | --- | --- | --- |
 | `id` | Required | Stable globally unique qualified ID (never reassigned on rename; retain supersession history in text and reconcile inbound refs before removal). |
+| `lifecycle` | Optional for canonical knowledge in `01`?`05` | See [knowledge lifecycle](KNOWLEDGE-LIFECYCLE.md). |
 | `type` | Required | Lowercase slug. |
 | `scopes` | Required | Array of unique lowercase slugs; empty `[]` allowed only for domain-wide records. **Mandatory `scopes: []`** for `00-project-status/{overview,roadmap,dependencies,risks}.md`, `01-business/strategy/*`, and `01-business/glossary/*`; also use `scopes: []` for cross-product `03-product/design/{DESIGN,EXPERIENCE}.md` and cross-cutting governance rules. |
 | `tags` | Optional | Unique lowercase slugs. |

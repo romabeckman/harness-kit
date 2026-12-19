@@ -145,3 +145,5 @@ apply the completion gate in INDEX-RULES.md: distinguish successful validation, 
 </step>
 
 </workflow>
+
+When verified Business Memory origins are supplied, preserve [business references](references/DOCUMENT-TEMPLATE.md#business-references) on the applicable local documents before graph generation.

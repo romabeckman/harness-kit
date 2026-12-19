@@ -13,10 +13,10 @@ Synthesize the Lean Inception MVP Canvas dimensions across existing canonical `b
 
    | Lean Inception MVP dimension | Durable canonical owner (`business-memory`) | Initiative-specific detail (`change` / PBB) |
    | --- | --- | --- |
-   | **1. Segmented personas** | `03-product/product-briefs/` (reusable actor profiles) | PBB `## 4. Personas` (`PE01…`) & `change` scope summary |
+   | **1. Segmented personas** | [Persona owner](../../../business-memory/references/DISCOVERY.md) and linked product briefs | PBB `## 4. Personas` (`PE01…`) & `change` scope summary |
    | **2. MVP proposal** | `01-business/strategy/vision.md` (`Is / Is Not / Does / Does Not`) | `change` `## OBJECTIVE` |
    | **3. Expected result / hypothesis** | `00-project-status/roadmap.md` (`Wave 1 — MVP` objective & hypothesis) | `change` `## OBJECTIVE` & `## CURRENT STATE` |
-   | **4. Metrics to validate hypothesis** | `01-business/strategy/` or `01-business/requirements/` (`hypothesis` claims until baseline/target confirmed) | `change` `## CURRENT STATE` / PBB `## 3. Expectations` |
+   | **4. Metrics to validate hypothesis** | [Metric owner](../../../business-memory/references/DISCOVERY.md) (`hypothesis` claims until baseline/target confirmed) | `change` `## CURRENT STATE` / PBB `## 3. Expectations` |
    | **5. Features & selected PBIs** | `01-business/capabilities/<cap>.md` (`[Pending delivery: change:<id>]` slices) & `01-business/rules/` | `UPSTREAM CHECKPOINT` `Selected PBIs` vs. `Deferred PBIs` & PBB `PBI01…` |
    | **6. Journeys improved** | `03-product/user-journeys/`, `02-processes/<scope>/`, `03-product/design/` (approved UX baselines only) | PBB `flows/FLxx.md` & `ui-prototype/` (`Prototype` locator) |
    | **7. Cost & schedule constraints** | `00-project-status/risks.md` / `dependencies.md` (durable cross-change constraints only) | `change` `## CURRENT STATE` (explicitly state `not estimated in upstream` when ungrounded—never fabricate) |

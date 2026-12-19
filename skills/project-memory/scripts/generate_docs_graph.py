@@ -116,6 +116,15 @@ def parse_markdown_file(file_path: Path, base_dir: Path):
         "tags": tags
     }
 
+    if "business_refs" in frontmatter:
+        refs = frontmatter["business_refs"]
+        if (not isinstance(refs, list)
+                or not all(isinstance(ref, str) and re.fullmatch(
+                    r"[a-z0-9][a-z0-9._-]*(?::[a-z0-9][a-z0-9._-]*)+", ref) for ref in refs)
+                or len(set(refs)) != len(refs)):
+            raise ValueError(f"Invalid business_refs in {file_path}")
+        node["business_refs"] = sorted(refs)
+
     edges = []
     # 1. Processar edges do YAML frontmatter
     fm_edges = frontmatter.get("edges", [])

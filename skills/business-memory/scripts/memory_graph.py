@@ -50,6 +50,7 @@ from scope_graph import (  # noqa: E402
     valid_scope_index,
     verify_change_live_baseline,
 )
+from document_lifecycle import validate_lifecycle, validate_replacements  # noqa: E402
 from project_federation import (  # noqa: E402
     validate_project_record,
     validate_project_references,
@@ -813,7 +814,7 @@ def read_record(root, path, snapshot=None):
         base = {'id', 'type', 'scopes', 'tags', 'edges', 'routing', 'roles'}
         extra = {'state', 'blocked', 'projects', 'priority'} if d['type'] == 'change' else {'repository', 'memory'} if d['type'] == 'project' else set()
         if rel.startswith(KNOWLEDGE_AREAS):
-            extra = extra | {'knowledge'}
+            extra = extra | {'knowledge', 'lifecycle'}
         require('knowledge' not in d or 'knowledge' in extra, 'knowledge is allowed only in canonical records of areas 01-05')
         require(set(d) <= base | extra, 'unsupported metadata keys')
         edges = d.get('edges', [])
@@ -828,6 +829,8 @@ def read_record(root, path, snapshot=None):
         require(not d['scopes'] or set(routing) <= set(d['scopes']), 'routing outside scope')
         for policy in routing.values():
             require(reading_policy(policy), 'invalid optional or must routing policy')
+        if 'lifecycle' in d:
+            validate_lifecycle(d)
         is_change_path = rel.startswith('00-project-status/changes/')
         is_archived = len(parts) == 4 and parts[:3] == ('00-project-status', 'changes', 'archived')
         is_project_path = rel.startswith('00-project-status/projects/')
@@ -936,6 +939,7 @@ def scan_domain(root, snapshot=None):
         if r['type'] == 'change':
             require(any(not records[e['target']]['path'].startswith('00-project-status/') for e in r.get('edges', [])),
                     f'{id_}: change record must declare at least one edge to a non-status domain record')
+    validate_replacements(records)
     validate_project_references(records)
     validate_ontology(records)
     for r in records.values():
@@ -971,13 +975,15 @@ def history_response(plan, records, previous):
         for field in ('projects', 'one_hop_related', 'optional_read', 'scope_index')
         for row in plan[field]
     }
-    payload = json.dumps([{**plan, 'changes': active}, revisions], sort_keys=True, separators=(',', ':'))
+    reusable = {k: v for k, v in plan.items() if k != 'historical_documents'}
+    payload = json.dumps([{**reusable, 'changes': active}, revisions], sort_keys=True, separators=(',', ':'))
     current = hashlib.sha256(payload.encode()).hexdigest()[:16]
     plan['context_fingerprint'] = current
     if previous != current:
         return plan
     return {
         'mode': 'history',
+        **({'historical_documents': plan['historical_documents']} if 'historical_documents' in plan else {}),
         'change_id': plan.get('change', {}).get('id'),
         'scopes': plan['scopes'],
         'context_fingerprint': current,

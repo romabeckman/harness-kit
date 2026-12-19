@@ -147,3 +147,9 @@ REQUIRED: After delivering updated content, provide a concise change summary in 
 - **Added:** [what was added and why]
 - **Updated:** [what changed and why]
 - **Removed:** [what was removed and why]
+
+## Business references
+
+Optional YAML frontmatter `business_refs: ["change:refund", "metric:time"]` on managed documents lists unique qualified Business Memory IDs. Include only verified origins relevant to this document and owning project. Resolve candidates via [Project Federation](../../business-memory/references/DISCOVERY.md#mapping) and check feature evidence before writing. Omit when unavailable. The Nano generator validates syntax and emits sorted IDs on the local node. It does not verify external existence. Keep external IDs out of local edges, REFERENCES and mandatory reading lists.
+
+Preserve verified historical `business_refs` as provenance during consolidation. Resolve their current applicability via [knowledge recovery](../../business-memory/references/KNOWLEDGE-LIFECYCLE.md#recovery) before using them as operational guidance.

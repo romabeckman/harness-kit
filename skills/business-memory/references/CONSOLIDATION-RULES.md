@@ -42,3 +42,5 @@
 5. **Curate, index & stop:** Curate `.digest.md` and rebuild affected indexes. Verify forward/reverse traceability (canonical claim to source; source obligation to owner or explicit exclusion/gap). Derive state from evidence and record next action without unsupported completion. Report partial coverage and stop.
 
 For an existing repository: inventory, adopt existing owners without silent migration, plan missing metadata, and apply authorized changes incrementally. No-change reruns must leave files unchanged.
+
+Apply [knowledge transitions](KNOWLEDGE-LIFECYCLE.md#transitions) when promoting, retiring or replacing canonical knowledge.

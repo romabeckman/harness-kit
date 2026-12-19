@@ -46,6 +46,8 @@ Load only the references required for the current mode and active phase:
 
 The flow is iterative and non-linear: prototype or review findings may reopen `Discovery`, `Personas`, `Design`, or `Sequencing`. Earlier phases may be omitted when retrieved inputs are sufficient; omitted phases remain `pending` or explicitly justified `skipped`, never `completed`.
 
+For discovery depth or post-delivery evaluation, route through [adaptive discovery](references/discovery.md). Use [semantic ownership](../business-memory/references/DISCOVERY.md) for consolidation and graph routing.
+
 ## Facilitation cycle (every phase)
 
 Execute [00-bootstrap.md](references/phases/00-bootstrap.md) first on every session start or resume, then run each selected phase through one facilitation loop:

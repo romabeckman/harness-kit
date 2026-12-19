@@ -13,7 +13,7 @@ Understand the business problem, opportunity, AS-IS vs. TO-BE context, supportin
 1. **Inventory grounded facts and prior answers.**
    - Extract confirmed problems, current operational capabilities/rules, and prior human `Qxx` or `change` decisions.
    - Separate verified facts (`requirement` / `observation`) from unverified claims (`hypothesis`) and missing evidence.
-2. **Facilitate material gaps one question at a time (interactive mode).**
+2. Apply [adaptive discovery](../discovery.md) before selecting questions. **Facilitate material gaps one question at a time (interactive mode).**
    - Cover only unresolved material dimensions:
      1. Core problem/opportunity and affected business outcomes (who suffers the pain, trigger, observable frequency/impact).
      2. AS-IS operational behavior vs. desired TO-BE outcome.

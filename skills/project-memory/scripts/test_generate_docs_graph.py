@@ -46,6 +46,18 @@ def append_micrograph(path: Path, graph_json: str) -> None:
 
 
 class BuildDocsGraphTests(unittest.TestCase):
+    def test_external_business_refs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            docs = Path(tmp) / 'docs'
+            path = docs / 'feature' / 'refund.md'
+            write_doc(path, 'feature:refund', 'business_refs: [metric:time, change:refund]')
+            graph = build_docs_graph(docs)
+            self.assertEqual(['change:refund','metric:time'], graph['nodes'][0]['business_refs'])
+            self.assertEqual([], graph['edges'])
+            write_doc(path, 'feature:refund', 'business_refs: [../outside]')
+            with self.assertRaisesRegex(ValueError, 'business_refs'):
+                build_docs_graph(docs)
+
     def test_indexes_only_adr_feature_and_business_documents(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             docs = Path(temp_dir) / "docs"

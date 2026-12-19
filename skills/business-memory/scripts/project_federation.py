@@ -2,6 +2,9 @@
 """Project Federation pointer validation and retrieval metadata."""
 
 
+from document_lifecycle import operational
+
+
 def validate_federation_pointer(mem, repository):
     """Validate the optional `memory` pointer on a project record."""
     if not isinstance(mem, dict) or set(mem) != {'graph', 'digest', 'revision'}:
@@ -34,11 +37,21 @@ def validate_project_references(records):
                 raise ValueError(f'Unresolved project: {id_} -> {pid}')
 
 
-def federated_project_entries(records, project_ids):
-    """Build project entries with federation pointers for retrieval output."""
+def federated_project_entries(records, project_ids, change_ids=()):
+    """Collect lookup candidates only from explicit project ownership in selected changes."""
+    refs = {pid: set() for pid in project_ids}
+    for cid in sorted(change_ids):
+        change = records[cid]
+        for pid in change.get('projects', []):
+            if pid in refs:
+                refs[pid].add(cid)
+                refs[pid].update(e['target'] for e in change['edges']
+                                 if operational(records[e['target']])
+                                 and records[e['target']]['type'] not in {'change', 'project', 'status'})
     return [
         {
             'id': pid,
+            **({'business_refs': sorted(refs[pid])} if refs[pid] else {}),
             'title': records[pid]['title'],
             'path': records[pid]['path'],
             'repository': records[pid]['repository'],

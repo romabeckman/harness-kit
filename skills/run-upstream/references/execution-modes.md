@@ -13,6 +13,7 @@ Execution modes express operator intent, not rigid CLI subcommands. Infer the in
 | `assessment` | Evaluate relative value, effort, Business/UX/Technical uncertainties, risks, and dependencies. | `00` → `05` | `M00`, `M05` |
 | `sequencing` | Prioritize backlog slices, define MVP and delivery waves, and split selected/deferred PBIs. | `00` → `06` | `M00`, `M06` |
 | `prototype` | Execute standalone or package-linked UI prototyping using retrieved domain/PBB context. | `00` → `07` | `M00`, `M07` |
+| `evaluate` | Post-delivery [outcome review](discovery.md#evaluate). Persist as Mode `review` under the existing checkpoint contract. | 00 then targeted 08 | No new milestone |
 | `review` | Audit current initiative results, decisions, traceability, gaps, baseline drift, and conflicts. | `00` → targeted review of `08` / affected phases (read-only unless updates authorized) | `M00`, `M08` (when updated) |
 | `resume` | Resume an existing `change:<id>` from its persisted `UPSTREAM CHECKPOINT` and `NEXT ACTION`. | `00` → reconciliation → persisted `Current phase` / `NEXT ACTION` | `M00` → active phase milestone |
 | `handoff` | Reconcile baseline, validate gates, and prepare authorized scope for downstream consumption. | `00` → `09` | `M00`, `M09` |
