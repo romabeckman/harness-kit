@@ -10,6 +10,7 @@ import os
 import re
 import json
 import sys
+import argparse
 from pathlib import Path
 
 from document_graph import graph_block
@@ -321,20 +322,43 @@ def load_related_projects(graph_path: Path):
     return sorted(normalized, key=lambda entry: (entry["key"], entry["relation"]))
 
 def main():
-    docs_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("docs")
-    
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("docs_dir", nargs="?", type=Path, default=Path("docs"))
+    parser.add_argument("--check", action="store_true", help="compare the persisted Nano Graph with all managed documents without writing")
+    args = parser.parse_args()
+    docs_path = args.docs_dir
     if not docs_path.exists():
         print(f"Erro: Diretório '{docs_path}' não encontrado.", file=sys.stderr)
-        sys.exit(1)
+        return 1
 
     output_file = docs_path / ".graph.json"
     graph_data = build_docs_graph(docs_path)
     graph_data["related_projects"] = load_related_projects(output_file)
 
+    if args.check:
+        try:
+            persisted = json.loads(output_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            print(json.dumps({"status": "FAIL", "code": "INVALID_OR_MISSING_NANO_GRAPH", "detail": str(error)}, ensure_ascii=False))
+            return 1
+        expected = json.dumps(graph_data, separators=(',', ':'), ensure_ascii=False)
+        actual = json.dumps(persisted, separators=(',', ':'), ensure_ascii=False)
+        report = {
+            "status": "PASS" if actual == expected else "FAIL",
+            "documents": len(graph_data["nodes"]),
+            "edges": len(graph_data["edges"]),
+            "graph_bytes": output_file.stat().st_size,
+            "expected_bytes": len(expected.encode("utf-8")),
+            "missing_or_stale": actual != expected,
+        }
+        print(json.dumps(report, ensure_ascii=False, separators=(',', ':')))
+        return 0 if report["status"] == "PASS" else 1
+
     with open(output_file, "w", encoding="utf-8") as f:
         json.dump(graph_data, f, separators=(',', ':'), ensure_ascii=False)
 
     print(f"Graph generated at {output_file} ({len(graph_data['nodes'])} nodes, {len(graph_data['edges'])} edges)")
+    return 0
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -555,6 +555,8 @@ For features without a Business Memory origin, close out using the existing proj
 
 **E4. Transition:**
 
+After E3, run `python "<project-memory skill root>/scripts/generate_docs_graph.py" "<project-root>/docs" --check` for each project updated by Project Memory. Resolve the script from the loaded skill. Record each project result in `DECISIONS.md`. On failure, return the affected project to E3 for repair and repeat its check. Keep Phase E pending if the project cannot be verified. Advance to deployment only after these checks pass.
+
 Run `BOOTSTRAP set --phase DEPLOY --clear-active` before processing deployment or an authorized skip. Record a skip using `PRODUCT decision --feature "-" --decision "Deployment skipped" --rationale <reason> --once`. Once deployment is processed or skipped, run `BOOTSTRAP set --phase HALTED --clear-active` and `BOOTSTRAP show`.
 
 ```

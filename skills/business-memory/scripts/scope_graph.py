@@ -44,6 +44,8 @@ def build_scope_graph(records, all_edges, scope):
     local_edges = []
     for i in sorted(members):
         r = records[i]
+        if not operational(r):
+            continue
         default_when = 'Historical consultation of archived change' if r.get('archived') else 'Relevant to the requested change'
         policy = r.get('routing', {}).get(scope, {'read': 'optional', 'when': default_when})
         if not operational(r):
@@ -53,8 +55,10 @@ def build_scope_graph(records, all_edges, scope):
             changes[change_bucket(r)].append(i)
         projects.update(r.get('projects', []))
         related.update(r['scopes'])
+    indexed_ids = {row['ref'] for row in refs}
     for e in all_edges:
-        if e['source'] in members or e['target'] in members:
+        if (e['source'] in indexed_ids or e['target'] in indexed_ids) \
+                and operational(records[e['source']]) and operational(records[e['target']]):
             local_edges.append(e)
             related.update(records[e['source']]['scopes'])
             related.update(records[e['target']]['scopes'])
@@ -265,7 +269,11 @@ def _scoped_plan(records, graphs, selected, history, targets=(), *, focus=None):
     must_ids, optional_when, member_ids = set(), {}, set()
     pending_ids, in_progress_ids, archived_ids = set(), set(), set()
     project_ids, related_scopes = set(), set()
-    historical_ids = set()
+    historical_ids = {
+        rid for rid, record in records.items()
+        if history and any(scope in record['scopes'] for scope in selected)
+        and lifecycle_status(record) in HISTORICAL
+    }
     for s in selected:
         scope_graph = graphs[f'02-processes/{s}/.graph.json']
         pending_ids.update(scope_graph['changes']['pending'])
@@ -277,10 +285,6 @@ def _scoped_plan(records, graphs, selected, history, targets=(), *, focus=None):
             ref = node['ref']
             r = records[ref]
             if r['type'] in {'change', 'project'} or ref in guards or r['path'] in GLOBAL_STATUS_PATHS:
-                continue
-            if not operational(r):
-                if history and lifecycle_status(r) in HISTORICAL:
-                    historical_ids.add(ref)
                 continue
             member_ids.add(ref)
             if node['read'] == 'must':

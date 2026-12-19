@@ -32,8 +32,9 @@ Required `status`. Optional `reason` must be nonempty when present and is requir
 
 - Macro omits draft, retired and superseded nodes. Scope indexes preserve their references and edges with optional routing for audit. Operational retrieval and baseline omit these documents. Deprecated records remain applicable and expose lifecycle metadata in retrieval entries.
 - `--retrieve --scope <scope> --history` exposes scoped retired and superseded documents under `historical_documents`. Use `--find <qualified-id>` for explicit discovery of any state including global records. Superseded entries identify the successor.
-- Initiative Graph preserves explicit direct links for active changes. Change retrieval surfaces lifecycle and successor for impacted records. Review obsolete direct dependencies and update affected phase decisions before handoff. Archived changes retain original links in their documents.
+- Initiative Graph indexes operational direct links for active changes. Change retrieval reads the canonical links and surfaces lifecycle and successor for impacted records. Review obsolete direct dependencies before handoff. Archived changes retain original links in their documents.
 - Project Federation excludes nonoperational knowledge from lookup candidates. Nano preserves verified external IDs as delivery provenance. Consult the owning Business Memory to determine current validity. The Nano generator checks ID syntax and cannot independently attest applicability or external existence.
+- Federated coverage reports an archived change as historical only for its assigned project. Its directly linked domain records qualify as historical when the same Nano node cites the archived change. These references do not extend operational lookup candidates.
 
 ## Closeout
 

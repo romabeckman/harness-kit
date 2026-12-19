@@ -1,5 +1,6 @@
 """Active initiative and document lookups within the business repository."""
 
+from document_lifecycle import operational
 from macro_graph import identifier, objects, slug, unique_strings, valid_rel_path
 
 
@@ -47,7 +48,7 @@ def build_initiative_graph(records, prototype_paths):
         links = []
         for edge in sorted(record['edges'], key=lambda e: (e['target'], e['relation'])):
             ref = edge['target']
-            if records[ref]['type'] != 'change':
+            if records[ref]['type'] != 'change' and operational(records[ref]):
                 links.append({'ref': ref, 'relation': edge['relation']})
                 document_paths[ref] = records[ref]['path']
         detail = record.get('upstream', {}).get('prototype_detail') or {}

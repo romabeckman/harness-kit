@@ -83,7 +83,7 @@ class GraphTests(unittest.TestCase):
             {'target': ref, 'relation': 'tracks'} for ref in (old, current)])
         graphs = m.build(self.root)
         self.assertNotIn(old, {n['id'] for n in graphs['.graph.json']['nodes']})
-        self.assertIn(old, graphs[m.INITIATIVE_INDEX]['documents'])
+        self.assertNotIn(old, graphs[m.INITIATIVE_INDEX]['documents'])
         plan = m.change_plan(self.root, 'change:refund')
         self.assertEqual(['change:refund', current], plan['projects'][0]['business_refs'])
         self.assertEqual([current], [row['id'] for row in plan['scope_index']])
@@ -166,6 +166,102 @@ class GraphTests(unittest.TestCase):
         self.assertTrue(ids <= {n['ref'] for n in graphs['02-processes/payment/.graph.json']['nodes']})
         plan = m.change_plan(self.root, 'change:refund')
         self.assertEqual(ids | {'change:refund'}, set(plan['projects'][0]['business_refs']))
+
+    def test_coverage_cli_detects_unreachable_and_obsolete_entries(self):
+        from graph_coverage import validate_coverage
+
+        self.record('01-business/problems/delay.md', {
+            'id': 'problem:delay', 'type': 'problem', 'scopes': ['payment']})
+        self.change()
+        m.reconcile(self.root, write=True)
+        self.assertEqual('PASS', validate_coverage(self.root)['status'])
+
+        scope_path = self.root / '02-processes/payment/.graph.json'
+        scope = json.loads(scope_path.read_text(encoding='utf-8'))
+        scope['nodes'] = [node for node in scope['nodes'] if node['ref'] != 'problem:delay']
+        scope_path.write_text(json.dumps(scope), encoding='utf-8')
+        result = validate_coverage(self.root)
+        self.assertEqual('FAIL', result['status'])
+        self.assertIn('UNREACHABLE_DOCUMENT', {item['code'] for item in result['findings']})
+
+    def test_coverage_excludes_obsolete_records(self):
+        from graph_coverage import validate_coverage
+
+        self.record('01-business/problems/old.md', {
+            'id': 'problem:old', 'type': 'problem', 'scopes': ['payment'],
+            'lifecycle': {'status': 'retired', 'reason': 'No longer applicable'}})
+        self.change()
+        m.reconcile(self.root, write=True)
+        result = validate_coverage(self.root)
+        self.assertEqual('PASS', result['status'])
+        self.assertNotIn('problem:old', json.dumps(result))
+
+    def test_coverage_detects_stale_initiative_and_malformed_macro(self):
+        from graph_coverage import validate_coverage
+
+        self.change()
+        m.reconcile(self.root, write=True)
+        initiative = self.root / m.INITIATIVE_INDEX
+        graph = json.loads(initiative.read_text(encoding='utf-8'))
+        graph['changes'] = {}
+        graph['documents'] = {}
+        initiative.write_text(json.dumps(graph), encoding='utf-8')
+        self.assertIn({'code': 'STALE_GRAPH', 'path': m.INITIATIVE_INDEX},
+                      validate_coverage(self.root)['findings'])
+        (self.root / '.graph.json').write_text('[]', encoding='utf-8')
+        self.assertIn({'code': 'INVALID_GRAPH_SCHEMA', 'path': '.graph.json'},
+                      validate_coverage(self.root)['findings'])
+
+    def test_coverage_checks_federated_nano_references(self):
+        from graph_coverage import validate_coverage
+
+        self.project()
+        self.record('01-business/problems/delay.md', {
+            'id': 'problem:delay', 'type': 'problem', 'scopes': ['payment']})
+        self.change(projects=['project:payment'], edges=[
+            {'target': 'problem:delay', 'relation': 'tracks'}])
+        m.reconcile(self.root, write=True)
+        docs = self.root / 'consumer' / 'docs'
+        docs.mkdir(parents=True)
+        graph = {'nodes': [{'id': 'feature:editor', 'business_refs': ['change:refund', 'problem:delay']}], 'edges': []}
+        (docs / '.graph.json').write_text(json.dumps(graph), encoding='utf-8')
+        result = validate_coverage(self.root, [('project:payment', docs)])
+        self.assertEqual('PASS', result['status'])
+        graph['nodes'][0]['business_refs'].append('problem:missing')
+        (docs / '.graph.json').write_text(json.dumps(graph), encoding='utf-8')
+        result = validate_coverage(self.root, [('project:payment', docs)])
+        self.assertEqual('FAIL', result['status'])
+        codes = {finding['code'] for finding in result['findings']}
+        self.assertIn('BROKEN_NANO_REFERENCE', codes)
+
+    def test_coverage_preserves_archived_nano_provenance_on_the_same_node(self):
+        from graph_coverage import validate_coverage
+
+        self.project()
+        self.record('01-business/problems/old.md', {
+            'id': 'problem:old', 'type': 'problem', 'scopes': ['payment'],
+            'lifecycle': {'status': 'retired', 'reason': 'Replaced workflow'}})
+        change = self.change(state='cancelled', projects=['project:payment'], edges=[
+            {'target': 'problem:old', 'relation': 'tracks'}])
+        archive = change.parent / 'archived'
+        archive.mkdir()
+        change.rename(archive / change.name)
+        m.reconcile(self.root, write=True)
+        docs = self.root / 'consumer' / 'docs'
+        docs.mkdir(parents=True)
+        index = docs / '.graph.json'
+        graph = {'nodes': [{'id': 'feature:refund', 'business_refs': ['change:refund', 'problem:old']}]}
+        index.write_text(json.dumps(graph), encoding='utf-8')
+        report = validate_coverage(self.root, [('project:payment', docs)])
+        self.assertEqual('PASS', report['status'])
+        self.assertEqual(['change:refund', 'problem:old'], report['federation'][0]['historical_business_refs'])
+        self.assertEqual(0, report['federation'][0]['candidate_business_refs'])
+
+        graph['nodes'].append({'id': 'feature:other', 'business_refs': ['problem:old', 'problem:missing']})
+        index.write_text(json.dumps(graph), encoding='utf-8')
+        codes = {finding['code'] for finding in validate_coverage(self.root, [('project:payment', docs)])['findings']}
+        self.assertIn('OBSOLETE_NANO_REFERENCE', codes)
+        self.assertIn('BROKEN_NANO_REFERENCE', codes)
 
     def test_project_lookup_isolated_by_change(self):
         self.project()

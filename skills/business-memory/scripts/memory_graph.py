@@ -1189,6 +1189,7 @@ def main():
     modes.add_argument('--write', action='store_true')
     modes.add_argument('--retrieve', action='store_true', help='scoped/change/impact retrieval plan; scope catalog without selectors (read-only)')
     modes.add_argument('--find', nargs='+', metavar='TERM', help='match records by id, title, type, tags or scopes (read-only)')
+    modes.add_argument('--coverage', action='store_true', help='check persisted graph reachability and report graph size (read-only)')
     parser.add_argument('--prune', action='store_true', help='with --write, remove recognized obsolete Scope Graph indexes')
     history = parser.add_mutually_exclusive_group()
     history.add_argument('--history', action='store_true', help='include archived reopening candidates in scope or change retrieval')
@@ -1199,6 +1200,8 @@ def main():
     parser.add_argument('--impact', action='append', default=[], help='with --retrieve, list impacted changes/records for a canonical record ID (repeatable)')
     parser.add_argument('--expect', action='append', default=[], metavar='ID=FINGERPRINT',
                         help='verify expected 16-hex content fingerprint for optimistic concurrency (repeatable)')
+    parser.add_argument('--project-docs', action='append', default=[], metavar='PROJECT_ID=DOCS_PATH',
+                        help='with --coverage, validate listed local Project Memory Nano Graphs')
     args = parser.parse_args()
     if (args.history or args.history_only is not None) and (not args.retrieve or args.impact or not (args.scope or args.change)):
         parser.error('history requires --retrieve with --scope or --change, without --impact')
@@ -1213,6 +1216,19 @@ def main():
     if args.expect and args.find:
         parser.error('--expect cannot be combined with --find')
     try:
+        if args.coverage:
+            from graph_coverage import validate_coverage
+            project_paths = []
+            for item in args.project_docs:
+                project_id, separator, docs_path = item.partition('=')
+                if not separator or not project_id or not docs_path:
+                    parser.error('--project-docs requires PROJECT_ID=DOCS_PATH')
+                project_paths.append((project_id, Path(docs_path)))
+            result = validate_coverage(args.root, project_paths)
+            print(json.dumps(result, ensure_ascii=False, separators=(',', ':')))
+            return 0 if result['status'] == 'PASS' else 1
+        if args.project_docs:
+            parser.error('--project-docs requires --coverage')
         if args.retrieve or args.find:
             if args.find:
                 result = find_plan(args.root, args.find)
