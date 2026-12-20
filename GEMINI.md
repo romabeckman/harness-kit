@@ -15,6 +15,7 @@ This document references the core skills and supporting documentation for the ha
 
 ### Run Upstream
 @./skills/run-upstream/SKILL.md
+@./skills/local-memory/SKILL.md
 
 ### Run Downstream
 @./skills/run-downstream/SKILL.md

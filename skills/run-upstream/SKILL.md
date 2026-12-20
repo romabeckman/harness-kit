@@ -19,6 +19,8 @@ Apply before routing, delegation, publication and resume. Pass the allowed opera
 
 ## Route before bootstrap
 
+Apply the [shared workflow responsibilities](../shared/workflow-boundaries.md) before entering any route.
+
 | Request | Execution |
 | --- | --- |
 | One or more named phases 01–08 with no initiative or persistence requested | Isolated. Load the [phase contract](references/phase-contract.md) and only the requested guides. Use supplied context. No repository setup, memory calls, checkpoint, handoff or automatic predecessor phases. |
@@ -82,7 +84,7 @@ Apply the [entry and readiness procedure](references/phases/00-bootstrap.md) on 
 1. Request the [scoped context](references/memory-integration.md) for the active phase. Apply [conflict routing](references/concurrency.md) before proceeding.
 2. Execute 01-08 through the [phase contract](references/phase-contract.md). Supply a fresh isolated destination for generation. Apply its [invalid result recovery](references/phase-contract.md#invalid-result-recovery) before choosing a participant message. For 09 use the handoff contract directly.
 3. Identify outcomes, uncertainties, impact and the next material decision for review. For Phase 07, obtain verified locators through [prototype publication](references/memory-integration.md#prototype-publication) before the semantic checkpoint.
-4. Set proposed phase status and next action using [lifecycle](references/lifecycle.md) and any phase-specific mapping. For each distinct result or decision submit one [milestone request](references/milestone-contract.md) to business-memory with the decision delta, specialist results, scope, affected phases, proposed status and next action. Await publication before advancing or pausing. In read-only sessions report the proposed delta without submitting a write.
+4. Set proposed phase status and next action using [lifecycle](references/lifecycle.md) and any phase-specific mapping. For integrated sessions [reconcile the interview](references/memory-integration.md#interview-continuity) before publication. For each distinct result or decision submit one [milestone request](references/milestone-contract.md) to business-memory with the decision delta, specialist results, scope, affected phases, proposed status and next action. Await publication before advancing or pausing. In read-only sessions report the proposed delta without submitting a write.
 5. After semantic confirmation in 01-08, apply the [progressive PBB canvas](references/memory-integration.md#progressive-pbb-canvas) through `pbb-design` before yielding or advancing. Verify persistence and the phase gate. On failure follow [recovery](references/concurrency.md). Synchronize only within explicit VCS authorization.
 6. Interactive: apply the [turn routing](#interactive-turn-routing) before yielding, including partial results, bootstrap, recovery and handoff. Autonomous: apply the [checkpoint and continuation rules](references/lifecycle.md#autonomous-continuation).
 

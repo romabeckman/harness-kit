@@ -12,6 +12,14 @@ Ask [business-memory](../../business-memory/SKILL.md) for the authorized scope, 
 
 Keep each guarded attachment operation separate from semantic confirmation. If attachment staging requires a checkpoint, keep review and handoff pending until the semantic record references verified files. Never reuse a stale fingerprint or mark a partial publication ready. Preserve the initiative pointer across checkpoint-only changes.
 
+## Interview continuity
+
+1. At M00, once the change and scope are known, seed the [change interview](../../business-memory/references/STATE-RULES.md#interview) with an ordered set of relevant initial questions from known gaps and upcoming decisions. Skip personal preferences and environment setup. For an existing change read its actual Markdown section alongside scoped initiative history before asking anything. Recover earlier questions and answers from evidence when the section is absent. Never invent previous exchanges.
+2. Reconcile after every participant response, specialist result, revised decision or scope change. Apply out-of-order answers to all matching rows, including planned questions. Keep incomplete answers and identify only the missing detail. Keep unanswered questions across pauses and interviews with other roles. A recommendation or elapsed time cannot settle a question. On conflicting answers preserve both sources and request clarification.
+3. Update priorities, clarify wording and add newly discovered questions. Preserve answered rows while relevant. Remove obsolete rows from the change, recording their IDs and reason in history. Retain prior exchanges in initiative history. When meaning changes, retire the old ID and create a new one.
+4. Select one actionable question for the current turn. Save its wording as asked and point the next action to it in the same guarded change candidate as the milestone. Use the existing phase envelope's singular `question` for the current prompt only. Keep other pending rows available for later. If the participant pauses, preserve the outstanding question and leave future prompts planned. On resume offer the next applicable gap without repeating settled items. Never infer phase approval from an answer.
+5. Verify the saved rows before yielding. For concurrent updates reload and reconcile by ID and meaning before retrying. On failure disclose the unsaved questions and answers. In read-only mode keep proposed edits in the response only. Keep the interview local to the change across checkpoint, canvas and handoff updates.
+
 ## Prototype publication
 
 1. For a new or changed variant, stage in a fresh temporary directory outside both repositories. Track the exact directory created by this execution. With an active PBB, stage inside an isolated export of that package and preserve its ID and companions. With an unchanged verified locator, reuse it and skip attachment publication.

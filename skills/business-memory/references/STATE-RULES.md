@@ -113,8 +113,15 @@ Last verified milestone, assessed revision/date, limitations, commitment/approva
 | --- | --- | --- | --- |
 | pbb:refund:PBI01 | project:payment-service | in_development | repository@revision:path#record |
 
+## INTERVIEW
+| ID | Phase | Status | Question | Answer or pending detail | Source |
+| --- | --- | --- | --- | --- | --- |
+| Q01 | 01 | answered | Who requests a refund? | The buyer. | decision:refund-requester |
+| Q02 | 01 | asked | Which payments qualify? | Awaiting finance review | - |
+| Q03 | 04 | planned | How should a refusal appear? | - | - |
+
 ## NEXT ACTION
-Concrete next activity or required decision, affected scope and owner if known.
+Q02 — Confirm payment eligibility with finance.
 
 ## BLOCKERS
 None observed in assessed scope, or list impediment, impact and next action.
@@ -125,6 +132,12 @@ Recoverable sources with revision and what each supports. Qualify unknowns.
 ## HISTORY
 For new bootstrap, semantic and attachment events use `- TODAY [<role>]: <transition and rationale>` with canonical role or `unknown`. The scripts stamp the local execution date. Preserve existing dated entries and source dates in the description. Never include personal data or duplicate runtime logs.
 ````
+
+### Interview
+
+Use the example's `## INTERVIEW` table for integrated upstream changes. Legacy records remain valid. Store one row per distinct question in the participant's language. Keep stable change-local IDs across sessions and rewordings. Reserve retired IDs through history. Escape table delimiters and keep each row on one line. Use `planned`, `asked`, `partial` or `answered`. Record the permitted answer summary or missing detail and a recoverable source or decision ID when available. Apply [evidence privacy](DOCUMENT-CONTRACT.md#evidence-privacy). The [initiative history](INITIATIVE-MEMORY.md) retains the permitted original wording, answers and supersessions. Keep the table outside the checkpoint and reference the next actionable ID in `## NEXT ACTION` when applicable.
+
+### Other change sections
 
 - **Optional `## PROTOTYPE HISTORY` section:** Add when a `change` manages multiple prototype variants or any `retained`/`archived` prototype (existing changes without it remain valid). Use a 4-column table (`| Prototype | Lifecycle | Revision | Reason |`):
   - `Prototype`: repository-relative path ending in `/README.md` under `03-product/design/prototypes/`.

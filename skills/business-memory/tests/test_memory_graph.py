@@ -1581,6 +1581,37 @@ class UpstreamCheckpointTests(unittest.TestCase):
             commit('pbi', {'description':'Incomplete'}, '04')
         self.assertEqual(packet, im.retrieve(*args))
 
+    def test_interview_survives_resume_and_question_retirement(self):
+        import initiative_memory as im
+        self.checkout_domain()
+        change = self.write_upstream_change()
+        args = self.root, 'change:chg-001'
+        question = 'Who requests a refund?'
+        asked = f'| Q01 | 01 | asked | {question} | - | - |'
+        planned = '| Q02 | 01 | planned | Which card? | - | - |'
+        table = ('## INTERVIEW\n| ID | Phase | Status | Question | Answer or pending detail | Source |\n'
+                 '| --- | --- | --- | --- | --- | --- |\n' + asked + '\n' + planned + '\n\n')
+        draft = change.read_text(encoding='utf8').replace('Checkpoint revision: 7', 'Checkpoint revision: 8')
+        draft = draft.replace('## NEXT ACTION', table + '## NEXT ACTION')
+        delta = dict(phase='01', status='BLOCKED', changes=[], evidence=[], artifacts=[],
+                     affected_ids=[], gaps=['Requester'], question=question, next_action='Resolve Q01')
+        im.publish(*args, draft, delta, im.retrieve(*args)['fingerprint'])
+        resumed = im.retrieve(*args)
+        saved = change.read_text(encoding='utf8')
+        self.assertIn(table, saved)
+        answer = '| Q01 | 01 | answered | Who requests a refund? | Buyer | decision:buyer |'
+        draft = saved.replace('Checkpoint revision: 8', 'Checkpoint revision: 9')
+        draft = draft.replace(asked, answer).replace(planned, '| Q03 | 01 | planned | When? | - | - |')
+        decision = dict(id='decision:buyer', kind='decision', authority='human', refs=[],
+                        content=dict(answer='Buyer', retired='Q02: card payments excluded'))
+        delta.update(changes=[decision], status='COMPLETED', gaps=[], question=None, next_action='Ask Q03')
+        im.publish(*args, draft, delta, resumed['fingerprint'])
+        saved = change.read_text(encoding='utf8')
+        self.assertIn(answer, saved)
+        self.assertNotIn(planned, saved)
+        self.assertIn('Q03', saved)
+        self.assertIn(question, json.dumps(im.retrieve(*args)['history']))
+
     def test_initiative_head_revision_independent_of_checkpoint(self):
         import initiative_memory as im
         self.checkout_domain()
@@ -2548,13 +2579,20 @@ class UpstreamCheckpointTests(unittest.TestCase):
     def test_consumer_skills_declare_upstream_handoff_intake(self):
         skills_root = Path(__file__).parents[2]
         sr = (skills_root / 'scope-refinement/SKILL.md').read_text(encoding='utf-8')
-        rd = (skills_root / 'run-downstream/SKILL.md').read_text(encoding='utf-8')
+        downstream = skills_root / 'run-downstream'
+        entry = (downstream / 'SKILL.md').read_text(encoding='utf-8')
+        self.assertIn('(references/bootstrap.md)', entry)
+        self.assertIn('(references/execution.md#reconciliation)', entry)
+        intake = (downstream / 'references/bootstrap.md').read_text(encoding='utf-8')
+        execution = (downstream / 'references/execution.md').read_text(encoding='utf-8')
         for text_, required in (
             (sr, ('Upstream handoff intake', '--retrieve --change', 'handoff_stale', 'Selected PBIs', 'Deferred PBIs',
                   'never silently override', 'Do not edit `UPSTREAM CHECKPOINT`')),
-            (rd, ('Upstream handoff intake', 'PBB-Contract: 2', 'ready_for_refinement', 'handoff_stale',
-                  'Import **only** `Selected PBIs`', 'Origin change:<id>', 'Do not copy or mirror `UPSTREAM CHECKPOINT`',
-                  'E3b. Upstream delivery feedback')),
+            (intake, ('Upstream handoff intake', '--retrieve --change', 'PBB-Contract: 2',
+                      'ready_for_refinement', 'handoff_stale', 'Import only Selected PBIs',
+                      'Exclude Deferred PBIs', 'origin change ID and PBI IDs',
+                      'Do not copy or mirror `UPSTREAM CHECKPOINT`')),
+            (execution, ('## Reconciliation', '#sync-and-slice-continuity', 'separate sync authority')),
         ):
             for needle in required:
                 self.assertIn(needle, text_)

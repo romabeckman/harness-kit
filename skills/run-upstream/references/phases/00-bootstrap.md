@@ -2,6 +2,8 @@
 
 ## Session entry
 
+When starting from an authorized code checkout, use [local-memory](../../../local-memory/SKILL.md) to resolve its Business Memory pointer. Verify the destination before retrieval. Ask for the root only if it remains unresolved. Use the same skill for separately authorized link setup.
+
 After resolving the destination, have business-memory [verify any existing cache](../../../business-memory/references/INDEX-RULES.md#local-user-cache) before resolving the role. On invalid cache use `unknown` without prompting for a replacement profile. Continue independent work with verified context and retry cache setup only after correction.
 
 Resolve the destination, then the functional role. In Interactive mode use the [initial questions](../../templates/participant-messages.md#initial-questions), one per turn. In Autonomous mode use available context and report missing required inputs.
@@ -22,7 +24,7 @@ Check readiness on every integrated start or resume. Enter `00 - Preparation` wh
 
 ## Route the initiative after preparation
 
-For new initiatives require the [business-memory creation preflight](../../../business-memory/references/STATE-RULES.md#change-record) before persisting M00. Resume existing changes from their verified checkpoint.
+Apply [interview continuity](../memory-integration.md#interview-continuity) to the initial change draft before the [business-memory creation preflight](../../../business-memory/references/STATE-RULES.md#change-record) at M00. Resume existing changes from their verified checkpoint and interview. At the first saved interview, show the participant the change path and `## INTERVIEW` section.
 
 1. Request the scoped change by qualified ID, scope or bounded catalog. If intent is unresolved, ask whether to start or resume. For ambiguous matches, show candidate IDs, titles, phases and milestones. Ask only for missing scope, domain anchor or objective that is required for creation. Use the preparation label for routing decisions before a target phase is known. Request creation or authorized reopening through `business-memory`.
 2. Resolve [execution mode](../execution-modes.md) and deliverable. On resume reconcile, retrieve the [semantic revision](../memory-integration.md), and verify any artifact or project mapping required for the next action. Never substitute a working canvas, published PBB or project directory for missing knowledge.
