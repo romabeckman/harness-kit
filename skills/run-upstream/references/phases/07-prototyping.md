@@ -23,6 +23,12 @@ Apply the [phase contract](../phase-contract.md). Require a UI request, relevant
 2. Pass the goal, journey, evidence and visual source, approved vs. proposed behavior, omissions, settings, variant and authorized destination to `ui-prototype`. Use `invocation=Orchestrated` and inherited interaction mode with both specialists. Relay unresolved questions through the caller. Preserve partial results and propagate failures.
 3. Reuse the verified structural specification from the generator for that revision and scope. For outstanding visual discrepancies, request targeted comparison from the reader. Return discrepancies and affected criteria. Revise the same variant only on a material correction request. A conflicting business proposal needs a separate decision before changing accepted behavior.
 
+### Browser unavailable
+
+- In Interactive mode, if an authorized working copy has a confirmed entry file, use the [decision or approval template](../../templates/participant-messages.md#decision-or-approval) to share its exact path and identify the revision under review. Name the journeys or states to check. Ask the participant to open that revision and either approve it or report corrections. If the participant cannot open it, record the unresolved review dependency.
+- Record the participant's observations as human evidence and bind any approval to the reviewed revision. Keep automated visual inspection marked unavailable. If the artifact changes, request review of the new revision. In Autonomous mode, record the evidence gap and next action without prompting.
+- Apply the publication and checkpoint gates below. Participant approval can satisfy stakeholder review for that revision. Require the structural specification and verified published locators before completing M07. While either is missing, keep the phase blocked and retain the approval for reuse when verifying the same revision.
+
 ## Result
 
 Return `prototype` changes with `content` keys `goal`, `scope`, `disposition`, `reason`, `findings`. For generated variants include `fidelity`, `behavior`, `implementation_fidelity`, `review_status`, `simulated`, `omissions`, entry and README locators in artifacts and structural evidence. For analysis only, return `review` with goal, scope and findings. Complete only when the requested decision or inspection is documented and any requested generation has a verified entry and specification. Keep stakeholder review distinct from artifact completion.
