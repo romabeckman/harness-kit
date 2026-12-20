@@ -23,7 +23,7 @@ Which role best describes your participation in this initiative? You can skip th
 Skip for this session
 Continue without a profile and remember this preference
 
-<Explain that .local-memory.toml can remember the selected role or the preference to continue without one when writes are authorized.>
+<Say how to mark a selected role as a remembered preference. Explain that authorized setup creates the local cache even if the participant skips the profile. State the next preparation action.>
 ```
 
 ## Preparation entry
@@ -74,7 +74,7 @@ Use confirmed facts and keep an unknown cause explicit. Apply the phase's recove
 [Phase NN - <phase name>] <Finding, source and what remains unverified>
 
 <Next check or recommended activity and why it matters>
-<When yielding, ask one focused question and explain how the answer guides that activity>
+<Continue the next authorized action. If input is needed, use the applicable request format.>
 ```
 
 ## Phase completion and transition

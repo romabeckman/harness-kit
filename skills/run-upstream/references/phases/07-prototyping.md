@@ -9,7 +9,8 @@ Apply the [phase contract](../phase-contract.md). Require a UI request, relevant
 
 | Condition | Disposition and action |
 | --- | --- |
-| No relevant question or justified waiver | `not_needed` or `waived` with reason. No generation. |
+| An authorized decision waives prototyping | `waived` with reason and decision evidence. No generation. |
+| No relevant review question or UI scope | `not_needed` with reason. No generation. |
 | Existing evidence answers the question | `reused_evidence` with locator. Use the reader for visual interpretation when needed. Respect explicit requests for a new variant. |
 | Scope, authorization or material choice unresolved | `deferred` with impact and next action. Preserve any explicit deferral. No generation. |
 | Grounded goal and sufficient scope | Apply the generation gate below. Use `generated` only after successful verification. |
@@ -25,3 +26,16 @@ Apply the [phase contract](../phase-contract.md). Require a UI request, relevant
 ## Result
 
 Return `prototype` changes with `content` keys `goal`, `scope`, `disposition`, `reason`, `findings`. For generated variants include `fidelity`, `behavior`, `implementation_fidelity`, `review_status`, `simulated`, `omissions`, entry and README locators in artifacts and structural evidence. For analysis only, return `review` with goal, scope and findings. Complete only when the requested decision or inspection is documented and any requested generation has a verified entry and specification. Keep stakeholder review distinct from artifact completion.
+
+## Integrated checkpoint
+
+Apply this mapping after the [publication procedure](../memory-integration.md#prototype-publication) when a new artifact is involved. Record disposition and evidence in the semantic result. For multiple candidates, keep the phase open while a required candidate is pending. Preserve unaffected verified references.
+
+| Disposition or outcome | Phase status and checkpoint action |
+| --- | --- |
+| `not_needed` | Set `skipped` with rationale in Notes. Use `Prototype: none` if no applicable prototype exists. Retain the last milestone. |
+| `waived` | Set `skipped`, record `Prototype: waived (<justification>)` and `M07 (waived)`. |
+| `reused_evidence` | Use `completed` and `M07` only when a verified `reviewed` prototype locator covers the current scope. If other verified evidence suffices to skip generation, set `skipped` with its locator and rationale in Notes. If evidence still needs review, set `awaiting_review`. |
+| `deferred` | Set `deferred` for a postponed review or variant. Use `awaiting_review` for a present decision on an available proposal or artifact. Keep the decision or reopening condition in `NEXT ACTION`. |
+| `generated` | Set `awaiting_review` and `M07 (partial)` after verifying the published locator. Set `completed` and `M07` after explicit review of that revision. Keep corrections pending until reviewed. |
+| Required publication or evidence blocked | Record the verified partial result, preserve prior locators, and set `blocked` with the recovery action. Use `M07 (partial)` when checkpointing this phase. |

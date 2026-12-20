@@ -13,7 +13,7 @@ Milestones are review checkpoints, not linear maturity locks. They may occur out
 | `M04 — Backlog reviewed` | Functionalities and items reviewed. | Persist items, dependencies, rules, uncertainties and traceability. |
 | `M05 — Assessment reviewed` | Value, relative effort, risks, feasibility, and dependencies reviewed. | Business/UX/Technical uncertainties in change `## CURRENT STATE`, plus durable cross-change risks/dependencies in `00-project-status/`. |
 | `M06 — MVP sequenced` | MVP slice, priorities, and delivery waves reviewed. | `Selected PBIs` / `Deferred PBIs`, semantic rank references, and authorized wave updates in `00-project-status/roadmap.md`. |
-| `M07 — Prototype reviewed` | UI prototype reviewed, or explicitly waived (`M07 (waived)`). | `Prototype` locator with `(fidelity, behavior, review_status)` or `waived (<justification>)`, review feedback, reopened phases if any, and approved UX baselines in `03-product/design/`. |
+| `M07 - Prototype reviewed` | Apply the [Phase 07 checkpoint mapping](phases/07-prototyping.md#integrated-checkpoint). | Record the outcome, evidence, affected scope and next action under that mapping. |
 | `M08 — Synthesis reviewed` | End-to-end MVP/vision synthesis, metrics, and traceability gaps reviewed. | Consolidated vision/MVP/roadmap alignment, expected outcomes/metrics, explicit assumptions, and remaining gaps. |
 | `M09 — Handoff recorded` | Reconciled scope, target destination, and human handoff authorization approved. | Reconciled baseline revision, `shared` artifact verification, `Selected PBIs`/`Deferred PBIs`, `Handoff target`, `Handoff authorization`, and consumer handoff summary. |
 

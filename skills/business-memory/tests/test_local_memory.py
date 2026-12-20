@@ -1,0 +1,72 @@
+import json
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+
+
+SCRIPT = Path(__file__).parents[1] / 'scripts/local_memory.py'
+
+
+class LocalMemoryTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.cache = self.root / '.local-memory.toml'
+        self.ignore = self.root / '.gitignore'
+
+    def initialize(self):
+        result = subprocess.run(
+            [sys.executable, '-B', str(SCRIPT), str(self.root)], capture_output=True, text=True
+        )
+        return result, json.loads(result.stdout)
+
+    def test_initializes_anonymous_cache_and_is_safe_to_retry(self):
+        self.ignore.write_bytes(b'build/\r\n!/.local-memory.toml')
+
+        result, payload = self.initialize()
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(payload, {'status': 'COMPLETED', 'cache': 'created'})
+        self.assertEqual(tomllib.loads(self.cache.read_text(encoding='utf-8')), {})
+        original = self.cache.read_bytes()
+        ignored = self.ignore.read_bytes()
+        self.assertEqual(ignored, b'build/\r\n!/.local-memory.toml\r\n/.local-memory.toml\r\n')
+
+        _, payload = self.initialize()
+        self.assertEqual(payload, {'status': 'COMPLETED', 'cache': 'existing'})
+        self.assertEqual(self.cache.read_bytes(), original)
+        self.assertEqual(self.ignore.read_bytes(), ignored)
+
+    def test_existing_cache_preserves_profile_and_project_mappings(self):
+        original = b'[actor]\nrole = "product-owner"\n\n[projects]\npayments = "../payments"\n'
+        self.cache.write_bytes(original)
+
+        _, payload = self.initialize()
+        self.assertEqual(payload, {'status': 'COMPLETED', 'cache': 'existing'})
+        self.assertEqual(self.cache.read_bytes(), original)
+
+    def test_does_not_create_a_cache_without_a_writable_ignore_file(self):
+        self.ignore.mkdir()
+
+        result, payload = self.initialize()
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(payload['status'], 'BLOCKED')
+        self.assertFalse(self.cache.exists())
+
+    def test_git_ignores_initialized_cache_and_blocks_a_tracked_cache(self):
+        subprocess.run(['git', 'init', '--quiet', self.root], check=True, capture_output=True)
+        result, _ = self.initialize()
+        self.assertEqual(result.returncode, 0)
+        subprocess.run(
+            ['git', '-C', self.root, 'check-ignore', '--quiet', self.cache.name], check=True
+        )
+
+        subprocess.run(['git', '-C', self.root, 'add', '--force', self.cache.name], check=True)
+        previous = self.cache.read_bytes()
+        result, payload = self.initialize()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('tracked in Git', payload['reason'])
+        self.assertEqual(self.cache.read_bytes(), previous)

@@ -1,6 +1,6 @@
 # Execution Modes
 
-For integrated sessions only. Execution modes express operator intent, not rigid CLI subcommands. Resolve the mode from the request and verified context during [readiness](phases/00-bootstrap.md#readiness-and-preparation). Allow the participant to combine phases or switch modes mid-session without losing persisted progress. The routes below apply once readiness is verified.
+For integrated sessions only. Resolve mode from the request and verified context when [routing the initiative](phases/00-bootstrap.md#route-the-initiative-after-preparation). Allow participants to combine phases or switch modes mid-session without losing persisted progress.
 
 ## Mode catalog
 

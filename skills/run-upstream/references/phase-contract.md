@@ -28,3 +28,8 @@ Return exactly one JSON object to the caller. Do NOT output conversational text.
 | question, next_action | String or null. A pending material question blocks the dependent scope. Supply a concrete next action on failure or blockage. |
 
 Return partial findings even on failure. Completion never implies approval. The caller validates the envelope, reconciles IDs and applies its own output contract. Omission from a partial result never deletes existing records.
+
+## Invalid result recovery
+
+1. If an envelope is invalid, retry the same phase once with the rejected fields and their expected values. Keep the original scope, verified records, and isolated working files. Do not publish the rejected result or repeat a verified write.
+2. If the retry fails, use the last verified checkpoint. Report the validation error and the next recovery action. Submit a valid `FAILED` envelope only for independently verified evidence or gaps. Apply the error template in Interactive mode or the continuation rules in Autonomous mode.

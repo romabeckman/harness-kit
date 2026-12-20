@@ -51,7 +51,14 @@ Derive document links only from typed `memory.edges` to non-change records. Leav
 ## Project Federation
 
 - A `project` record may define a `memory` pointer to its Project Memory Graph (`docs/.graph.json`) and digest (`docs/.digest.md`), with the repository identity and a pinned revision if known. Its ID appears in the Scope Graph's `projects` array. See [project records](STATE-RULES.md#project-record-and-federation).
-- Resolve the project record from the macro and read the target service's `project-memory` indexes only through a separately authorized mapped checkout or connector (check `<business-root>/.local-memory.toml` first when present; never guess checkout path, branch, or credentials; never modify its schema or treat its local graph as a domain store). Creating `.local-memory.toml` is optional and must stay listed in `.gitignore`.
+- Resolve the project record from the macro and read the target service's `project-memory` indexes only through a separately authorized mapped checkout or connector. Check the [local user cache](#local-user-cache) for an existing mapping. Never guess checkout path, branch, or credentials, modify the cache schema, or treat the project graph as a domain store.
+
+### Local user cache
+
+`<business-root>/.local-memory.toml` stores optional local actor preferences and project checkout mappings. Keep it outside version control and domain indexes. Do not store personal identifiers or credentials.
+
+1. After a successful orientation `--check`, run `python scripts/local_memory.py <business-root>` for authorized `setup`. The helper ensures the root ignore rule, creates a valid TOML cache with no profile when missing, and preserves an existing cache byte for byte. It returns `{"status":"COMPLETED","cache":"created|existing"}` or `{"status":"BLOCKED","reason":"<reason>"}` with exit code 2. Do NOT output conversational text from the helper. On failure preserve the verified orientation and report the cache gap.
+2. Apply only explicitly confirmed local preferences using the [actor role protocol](#local-actor-role). Verify the resulting file when applying a change. Empty actor preferences are valid. Retrieval and review are read-only. Autonomous setup may initialize an empty cache and never infers or writes a role or an opt-out.
 - Inspect the actual revision and record unavailable/stale references as gaps. Index generation checks pointer shape only, not external availability. A missing pointer does not invalidate local domain routing.
 
 ### Local actor role
@@ -67,7 +74,7 @@ Resolve the role for the chosen root in this order. Use `<business-root>/.local-
 | No role or disposition is resolved | Ask once in Interactive mode for write-intended work. In Orchestrated mode the caller asks and passes the role or disposition. Otherwise use `unknown`, or `ai-agent` for automated consolidation. |
 
 - To remember the opt-out, set `[actor].prompt_disabled = true` and remove only the saved `[actor].role`, if present. Saving a confirmed replacement role clears the opt-out. Preserve unrelated settings, including project mappings.
-- Apply confirmed local preferences after root initialization and with authorized writes. Ensure `.local-memory.toml` is ignored by Git before writing. If the preference cannot be saved, report that and retain the disposition for the session. Never prompt or write local preferences during `retrieve`, `review` or autonomous runs.
+- Apply confirmed local preferences with authorized writes after verifying the [cache setup](#local-user-cache). If the preference cannot be saved, report that and retain the disposition for the session. Never prompt for a role during `retrieve`, `review`, or autonomous runs.
 
 ## Retrieval and digest
 
@@ -105,7 +112,7 @@ For `--retrieve --scope` and `--retrieve --change`, derive `temperature: "hot" |
 
 - Domain-wide records outside strategy and glossary (e.g., cross-product `DESIGN.md`, `EXPERIENCE.md`, governance rules) are not mandatory for all scopes: route them `read: must` or `read: optional` to governed scopes, else they appear only in catalog `domain_wide`. Scoped splits (`DESIGN-<scope>.md`, `EXPERIENCE-<scope>.md`) use `scopes: ["<scope>"]` and route directly to that Scope Graph.
 - Follow Project Federation for implementation, verification, or sync. Never load all scopes or repeat global orientation per agent. If indexes are stale, inspect scoped metadata directly, report the gap, and rebuild only with authorization.
-- **Root `.digest.md` (`<= 5,000` LF chars, `< 60` lines):** **REQUIRED** explicit pointers to `.graph.json` and `00-project-status/overview.md`, plus a fixed reminder to read `.local-memory.toml` if present (optional local project path mapping); summarize domain purpose, consequential cross-cutting constraints, status pointer, routing (Macro Graph, Scope Graph, optional Project Federation), and actual content-change date if supplied. Omit full backlogs, task counts, exhaustive file lists, and mirrored volatile facts. Never refresh dates solely to show activity.
+- **Root `.digest.md` (`<= 5,000` LF chars, `< 60` lines):** **REQUIRED** pointers to `.graph.json`, `00-project-status/overview.md`, and a fixed reminder to read `.local-memory.toml` when present. Summarize domain purpose, consequential cross-cutting constraints, status pointer, routing (Macro Graph, Scope Graph, optional Project Federation), and actual content-change date if supplied. Omit full backlogs, task counts, exhaustive file lists, and mirrored volatile facts. Never refresh dates solely to show activity.
 
 ## Publication
 

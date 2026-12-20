@@ -46,7 +46,7 @@ domain-memory/
 ├── README.md                       # Human orientation and area responsibilities
 ├── .digest.md                      # Compact orientation (<= 5,000 LF chars, < 60 lines)
 ├── .graph.json                     # Macro graph (derived — never hand-edit)
-├── .local-memory.toml              # Optional, gitignored local checkout & actor role map
+├── .local-memory.toml              # Gitignored user cache with optional checkout mappings and role
 ├── 00-project-status/              # Overview, roadmap, dependencies, risks, projects/, changes/
 ├── 01-business/                    # Strategy (vision, Is/Is Not), glossary, capabilities, rules, policies
 ├── 02-processes/<scope>/           # Business flows and Scope Graph

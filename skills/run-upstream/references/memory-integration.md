@@ -6,11 +6,17 @@ Ask [business-memory](../../business-memory/SKILL.md) for the authorized scope, 
 | --- | --- |
 | Start or resume | Retrieve current semantic records, pending questions, evidence and historical decisions for the selected change. If a legacy initiative lacks essential records, report a migration gap. NEVER infer missing decisions from a published package or search project PBB directories. |
 | Phase 01–08 or participant decision | Take a semantic snapshot before edits. Submit the [phase result](phase-contract.md) and [milestone delta](milestone-contract.md) as one guarded initiative publication. Include exact answers and provenance. Keep prior checkpoint pointers in drafts. Failed and blocked results preserve partial evidence without replacing verified records. |
-| Phase 07 | Stage a new variant outside the repository or revise an isolated copy of its verified persistent files. For an active PBB, stage the variant inside the exported package and retain its ID and companions. Request prototype publication through the [attachment protocol](../../business-memory/references/CONSOLIDATION-RULES.md#import-a-working-package). Use permanent locators in the semantic result. Do not mark M07 reviewed until explicit review evidence matches the current specification. On correction reopen affected phases and invalidate stale handoffs. |
+| Phase 07 | Apply [prototype publication](#prototype-publication) before publishing semantic results with new prototype references. |
 | Review or handoff | Verify scope, semantic coverage, authority, asset availability and baseline. Check the last verified canvas against affected records and the requested destination. |
 | Read-only or failure | Report non-persistence or last verified revision and unresolved gaps. Preserve pending files. Reconcile before retrying. |
 
 Keep each guarded attachment operation separate from semantic confirmation. If attachment staging requires a checkpoint, keep review and handoff pending until the semantic record references verified files. Never reuse a stale fingerprint or mark a partial publication ready. Preserve the initiative pointer across checkpoint-only changes.
+
+## Prototype publication
+
+1. For a new or changed variant, stage outside the repository. With an active PBB, stage inside an isolated export of that package and preserve its ID and companions. With an unchanged verified locator, reuse it and skip attachment publication.
+2. Request guarded attachment publication through [business-memory](../../business-memory/references/CONSOLIDATION-RULES.md#import-a-working-package). Verify the returned specification and entry locators. Refresh the fingerprint for the [facilitation cycle's semantic checkpoint](../SKILL.md#facilitation-cycle-every-phase). On failure preserve the working variant and follow [recovery](concurrency.md). Record the gap without claiming the variant is available.
+3. After the semantic checkpoint, request review if pending. Treat later human disposition as a separate semantic delta. On correction reopen only impacted phases and invalidate stale handoffs.
 
 ## Progressive PBB canvas
 

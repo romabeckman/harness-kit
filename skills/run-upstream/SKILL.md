@@ -58,11 +58,11 @@ For discovery depth or post-delivery evaluation, route through [adaptive discove
 Apply the [entry and readiness procedure](references/phases/00-bootstrap.md) on integrated start or resume, then run each selected phase through one facilitation loop:
 
 1. Request the [scoped context](references/memory-integration.md) for the active phase. Apply [conflict routing](references/concurrency.md) before proceeding.
-2. Execute 01–08 through the [phase contract](references/phase-contract.md). Supply a fresh isolated destination for generation. Reject malformed returns. Process partial results through step 4 before relaying questions or pausing. For 09 use the handoff contract directly.
-3. Identify outcomes, uncertainties, impact and the next material decision for review. For Phase 07, request publication before inspection. Record the review outcome as a separate milestone only when it changes the verified state.
-4. For each distinct result or subsequent decision submit one [milestone request](references/milestone-contract.md) to business-memory with the decision delta, specialist results, scope, affected phases, proposed status and next action. Never checkpoint the same delta twice. Await its publication result before advancing or pausing. In read-only sessions report the proposed delta without submitting a write.
+2. Execute 01-08 through the [phase contract](references/phase-contract.md). Supply a fresh isolated destination for generation. Apply its [invalid result recovery](references/phase-contract.md#invalid-result-recovery) before choosing a participant message. For 09 use the handoff contract directly.
+3. Identify outcomes, uncertainties, impact and the next material decision for review. For Phase 07, obtain verified locators through [prototype publication](references/memory-integration.md#prototype-publication) before the semantic checkpoint.
+4. Set proposed phase status and next action using [lifecycle](references/lifecycle.md) and any phase-specific mapping. For each distinct result or decision submit one [milestone request](references/milestone-contract.md) to business-memory with the decision delta, specialist results, scope, affected phases, proposed status and next action. Await publication before advancing or pausing. In read-only sessions report the proposed delta without submitting a write.
 5. After semantic confirmation in 01-08, apply the [progressive PBB canvas](references/memory-integration.md#progressive-pbb-canvas) through `pbb-design` before yielding or advancing. Verify persistence and the phase gate. On failure follow [recovery](references/concurrency.md). Synchronize only within explicit VCS authorization.
-6. Interactive: apply the [turn routing](#interactive-turn-routing) before yielding, including partial results, bootstrap, recovery and handoff. Autonomous: follow the authorized route without participant prompts.
+6. Interactive: apply the [turn routing](#interactive-turn-routing) before yielding, including partial results, bootstrap, recovery and handoff. Autonomous: apply the [checkpoint and continuation rules](references/lifecycle.md#autonomous-continuation).
 
 ## Interactive turn routing
 
@@ -75,12 +75,12 @@ Select the first matching participant template. When waiting for input, ask exac
 | Explicit pause or stop | Explicit pause or completion. Respect the request without prompting. |
 | Failure after recovery | Error update. Request input only if the participant can unblock work. Otherwise state the recovery action or external dependency. |
 | Session entry needs a destination or optional role | Initial questions. Follow the entry order and use the pre-phase format. |
-| A material choice, review or authorization is pending | Decision or approval. Address the highest-impact unresolved choice, including a required handoff decision. |
-| Required evidence cannot be obtained within the authorized scope | Evidence request. Identify the smallest missing input. |
+| A decision, review or authorization can be made with the evidence available | Decision or approval. Ask for the highest-impact decision, including required handoff authorization. |
+| Required evidence cannot be obtained within the authorized scope and is needed for the next action | Evidence request. Identify the smallest missing input. Use this when the evidence is a prerequisite to deciding. |
 | Final deliverable complete or participant explicitly limited the work to the completed scope | Explicit pause or completion. Do not reopen completed work. |
 | Phase gate passed and another phase is applicable | Phase completion and transition. Offer the next eligible phase and await the participant's choice before starting it. Skip the prompt for an already authorized transition and continue in the same turn. |
 | Resuming an initiative | Session resume. Reuse the verified next action. If already authorized, continue without asking for permission again. |
-| New finding or ongoing work | Informational update. Continue authorized work in the same turn. If yielding, guide the participant to the next meaningful activity. |
+| New finding or ongoing work and none of the preceding conditions applies | Informational update. Continue authorized work in the same turn. Use a decision or evidence template for any input that blocks continuation. |
 
 Before sending, verify the active phase label or the applicable pre-phase entry format and the concrete next action. NEVER end an ongoing interactive turn with only a finding or persistence notice. Continue working after question-free progress updates. Use the pause or completion format when the authorized route ends.
 

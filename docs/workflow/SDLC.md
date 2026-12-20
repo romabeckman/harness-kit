@@ -148,7 +148,7 @@ Graphs index canonical documents for selective retrieval. Runtime state stays wi
 | **Macro Graph** | `<business-root>/.graph.json` | Locate shared domain records, active changes, projects, and Scope Graphs. |
 | **Scope Graph** | `<business-root>/02-processes/<scope>/.graph.json` | Find records and reading policies for a business scope. Locate pending, in-progress, and archived changes. |
 | **Initiative Graph** | `<business-root>/00-project-status/.graph.json` | Look up explicit document links and persisted prototypes for an active change, or find active changes linked to a document or prototype. Use `--retrieve --change` to resume and reconcile live state. |
-| **Project Federation** | `<business-root>/00-project-status/projects/*.md` and optional `.local-memory.toml`. Project-to-project relations live in `related_projects`. | Follow a linked `project:*` to the authorized service checkout or connector when implementation, verification, or sync needs technical evidence. |
+| **Project Federation** | `<business-root>/00-project-status/projects/*.md` and optional checkout mappings in the `.local-memory.toml` user cache. Project-to-project relations live in `related_projects`. | Follow a linked `project:*` to the authorized service checkout or connector when implementation, verification, or sync needs technical evidence. |
 | **Project Memory Graph** | `<project-root>/docs/.graph.json` | Locate project ADRs, business documents, feature documents, and related projects. Follow a feature document's embedded routes to exact source and test files. |
 
 See the [Business Memory index contract](../../skills/business-memory/references/INDEX-RULES.md) for the persisted schemas and CLI lookup modes.

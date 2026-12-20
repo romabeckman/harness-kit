@@ -17,6 +17,18 @@ Every checkpoint tracks the 9 canonical phases in fixed order: `Discovery`, `Vis
 | `blocked` | Phase halted by an external dependency, missing artifact, or conflict. | Must describe the active impediment in `## BLOCKERS` (set change `blocked: true` when the whole initiative cannot progress). |
 | `stale` | Previously reviewed phase invalidated by a canonical domain baseline change. | Must be re-evaluated before `Handoff` can reach `completed`. |
 
+## Autonomous continuation
+
+Map the phase result to the checkpoint after preserving evidence and the original source authority. Apply the [Phase 07 mapping](phases/07-prototyping.md#integrated-checkpoint) for prototypes.
+
+| Outcome | Checkpoint and next action |
+| --- | --- |
+| `COMPLETED` with applicable verified human acceptance | Set `completed` if the phase criteria pass. Continue the authorized route. |
+| `COMPLETED` with a grounded recommendation pending human disposition | Save it with provisional authority. Set `awaiting_review` and record the decision needed. Continue phases whose inputs permit provisional evidence. |
+| Essential input missing or execution failed after recovery | Save verified partial evidence and set `blocked` for the affected phase. Identify the missing prerequisite or recovery action. Continue independent phases only. |
+
+When the remaining work requires human review or authorization, return the verified progress and concrete next action. Keep the pending gate in the checkpoint. Never infer approval from a phase envelope, a draft, or a successful save.
+
 ## Canonical change lifecycle (`memory.state`)
 
 Preserve `business-memory` [STATE-RULES.md](../../business-memory/references/STATE-RULES.md):
