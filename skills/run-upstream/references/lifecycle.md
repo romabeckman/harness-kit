@@ -4,6 +4,8 @@
 
 ## Upstream phase statuses (`UPSTREAM CHECKPOINT` table)
 
+For transitions to `completed` in 01–08, supply [phase acceptance evidence](../../business-memory/references/INITIATIVE-MEMORY.md#phase-acceptance) before publication. An unresolved review stays `awaiting_review`.
+
 Every checkpoint tracks the 9 canonical phases in fixed order: `Discovery`, `Vision`, `Personas`, `Design`, `Assessment`, `Sequencing`, `Prototyping`, `Synthesis`, `Handoff` (`Current phase` may additionally be `bootstrap` during `00 — Preparation`).
 
 | Phase status | Meaning | Transition & validation rules |

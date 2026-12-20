@@ -149,6 +149,8 @@ Illustrative check (do not transfer into unrelated products): `"Design requires 
 
 ## Completeness and publication gate
 
+Use the package writer's in-memory entry check before staging assets. On a decision provenance error reconcile the affected question with its original source and authority before retrying. Keep unsupported answers unresolved. Verify the staged package separately for links and companions.
+
 Follow the [shared package component](../scripts/README.md) for CLI arguments and projection fields. Use `write` for structured projections into fresh directories. For SDK-reserved destinations or existing packages, draft in place and use `check` before publication. On failure, repair reported gaps and repeat. Never recreate a reserved directory or write temporary projections outside the caller's authorized scope.
 
 Verify across both standalone and linked layouts before publishing:

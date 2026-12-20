@@ -30,6 +30,13 @@ class Publication(unittest.TestCase):
         self.src.write_text(json.dumps(self.doc), encoding="utf8")
         return self.call("write", self.src, self.work, *args, blocked=blocked)
 
+    def test_provenance_checked_before_asset_staging(self):
+        question = next(row for row in self.doc['records'] if row['id'] == 'Q01')
+        question['fields']['Answered by'] = 'model'
+        error = self.write('--assets', self.root / 'missing', blocked=True)
+        self.assertIn('Q01: decision provenance', error['gaps'][0])
+        self.assertFalse(self.work.exists())
+
     def test_retired_mapping_cannot_reactivate_pbi(self):
         rows = self.doc.pop("records")
         retired = json.loads(json.dumps(rows[4]))

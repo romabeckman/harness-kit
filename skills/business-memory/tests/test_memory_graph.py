@@ -1604,6 +1604,44 @@ class UpstreamCheckpointTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'initiative'):
             im.retrieve(*args)
 
+    def test_phase_completion_requires_matching_human_evidence(self):
+        import initiative_memory as im
+        self.checkout_domain()
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block(phases={'Discovery':'awaiting_review'}))
+        args = self.root, 'change:chg-001'
+        token = im.retrieve(*args)['fingerprint']
+        draft = change.read_text(encoding='utf8').replace('revision: 7', 'revision: 8')
+        draft = draft.replace('Discovery | awaiting_review', 'Discovery | completed')
+        decision = dict(id='accept-01', kind='decision', authority='model', refs=[],
+                        content=dict(answer='Approved', accepted_phase='01'))
+        delta = dict(phase='01', status='COMPLETED', changes=[decision], evidence=[],
+                     artifacts=[], affected_ids=[], gaps=[], question=None, next_action=None)
+        for authority in ('model', 'human'):
+            decision['authority'] = authority
+            with self.assertRaisesRegex(ValueError, 'awaiting_review'):
+                im.publish(*args, draft, delta, token)
+        delta['evidence'] = [dict(locator='meeting:review-1', affected_ids=['accept-01'])]
+        im.publish(*args, draft, delta, token)
+
+    def test_bootstrap_preflight(self):
+        import initiative_memory as im
+        self.checkout_domain()
+        phases = dict.fromkeys(m.UPSTREAM_PHASES, 'pending')
+        cp = self.checkpoint_block({'Current phase':'bootstrap', 'Latest milestone':'M00'}, phases)
+        draft = self.write_upstream_change(checkpoint=cp).read_text(encoding='utf8')
+        args = self.root, 'change:chg-001'
+        with self.assertRaisesRegex(ValueError, 'DELIVERY PROGRESS'):
+            im.prepare_bootstrap(*args, draft.replace('## DELIVERY PROGRESS', '## OTHER'))
+        self.assertEqual(im.prepare_bootstrap(*args, draft), draft)
+
+    def test_new_history_uses_runtime_date(self):
+        from datetime import date
+        old = '## HISTORY\n- 2020-01-01 [unknown]: prior\n'
+        draft = old + '- 1999-01-01 [ai-agent]: reviewed evidence from 2010-01-01\n'
+        expected = draft.replace('1999-01-01', date.today().isoformat())
+        self.assertEqual(m.stamp_history(old, draft), expected)
+        self.assertEqual(m.stamp_history(expected, draft), expected)
+
     def test_initiative_history_without_canvas(self):
         import initiative_memory as im
         self.checkout_domain()
@@ -1657,16 +1695,23 @@ class UpstreamCheckpointTests(unittest.TestCase):
             candidate = work / 'candidate.md'
             content = change.read_text(encoding='utf8').replace('docs/pbb/', '00-project-status/pbb/chg-001/')
             content = content.replace('Checkpoint revision: 7', 'Checkpoint revision: 8')
+            content = content.replace('## HISTORY', '## HISTORY\n- TODAY [ai-agent]: Package published')
             content = content.replace('- Consolidation:', '- Prototype: 03-product/design/prototypes/chg-001/main/README.md (high, static, pending_review)\n- Consolidation:')
             candidate.write_text(content, encoding='utf8')
             args = (self.root, 'change:chg-001', 'checkout-fast')
             token = design.snapshot(*args)
+            candidate.write_text(content.replace('Design | in_progress', 'Design | completed'), encoding='utf8')
+            with self.assertRaisesRegex(ValueError, 'awaiting_review'):
+                design.publish(*args, package, candidate, token)
+            self.assertEqual(token, design.snapshot(*args))
+            candidate.write_text(content, encoding='utf8')
             with patch.object(design, 'verify', side_effect=ValueError('interrupted')):
                 with self.assertRaisesRegex(ValueError, 'interrupted'):
                     design.publish(*args, package, candidate, token)
             self.assertEqual(token, design.snapshot(*args))
             design.publish(*args, package, candidate, token)
             design.verify(self.root, 'change:chg-001')
+            self.assertNotIn('TODAY', change.read_text(encoding='utf8'))
             self.assertTrue((self.root / '00-project-status/pbb/chg-001/checkout-fast/PBB.md').is_file())
             package.rename(work / 'discarded')
             design.export(*args, package)
@@ -1779,9 +1824,9 @@ class UpstreamCheckpointTests(unittest.TestCase):
                     'Mode': 'full', 'Current phase': phase, 'Latest milestone': milestone,
                     'Checkpoint revision': str(revision), 'Artifact': f'unpinned:{target}',
                     'Artifact availability': 'local_only',
-                }, {'Vision': 'pending' if revision == 8 else 'completed',
-                    'Personas': 'pending' if revision == 8 else 'completed',
-                    'Design': 'pending' if revision < 10 else 'completed'})
+                }, {'Vision': 'pending' if revision == 8 else 'awaiting_review',
+                    'Personas': 'pending' if revision == 8 else 'awaiting_review',
+                    'Design': 'pending' if revision < 10 else 'awaiting_review'})
                 start = draft.index('## UPSTREAM CHECKPOINT') + len('## UPSTREAM CHECKPOINT\n\n')
                 end = draft.find('\n## ', start + 1)
                 draft = draft[:start] + checkpoint + ('\n' + draft[end:] if end != -1 else '')

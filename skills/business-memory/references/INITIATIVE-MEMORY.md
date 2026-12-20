@@ -4,6 +4,10 @@ Apply [evidence privacy](DOCUMENT-CONTRACT.md#evidence-privacy) before preparing
 
 Use after bootstrap establishes an upstream checkpoint. The [phase contract](../../run-upstream/references/phase-contract.md) owns phase behavior and payload semantics. The caller provides one phase envelope per material decision, pause, result or revision. Preserve exact answers, alternatives, exceptions, evidence, affected IDs and unresolved items. Never promote an assumption merely because its phase finished.
 
+## Phase acceptance
+
+For each new completion of 01–08 use one matching `COMPLETED` phase delta. Include a `decision` with the verified participant answer in `content.answer`, `content.accepted_phase` equal to the two-digit phase, and `authority: human` (also accepts `user` or `human-validated decision`). Link its ID through an evidence item's `affected_ids` and supply the source `locator`. Verify that the source explicitly accepts this phase and revision. A role or answer to an individual question cannot establish that acceptance. Without acceptance retain `awaiting_review`. Existing completions remain readable.
+
 ## CLI
 
 Use `scripts/initiative_memory.py <operation> <business-root> change:<id>`. Use paths outside the domain root for candidate and delta inputs. Resolve authority and write permissions first.

@@ -12,6 +12,7 @@ import textwrap
 import tempfile
 import time
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
@@ -794,6 +795,30 @@ def change_preview(sections, state, blocked):
         if value and value != state and value not in preview.values():
             preview[key] = value
     return preview
+
+
+def stamp_history(previous, candidate):
+    """Date new attributed history entries and preserve prior dates on retry."""
+    event = re.compile(r'^- (?:\d{4}-\d{2}-\d{2}|TODAY) (\[[\w-]+\]: .+)$')
+    prior = markdown_structure(previous)[1].get('HISTORY', [])
+    existing = {}
+    for line in prior:
+        match = event.fullmatch(line)
+        if match:
+            existing.setdefault(match[1], []).append(line)
+    today = date.today().isoformat()
+    lines = candidate.splitlines(keepends=True)
+    in_history = False
+    for index, line in enumerate(lines):
+        body = line.rstrip('\r\n')
+        if HEADING.match(body):
+            in_history = line.strip() == '## HISTORY'
+        match = event.fullmatch(body) if in_history else None
+        if match:
+            saved = existing.get(match[1])
+            stamped = saved.pop(0) if saved else f'- {today} {match[1]}'
+            lines[index] = stamped + line[len(body):]
+    return ''.join(lines)
 
 
 def read_record(root, path, snapshot=None, *, content=None):

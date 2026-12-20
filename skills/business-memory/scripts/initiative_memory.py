@@ -140,6 +140,37 @@ def retrieve(root, change):
                 history=rows, records=list(active.values()))
 
 
+def prepare_bootstrap(root, change, candidate):
+    kind, _, name = change.partition(':')
+    require(kind == 'change' and graph.slug(name), 'Expected change:<id>')
+    path = safe(root, f'00-project-status/changes/{name}.md')
+    prepared = graph.stamp_history('', candidate)
+    draft = graph.read_record(root, path, content=prepared)
+    checkpoint = draft.get('upstream') or {}
+    require(draft['id'] == change and checkpoint.get('milestone') == 'M00', 'Expected initial M00')
+    require(all(status == 'pending' for status in checkpoint['phases'].values()),
+            'New M00 phases must be pending')
+    return prepared
+
+
+def check_acceptance(previous, proposed, delta=None):
+    for number, name in enumerate(graph.UPSTREAM_PHASES[:8], 1):
+        phase = name.lower()
+        if proposed.get(phase) != 'completed' or previous.get(phase) == 'completed':
+            continue
+        code = f'{number:02}'
+        require(delta is not None, f'{name}: attachment cannot approve a phase. Use awaiting_review.')
+        accepted = any(
+            row['kind'] == 'decision' and row['authority'] in ('user', 'human', 'human-validated decision')
+            and row['content'].get('accepted_phase') == code
+            and any(isinstance(item.get('affected_ids'), list) and row['id'] in item['affected_ids']
+                    for item in delta['evidence'])
+            for row in delta['changes']
+        )
+        require(delta['phase'] == code and delta['status'] == 'COMPLETED' and accepted,
+                f'{name}: missing human acceptance and linked evidence. Use awaiting_review.')
+
+
 def publish(root, change, candidate, delta, expect):
     validate(delta)
     with graph.publication_lock(root):
@@ -147,11 +178,13 @@ def publish(root, change, candidate, delta, expect):
         require(not record['archived'], 'Archived change')
         path = safe(root, record['path'])
         old = path.read_bytes()
+        candidate = graph.stamp_history(old.decode('utf8'), candidate)
         head = record.get('initiative_head')
         previous, previous_revision = read_pointer(candidate)
         body = POINTER.sub('', candidate).rstrip()
         draft = graph.read_record(root, path, content=body)
         require(draft['id'] == change and draft.get('upstream'), 'Invalid checkpoint owner')
+        check_acceptance(record['upstream']['phases'], draft['upstream']['phases'], delta)
         rev = draft['upstream']['checkpoint_revision']
         key = digest(encoded(dict(owner=change, revision=rev, previous=previous, delta=delta)))
         updated = (body + f'\n\n<!-- initiative: {key} --> <!-- semantic-rev: {rev} -->\n').encode()
@@ -183,7 +216,7 @@ def publish(root, change, candidate, delta, expect):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=['snapshot','retrieve','publish'])
+    parser.add_argument('operation', choices=['prepare-bootstrap','snapshot','retrieve','publish'])
     parser.add_argument('root', type=Path)
     parser.add_argument('change')
     parser.add_argument('--candidate', type=Path)
@@ -192,6 +225,12 @@ def main():
     args = parser.parse_args()
     root = args.root.resolve()
     try:
+        if args.operation == 'prepare-bootstrap':
+            require(args.candidate and not args.candidate.resolve().is_relative_to(root),
+                    'Supply --candidate outside business memory')
+            prepared = prepare_bootstrap(root, args.change, args.candidate.read_text(encoding='utf8'))
+            print(json.dumps(dict(status='COMPLETED', candidate=prepared)))
+            return 0
         if args.operation == 'publish':
             require(args.candidate and args.delta and args.expect, 'Need --candidate, --delta and --expect')
             delta = json.loads(args.delta.read_text(encoding='utf8'), object_pairs_hook=graph.no_duplicate_keys)

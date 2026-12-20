@@ -83,6 +83,8 @@ When an existing feature, rule, or capability is revisited (e.g., modifying an o
 
 ## Change record
 
+For a new integrated initiative, draft the template below including `DELIVERY PROGRESS` and the [checkpoint](#upstream-checkpoint-and-milestones) with M00 and all phases pending. Before creation run `python scripts/initiative_memory.py prepare-bootstrap <business-root> change:<id> --candidate <external-draft.md>`. Use the returned Markdown in `{"status":"COMPLETED","candidate":"<Markdown>"}` for authorized creation only. On `{"status":"BLOCKED","reason":"<reason>"}` correct the draft before retrying. Do NOT output conversational text from the CLI. Use this operation only for initial setup.
+
 Path: `00-project-status/changes/<id>.md` — one canonical record per demand, never duplicate records for the same scope.
 
 - **Metadata extensions (`memory` JSON):** Required `state`, `blocked` (boolean), `projects` (unique existing project IDs, may be `[]`), **non-empty `edges` targeting at least one non-status domain record** (e.g., `capability:*`, `rule:*`, `requirement:*`), optional `priority` (string or `null`), and optional `roles` (unique canonical slugs per [document contract](DOCUMENT-CONTRACT.md#canonical-roles-and-lgpd-attribution)). Use a meaningful title and stable ID such as `change:chg-001`.
@@ -121,7 +123,7 @@ None observed in assessed scope, or list impediment, impact and next action.
 Recoverable sources with revision and what each supports. Qualify unknowns.
 
 ## HISTORY
-Dated material transitions and rationale with canonical role attribution (`- YYYY-MM-DD [<role>]: ...`, defaulting to `unknown` when omitted; never personal data), preserving superseded evidence. Do not duplicate runtime logs.
+For new bootstrap, semantic and attachment events use `- TODAY [<role>]: <transition and rationale>` with canonical role or `unknown`. The scripts stamp the local execution date. Preserve existing dated entries and source dates in the description. Never include personal data or duplicate runtime logs.
 ````
 
 - **Optional `## PROTOTYPE HISTORY` section:** Add when a `change` manages multiple prototype variants or any `retained`/`archived` prototype (existing changes without it remain valid). Use a 4-column table (`| Prototype | Lifecycle | Revision | Reason |`):

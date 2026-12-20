@@ -328,6 +328,8 @@ def check(root, sdk):
 
 def write(doc, dest, assets, sdk):
     require(not os.path.lexists(dest), f"Destination exists: {dest}")
+    content = render(doc, sdk)
+    check_entry(content, sdk)
     if assets:
         require(not dest.resolve().is_relative_to(assets.resolve()), "Keep assets outside output")
     with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
@@ -347,7 +349,7 @@ def write(doc, dest, assets, sdk):
             require(target.is_file(), f"Missing companion {name}")
         entry = stage / "PBB.md"
         require(not entry.exists(), "Cannot supply PBB.md as an asset")
-        entry.write_bytes(render(doc, sdk).encode("utf8"))
+        entry.write_bytes(content.encode("utf8"))
         check(stage, sdk)
         require(not os.path.lexists(dest), "Destination changed during write")
         stage.rename(dest)

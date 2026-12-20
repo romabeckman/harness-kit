@@ -25,7 +25,17 @@ Apply before routing, delegation, publication and resume. Pass the allowed opera
 | Bare `run-upstream` invocation, full upstream, active initiative, persistent work, resume, evaluation or handoff | Integrated. Apply [session entry](references/phases/00-bootstrap.md#session-entry), including in a fresh workspace. |
 | Ambiguous persistence intent | Ask once in Interactive. In Autonomous keep work isolated and disclose the unresolved destination. |
 
-For isolated human output use headings **Result**, **Evidence and artifacts**, **Gaps**, **Next action**. For an explicit orchestrated phase call return the internal result unchanged. Honor the participant's language. Preserve requested deliverables in the caller's destination. For missing generation destinations use the generator's standalone default. Stop after the requested work. Apply repository-specific rules below only to integrated sessions.
+## Final response routing
+
+Choose the first matching row using the original request. Nested specialist calls never change the recipient.
+
+| Recipient | Output |
+| --- | --- |
+| Explicit orchestrated phase caller or explicit request for the phase JSON | Return the [internal result](references/phase-contract.md#internal-result) unchanged. Do NOT output conversational text. |
+| Isolated human request (default for isolated work) | Render **Result**, **Evidence and artifacts**, **Gaps**, **Next action** in the participant's language. Include the pending question under Next action. NEVER expose the internal envelope. |
+| Integrated session | Apply the active interaction policy and destination contract. |
+
+For isolated work preserve requested deliverables in the caller's destination or the generator's standalone default. Stop after the requested work. Apply repository-specific rules below only to integrated sessions.
 
 ## Architectural invariants
 

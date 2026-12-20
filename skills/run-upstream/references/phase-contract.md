@@ -12,7 +12,7 @@ Supply phase, bounded scope, interaction mode, current records with stable IDs, 
 
 ## Internal result
 
-Return exactly one JSON object to the caller. Do NOT output conversational text.
+Produce exactly one JSON object for the internal caller. Do NOT output conversational text. For a participant response, the [final response router](../SKILL.md#final-response-routing) takes precedence over this internal format.
 
 ```json
 {"phase":"01","status":"COMPLETED","changes":[],"evidence":[],"artifacts":[],"affected_ids":[],"gaps":[],"question":null,"next_action":null}

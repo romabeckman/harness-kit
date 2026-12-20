@@ -209,9 +209,12 @@ def publish(root, change, package, work, candidate, token):
         mapping = package_map(root, change, package, work, source)
         output = {target: transform(path, target, mapping) for path, target in mapping.items()}
         change_path = safe(root, record['path'])
-        output[change_path] = candidate.read_bytes()
-        from initiative_memory import read_pointer
-        require(read_pointer(output[change_path].decode('utf8').replace('\r\n', '\n')) ==
+        output[change_path] = graph.stamp_history(
+            change_path.read_text(encoding='utf8'), candidate.read_bytes().decode('utf8')
+        ).encode('utf8')
+        from initiative_memory import check_acceptance, read_pointer
+        draft = output[change_path].decode('utf8').replace('\r\n', '\n')
+        require(read_pointer(draft) ==
                 (record.get('initiative_head'), record.get('initiative_revision')),
                 'Preserve the initiative pointer in the change candidate')
         for target, data in output.items():
@@ -223,6 +226,8 @@ def publish(root, change, package, work, candidate, token):
             verify(root, change)
             graph.publish_indexes(root)
             return current
+        proposed = graph.read_record(root, change_path, content=draft).get('upstream') or {}
+        check_acceptance(previous.get('phases', {}), proposed.get('phases', {}))
         if package != 'none' and previous.get('pbb_id') == package:
             backlog = locations(change, package)[0]
             if read_backlog(previous, package, backlog) != backlog:
