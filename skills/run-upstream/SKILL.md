@@ -10,7 +10,7 @@ description: Run reusable product discovery, backlog, assessment, sequencing, pr
 | Request | Execution |
 | --- | --- |
 | One or more named phases 01–08 with no initiative or persistence requested | Isolated. Load the [phase contract](references/phase-contract.md) and only the requested guides. Use supplied context. No repository setup, memory calls, checkpoint, handoff or automatic predecessor phases. |
-| Full upstream, active initiative, persistent work, resume, evaluation or handoff | Integrated. Use the [execution modes](references/execution-modes.md) and facilitation cycle below. |
+| Bare `run-upstream` invocation, full upstream, active initiative, persistent work, resume, evaluation or handoff | Integrated. Start at [Phase 00](references/phases/00-bootstrap.md), including in a fresh workspace. |
 | Ambiguous persistence intent | Ask once in Interactive. In Autonomous keep work isolated and disclose the unresolved destination. |
 
 For isolated human output use headings **Result**, **Evidence and artifacts**, **Gaps**, **Next action**. For an explicit orchestrated phase call return the internal result unchanged. Honor the participant's language. Preserve requested deliverables in the caller's destination. For missing generation destinations use the generator's standalone default. Stop after the requested work. Apply repository-specific rules below only to integrated sessions.
