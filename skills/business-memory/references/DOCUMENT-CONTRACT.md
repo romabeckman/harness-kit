@@ -90,13 +90,13 @@ Use `<business-repository>/06-troubleshooting/` for [troubleshooting](../../trou
   - Identity and routing come from `memory.id` and `memory.scopes`, not directory paths; when moving a record into a subfolder, keep its `id` unchanged, update relative Markdown links, and run `memory_graph.py --write --check`. Scope Graphs stay at `02-processes/<scope>/.graph.json` even when `<scope>/` contains nested subfolders.
   - **Fixed-path exceptions:** `00-project-status/changes/` allows only `changes/<id>.md` and `changes/archived/<id>.md`; `00-project-status/overview.md` stays at the status root; `01-business/{strategy,glossary}/**` always enforce `scopes: []`; `03-product/design/prototypes/**` locators must end in `/README.md` for `initiative_graph.py`; and folders named `upstream` are prohibited anywhere under `00`–`05`.
   - **Design subfolder rule:** Any `.md` file placed in a new `03-product/design/<subfolder>/` outside `{wireframes,mockups,prototypes,design-system,backlogs}` is treated as a canonical record and requires a top-level `memory` JSON block plus required H2 sections. Keep non-canonical attachments (without `memory` JSON) exclusively inside those asset directories.
-- **Root orientation (`setup`):** The canonical structure consists of `AGENTS.md`, `README.md`, `.digest.md`, a scoped status overview, and derived indexes. Create other domain paths only as grounded knowledge requires them. Use the [digest contract](INDEX-RULES.md#retrieval-and-digest) and the separate [local user cache protocol](INDEX-RULES.md#local-user-cache). `AGENTS.md` explains retrieval, canonical ownership, evidence, and authorized writes. `README.md` explains the domain and six area responsibilities. Never create placeholders except explicitly marked material unknowns.
+- **Root orientation (`setup`):** The canonical structure consists of `AGENTS.md`, `README.md`, `.digest.md`, the domain-wide canonical record `00-project-status/overview.md`, and derived indexes. Create other domain paths only as grounded knowledge requires them. Use the [digest contract](INDEX-RULES.md#retrieval-and-digest) and the separate [local user cache protocol](INDEX-RULES.md#local-user-cache). `AGENTS.md` explains retrieval, canonical ownership, evidence, and authorized writes. `README.md` explains the domain and six area responsibilities. Never create placeholders except explicitly marked material unknowns.
 
 ## Canonical record format (v1)
 
 - **REQUIRED:** Every Markdown file under areas `00`–`05` is canonical and contains **exactly one fenced `memory` JSON block directly after the H1**, except attachment Markdown under `00-project-status/pbb/` or `03-product/design/{wireframes,mockups,prototypes,design-system,backlogs}/`.
 - **PROHIBITED:** Mix YAML frontmatter into canonical domain records (`business-memory` uses fenced `memory` JSON for deterministic stdlib parsing; `project-memory` uses YAML frontmatter).
-- **Attachments vs. design canon:** Link an attachment from its canonical owner without a top-level `memory` fence so it stays out of indexes; any file in those subdirectories that declares a `memory` block is canonical and must satisfy the full contract. `DESIGN.md` and `EXPERIENCE.md` remain canonical. Root navigation documents require no metadata.
+- **Attachments vs. design canon:** Link an attachment from its canonical owner without a top-level `memory` fence so it stays out of indexes; any file in those subdirectories that declares a `memory` block is canonical and must satisfy the full contract. `DESIGN.md` and `EXPERIENCE.md` remain canonical. Navigation documents directly at the domain root require no metadata.
 - **Required H2 sections (`01`–`05`):** `## PURPOSE`, `## KNOWLEDGE`, and `## EVIDENCE` (`## OPEN QUESTIONS` and `## REFERENCES` are optional when inapplicable), including canonical `03-product/design/{DESIGN,EXPERIENCE}.md`. `change` and `project` records under `00-project-status/` follow [state rules](STATE-RULES.md). Keep language consistent with the domain.
 
 Example (illustrative only):
@@ -126,6 +126,14 @@ Material gaps only; omit if none.
 ## REFERENCES
 - [Related canonical record](relative/path.md)
 ````
+
+### Setup procedure
+
+1. For authorized setup run `python scripts/setup_memory.py <business-root>` from the skill directory. Use a verified dedicated destination with an existing parent. NEVER handcraft the initial files. The helper creates missing Markdown, publishes and checks indexes, then initializes and verifies the local cache.
+2. Read one JSON object. Do NOT output conversational text from the helper.
+   - Exit 0: `{"status":"COMPLETED","stage":"cache","created":["<path>"],"indexes":["<path>"],"cache":"created|existing"}`. Arrays may be empty. Apply confirmed preferences via the [actor protocol](INDEX-RULES.md#local-actor-role). Add known domain context to newly created navigation documents when available and revalidate edits via the [CLI](INDEX-RULES.md#cli-reference-scriptsmemory_graphpy).
+   - Exit 2: `{"status":"BLOCKED","stage":"orientation|indexes|cache","created":["<path>"],"indexes":["<path>"],"reason":"<error>"}`. The optional `cache` field reports initialization if final verification failed.
+3. On a formatting error introduced by this execution, verify the file is unchanged since the write. Correct only that error under existing authority and retry once before reporting a blocker. For a cache failure retry only the [cache procedure](INDEX-RULES.md#local-user-cache) after correction. Preserve pre-existing or concurrently changed content. Report unresolved errors with the affected path and required action. NEVER prune during setup.
 
 ### Canonical metadata schema (`memory` JSON)
 
