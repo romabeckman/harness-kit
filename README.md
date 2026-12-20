@@ -179,7 +179,7 @@ copilot plugin marketplace add romabeckman/harness-kit
 copilot plugin install harness-kit@harness-kit
 ```
 
-### Gemini CLI
+### Google Antigravity CLI
 ```bash
 agy plugin install https://github.com/romabeckman/harness-kit
 ```
