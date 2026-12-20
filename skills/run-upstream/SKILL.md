@@ -25,8 +25,7 @@ For isolated human output use headings **Result**, **Evidence and artifacts**, *
 
 ## Interaction policy
 
-- **Interactive (default).** Ask one material question at a time in plain business language. Accept confirmations, replacements, deferrals and unknowns. Preserve exact answers and the recommendation separately. Keep internal IDs and milestone codes in the record.
-- **Participant messages.** Use the [participant templates](templates/participant-messages.md) for interviews, evidence, review, approvals and errors, including visible tool prompts. At a phase boundary offer the next action without starting it. Honor pause or stop requests and omit questions when no participant input is needed.
+- **Interactive (default).** ALWAYS load the [participant templates](templates/participant-messages.md) before the first message on start or resume, including bootstrap. Apply [turn routing](#interactive-turn-routing) to every participant-facing message, including visible tool prompts. Use plain business language. Accept confirmations, replacements, deferrals and unknowns. Preserve exact answers and the recommendation separately.
 - **Offer a broader proposal.** When related flows, rules, or dependencies could materially affect the current decision, offer to outline them in one guiding question. Name what the proposal would cover and why it matters. If accepted, distinguish the current scope, candidate MVP changes, and later options. Acceptance authorizes drafting the proposal only. Obtain a separate decision before changing scope, approving rules, or handing off.
 - **Parking lot for off-phase ideas.** In integrated mode, when a participant raises a valuable idea outside the active phase or current MVP scope, acknowledge it explicitly and ask business-memory to park it in `## CURRENT STATE` (`### Parking Lot`) of the `change` record (never a separate file) so it can be revisited in `04 — Design`, `06 — Sequencing`, or a later wave without derailing the active step.
 - **Autonomous (explicit request only).** Run without interactive prompts only when the operator explicitly requests autonomous execution. Record grounded recommendations as provisional (`hypothesis`) and ungrounded or conflicting items as `unresolved` with an explicit `gap`. Never convert unapproved suggestions into confirmed decisions or authorized handoffs.
@@ -60,9 +59,29 @@ Execute [00-bootstrap.md](references/phases/00-bootstrap.md) first on every inte
 
 1. Request the [scoped context](references/memory-integration.md) for the active phase. Apply [conflict routing](references/concurrency.md) before proceeding.
 2. Execute 01–08 through the [phase contract](references/phase-contract.md). Supply a fresh isolated destination for generation. Reject malformed returns. Process partial results through step 4 before relaying questions or pausing. For 09 use the handoff contract directly.
-3. Review outcomes, uncertainties and impact with the participant in interactive mode. Apply the autonomous policy otherwise. For Phase 07, request publication before inspection. Record the review outcome as a separate milestone only when it changes the verified state.
+3. Identify outcomes, uncertainties, impact and the next material decision for review. For Phase 07, request publication before inspection. Record the review outcome as a separate milestone only when it changes the verified state.
 4. For each distinct result or subsequent decision submit one [milestone request](references/milestone-contract.md) to business-memory with the decision delta, specialist results, scope, affected phases, proposed status and next action. Never checkpoint the same delta twice. Await its publication result before advancing or pausing. In read-only sessions report the proposed delta without submitting a write.
-5. Advance only after verified persistence and the phase gate. On failure follow [recovery](references/concurrency.md). Synchronize only within explicit VCS authorization.
+5. Verify persistence and the phase gate before advancing. On failure follow [recovery](references/concurrency.md). Synchronize only within explicit VCS authorization.
+6. Interactive: apply the [turn routing](#interactive-turn-routing) before yielding, including partial results, bootstrap, recovery and handoff. Autonomous: follow the authorized route without participant prompts.
+
+## Interactive turn routing
+
+The orchestrator owns the next interaction. Resolve specialist questions against verified decisions first. Derive missing guidance from the current result, open gaps, phase gate and applicable `## NEXT ACTION`. A null `question` or `next_action`, a search result or a successful save never ends the session by itself.
+
+Select the first matching participant template. When waiting for input, ask exactly one actionable question or make one request, explain what follows and STOP. Never repeat a settled question.
+
+| Condition | Template and action |
+| --- | --- |
+| Explicit pause or stop | Explicit pause or completion. Respect the request without prompting. |
+| Failure after recovery | Error update. Request input only if the participant can unblock work. Otherwise state the recovery action or external dependency. |
+| A material choice, review or authorization is pending | Decision or approval. Address the highest-impact unresolved choice, including a required handoff decision. |
+| Required evidence cannot be obtained within the authorized scope | Evidence request. Identify the smallest missing input. |
+| Final deliverable complete or participant explicitly limited the work to the completed scope | Explicit pause or completion. Do not reopen completed work. |
+| Phase gate passed and another phase is applicable | Phase completion and transition. Offer the next eligible phase and await the participant's choice before starting it. Skip the prompt for an already authorized transition and continue in the same turn. |
+| Resuming an initiative | Session resume. Reuse the verified next action. If already authorized, continue without asking for permission again. |
+| New finding or ongoing work | Informational update. Continue authorized work in the same turn. If yielding, guide the participant to the next meaningful activity. |
+
+Before sending, verify the active phase label and concrete next action. NEVER end an ongoing interactive turn with only a finding or persistence notice. Continue working after question-free progress updates. Use the pause or completion format when the authorized route ends.
 
 On a shared failure during any phase, use [troubleshooting](../troubleshooting/SKILL.md) for symptom lookup. Pass the current interaction mode. Apply its selection gates at resolution or transfer in the work repository. When an approved decision changes a shared condition, review only the affected cases there. Preserve the canonical change checkpoint even if case persistence fails.
 
