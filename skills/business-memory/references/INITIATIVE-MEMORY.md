@@ -19,6 +19,6 @@ Immutable JSON attachments live in `00-project-status/initiatives/<id>/<sha256>.
 
 Publish writes the immutable partition first and atomically switches the owner under the existing publication lock. Handled failures restore the owner and regenerate indexes. After interruption, an unlinked partition is uncommitted. Never infer a newer state from its filename. Retry the exact candidate and delta to repair derived indexes after a committed switch. For concurrent edits, reload and reconcile before retrying. Never discard unpersisted evidence or edit a partition in place.
 
-## Compatibility delivery
+## Incremental canvas delivery
 
 Provide the verified revision, selected scope, authorized assets and isolated working destination to the caller for [PBB composition](../../pbb-design/SKILL.md#incremental-slices-and-resume). Recheck the initiative fingerprint before [publication](CONSOLIDATION-RULES.md#import-a-working-package). A failed projection blocks the destination, never initiative recovery. For authorized migration, inventory only selected historical sources in a dry run, reconcile gaps and preserve original locators and evidence.

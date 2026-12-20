@@ -47,7 +47,7 @@ Load only the references required for the current mode and active phase:
 | `06 — Sequencing` | `M06` | Prioritize backlog, define MVP and roadmap waves, and separate selected vs. deferred PBIs. | `run-upstream` + `business-memory` | [06-sequencing.md](references/phases/06-sequencing.md) |
 | `07 — Prototyping` | `M07` | Assess prototype need (or explicit waiver), choose fidelity and behavior separately, generate/read, and review. | `ui-prototype` + `read-ui-prototype` | [07-prototyping.md](references/phases/07-prototyping.md) |
 | `08 — Synthesis` | `M08` | Synthesize Lean Inception vision/MVP outcomes, metrics, risks, and assumptions; audit traceability. | `run-upstream` + `business-memory` | [08-synthesis.md](references/phases/08-synthesis.md) |
-| `09 — Handoff` | `M09` | Reconcile baseline, verify artifact availability and consumer gates, record selected scope and authorization. | `business-memory` + `pbb-design` when [publication](references/memory-integration.md#compatibility-publication) is required + target skill | [09-handoff.md](references/phases/09-handoff.md) |
+| `09 — Handoff` | `M09` | Reconcile baseline, verify artifact availability and consumer gates, record selected scope and authorization. | `business-memory` + target skill | [09-handoff.md](references/phases/09-handoff.md) |
 
 The flow is iterative and non-linear: prototype or review findings may reopen `Discovery`, `Personas`, `Design`, or `Sequencing`. Earlier phases may be omitted when retrieved inputs are sufficient; omitted phases remain `pending` or explicitly justified `skipped`, never `completed`.
 
@@ -61,7 +61,7 @@ Execute [00-bootstrap.md](references/phases/00-bootstrap.md) first on every inte
 2. Execute 01–08 through the [phase contract](references/phase-contract.md). Supply a fresh isolated destination for generation. Reject malformed returns. Process partial results through step 4 before relaying questions or pausing. For 09 use the handoff contract directly.
 3. Identify outcomes, uncertainties, impact and the next material decision for review. For Phase 07, request publication before inspection. Record the review outcome as a separate milestone only when it changes the verified state.
 4. For each distinct result or subsequent decision submit one [milestone request](references/milestone-contract.md) to business-memory with the decision delta, specialist results, scope, affected phases, proposed status and next action. Never checkpoint the same delta twice. Await its publication result before advancing or pausing. In read-only sessions report the proposed delta without submitting a write.
-5. Verify persistence and the phase gate before advancing. On failure follow [recovery](references/concurrency.md). Synchronize only within explicit VCS authorization.
+5. After semantic confirmation in 01-08, apply the [progressive PBB canvas](references/memory-integration.md#progressive-pbb-canvas) through `pbb-design` before yielding or advancing. Verify persistence and the phase gate. On failure follow [recovery](references/concurrency.md). Synchronize only within explicit VCS authorization.
 6. Interactive: apply the [turn routing](#interactive-turn-routing) before yielding, including partial results, bootstrap, recovery and handoff. Autonomous: follow the authorized route without participant prompts.
 
 ## Interactive turn routing

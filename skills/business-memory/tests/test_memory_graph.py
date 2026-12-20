@@ -1751,7 +1751,10 @@ class UpstreamCheckpointTests(unittest.TestCase):
     def test_generated_package_revisions_use_only_the_change_destination(self):
         import business_design as design
         self.checkout_domain()
-        change = self.write_upstream_change()
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Mode': 'full', 'Current phase': 'discovery', 'Latest milestone': 'M01',
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+        }, {'Vision': 'pending', 'Personas': 'pending', 'Design': 'pending'}))
         producer = Path(__file__).parents[2] / 'pbb-design'
         doc = json.loads((producer / 'tests/course.json').read_text(encoding='utf8'))
         args = (self.root, 'change:chg-001', 'checkout-fast')
@@ -1760,18 +1763,37 @@ class UpstreamCheckpointTests(unittest.TestCase):
             base = Path(folder)
             candidate = base / 'candidate.md'
             source = base / 'projection.json'
-            for revision in (8, 9):
+            records = doc.pop('records')
+            for revision, phase, milestone, count in (
+                (8, 'discovery', 'M01', 2), (9, 'personas', 'M03', 3), (10, 'design', 'M04', len(records)),
+            ):
+                doc['records'] = records[:count]
                 token = design.snapshot(*args)
                 work = base / f'package-{revision}'
                 doc['title'] = f'Checkout revision {revision}'
                 source.write_text(json.dumps(doc), encoding='utf8')
                 subprocess.run([sys.executable, str(producer / 'scripts/pbb_package.py'),
                                 'write', str(source), str(work)], cwd=base, check=True, capture_output=True)
-                candidate.write_text(change.read_text(encoding='utf8').replace(
-                    'docs/pbb/checkout-fast/PBB.md', target).replace(
-                    f'Checkpoint revision: {revision - 1}', f'Checkpoint revision: {revision}'), encoding='utf8')
+                draft = change.read_text(encoding='utf8')
+                checkpoint = self.checkpoint_block({
+                    'Mode': 'full', 'Current phase': phase, 'Latest milestone': milestone,
+                    'Checkpoint revision': str(revision), 'Artifact': f'unpinned:{target}',
+                    'Artifact availability': 'local_only',
+                }, {'Vision': 'pending' if revision == 8 else 'completed',
+                    'Personas': 'pending' if revision == 8 else 'completed',
+                    'Design': 'pending' if revision < 10 else 'completed'})
+                start = draft.index('## UPSTREAM CHECKPOINT') + len('## UPSTREAM CHECKPOINT\n\n')
+                end = draft.find('\n## ', start + 1)
+                draft = draft[:start] + checkpoint + ('\n' + draft[end:] if end != -1 else '')
+                candidate.write_text(draft.replace('docs/pbb/checkout-fast/PBB.md', target), encoding='utf8')
                 design.publish(*args, work, candidate, token)
                 self.assertEqual((work / 'PBB.md').read_bytes(), (self.root / target).read_bytes())
+                canvas = (self.root / target).read_text(encoding='utf8')
+                self.assertIn('### PR01 ', canvas)
+                self.assertIn('### EX01 ', canvas)
+                self.assertEqual('### PE01 ' in canvas, revision >= 9)
+                self.assertEqual('### PBI01 ' in canvas, revision == 10)
+                self.assertEqual('pending', m.read_record(self.root, change)['upstream']['phases']['handoff'])
                 self.assertFalse((base / 'docs/pbb').exists())
                 self.assertEqual([self.root / target], list(self.root.rglob('PBB.md')))
 

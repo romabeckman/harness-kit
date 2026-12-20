@@ -11,7 +11,7 @@
 
 ## Import a working package
 
-Apply only to a compatibility projection, authorized standalone import or prototype publication. Require a selected `change:<id>` and the exact source directory from the producer or an explicitly supplied artifact. Never discover a package from a checkpoint on resume. A read-only operation reports the import gap.
+Apply only to a progressive PBB revision, authorized standalone import or prototype publication. Require a selected `change:<id>` and the exact source directory from the producer or an explicitly supplied artifact. Never discover a package from a checkpoint on resume. A read-only operation reports the import gap.
 
 Use `scripts/business_design.py` from this skill. All commands take `<business-root> change:<id> <pbb-id>` after the operation. Use `none` for standalone prototypes. Keep candidate Markdown and the working directory outside business-memory and separate from each other.
 

@@ -32,7 +32,7 @@ In standalone mode without a caller destination, **`pbb-design`** writes the wor
 | `rules.md` / `decisions.md` / `coverage.md` | Warranted companion indexes for business rules, human `Qxx` dispositions, and traceability coverage. |
 | `ui-prototype/<slug>/` | Exploratory prototypes (`ui-prototype` / `read-ui-prototype`) indexed in `PBB.md` with explicit fidelity (`low`, `medium`, `high`) and behavior (`static`, `scripted`, `functional`). |
 
-During `run-upstream`, `pbb-design` prepares a temporary package without creating a project copy. Business Memory imports it into `00-project-status/pbb/<change-id>/<pbb-id>/` and linked prototypes into `03-product/design/prototypes/<change-id>/<slug>/`. Resume from initiative records. The change links published files for handoff.
+During integrated discovery, `PBB.md` starts with the first grounded product context. It grows as personas, functionality, priorities and review findings become available. `pbb-design` prepares each revision in a temporary directory without creating a project copy. Business Memory imports it into `00-project-status/pbb/<change-id>/<pbb-id>/` and linked prototypes into `03-product/design/prototypes/<change-id>/<slug>/`. Resume from initiative records. The change links published files for handoff.
 
 ### Incremental Slices & Readiness
 

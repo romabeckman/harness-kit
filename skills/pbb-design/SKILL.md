@@ -36,7 +36,7 @@ Run Steps 1–9 end-to-end by default when invoked standalone without a stage se
 
 - **Resume invariant:** When resuming a resolved working package, load `PBB.md` and only relevant companions; preserve all assigned IDs, retired `Origin` history, and `Answered by` provenance. If an existing package is inaccessible on disk, stop file edits and report `unavailable` rather than reconstructing IDs from summary.
 
-For `slice=materialize`, bypass phase execution. Require a reconciled retrieval, explicit package ID and fresh destination. Apply [initiative materialization](scripts/README.md#initiative-materialization) and the publication gate. Preserve supplied history and reviewed assets. Include the source revision in `evidence`. Return missing mappings as `BLOCKED` with affected IDs, never repeat discovery or generate prototypes.
+For `slice=materialize`, project the current canvas without executing phases. Apply the [incremental structure](references/output-contract.md#structure) to early revisions. Validate only populated records and their required links. Require a reconciled retrieval, explicit package ID and fresh destination. Apply [initiative materialization](scripts/README.md#initiative-materialization) and the publication gate. Preserve supplied history and reviewed assets. Include the source revision in `evidence`. Return missing mappings as `BLOCKED` with affected IDs, never repeat discovery or generate prototypes.
 
 ## Input and grounding
 
