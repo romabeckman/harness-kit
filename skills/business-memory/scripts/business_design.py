@@ -17,9 +17,14 @@ IGNORE = {'.git', '__pycache__', 'node_modules', '.cache'}
 
 def locations(change, package):
     name = change.removeprefix('change:')
-    require(change == f'change:{name}' and slug(name), 'Expected change:<slug>')
-    require(slug(package) and len(package) <= 20, 'Invalid package ID')
-    return f'{graph.BACKLOG_ROOT}/{package}', f'{PROTOTYPES}/{name}'
+    return graph.backlog_dir(change, package), f'{PROTOTYPES}/{name}'
+
+
+def read_backlog(up, package, canonical):
+    legacy = f'{graph.LEGACY_BACKLOG_ROOT}/{package}'
+    if package != 'none' and up.get('pbb_id') == package and up.get('artifact', '').endswith(f':{legacy}/PBB.md'):
+        return legacy
+    return canonical
 
 
 def files(root):
@@ -61,7 +66,11 @@ def snapshot(root, change, package):
         if key == change or (record['type'] != 'change' and relevant):
             digest.update(f"{key}:{record['fingerprint']}\n".encode())
 
-    for path in ([backlog, prototypes] if package != 'none' else [prototypes]):
+    paths = [prototypes]
+    if package != 'none':
+        source = read_backlog(records[change].get('upstream') or {}, package, backlog)
+        paths.extend(sorted({source, backlog}))
+    for path in paths:
         for name, data in sorted(files(safe(root, path)).items()):
             digest.update(f'{path}/{name}\0'.encode())
             digest.update(hashlib.sha256(data).digest())
@@ -91,15 +100,19 @@ def transform(source, destination, mapping):
     text = LINK.sub(rewrite, data.decode('utf8'))
     if source.suffix.lower() == '.md' and 'docs/pbb/' in text:
         for old, new in mapping.items():
-            if '/docs/pbb/' in old.as_posix() and '/03-product/design/' in new.as_posix():
+            if '/docs/pbb/' in old.as_posix():
                 working = old.as_posix().split('/docs/pbb/')[-1]
-                relative = new.as_posix().split('/03-product/design/')[-1]
-                text = text.replace('docs/pbb/' + working, '03-product/design/' + relative)
+                for base in (graph.BACKLOG_ROOT, PROTOTYPES):
+                    if f'/{base}/' in new.as_posix():
+                        relative = new.as_posix().rsplit(f'/{base}/', 1)[1]
+                        text = text.replace('docs/pbb/' + working, f'{base}/{relative}')
     return text.encode('utf8')
 
 
-def package_map(root, change, package, work, names):
+def package_map(root, change, package, work, names, *, reading=None):
     backlog, prototypes = locations(change, package)
+    if reading:
+        backlog = read_backlog(reading, package, backlog)
     result = {}
     for name in names:
         if name.startswith('ui-prototype/'):
@@ -126,6 +139,7 @@ def verify(root, change):
         require(up.get('artifact', 'none') == 'none', 'Unexpected standalone Artifact')
     else:
         path = graph._validate_artifact_locator(up['artifact'], up['artifact_availability'] == 'shared')
+        backlog = read_backlog(up, package, backlog)
         require(path == f'{backlog}/PBB.md', 'Artifact requires Business Design migration')
         entry = safe(root, path)
         require(entry.is_file() and 'PBB-Contract: 2' in entry.read_text(encoding='utf8'), f'Invalid {entry}')
@@ -161,9 +175,10 @@ def export(root, change, package, work):
         require(package == up.get('pbb_id', 'none'), 'Package identity mismatch')
         verify(root, change)
         backlog, prototypes = locations(change, package)
+        backlog = read_backlog(up, package, backlog)
         names = list(files(safe(root, backlog))) if package != 'none' else []
         names.extend('ui-prototype/' + name for name in files(safe(root, prototypes)))
-        mapping = package_map(root, change, package, work, names)
+        mapping = package_map(root, change, package, work, names, reading=up)
         reverse = {target: source for source, target in mapping.items()}
         output = {target: transform(source, target, reverse) for source, target in reverse.items()}
         require(snapshot(root, change, package) == token, 'Source changed during export')
@@ -208,6 +223,10 @@ def publish(root, change, package, work, candidate, token):
             verify(root, change)
             graph.publish_indexes(root)
             return current
+        if package != 'none' and previous.get('pbb_id') == package:
+            backlog = locations(change, package)[0]
+            if read_backlog(previous, package, backlog) != backlog:
+                require(not files(safe(root, backlog)), 'Migration destination already exists')
         if package != 'none' and previous.get('pbb_id') != package:
             require(not files(safe(root, locations(change, package)[0])), 'Package destination already exists')
         require(files(work) == source and snapshot(root, change, package) == token, 'Inputs changed')
@@ -227,6 +246,9 @@ def publish(root, change, package, work, candidate, token):
             require(updated['id'] == change, 'Change identity mismatch')
             up = updated.get('upstream') or {}
             require(up.get('pbb_id') == package, 'Package identity mismatch')
+            if package != 'none':
+                require(up['artifact'].endswith(f':{graph.backlog_dir(change, package)}/PBB.md'),
+                        'Expected canonical change PBB destination')
             if any(name.startswith('ui-prototype/') for name in source):
                 references = {row['path'] for row in updated.get('prototype_history', [])}
                 references.add((up.get('prototype_detail') or {}).get('path'))

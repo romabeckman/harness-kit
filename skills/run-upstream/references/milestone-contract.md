@@ -26,7 +26,7 @@ Request one incremental checkpoint from business-memory whenever any of these ev
 3. Detection of a domain conflict, cross-change overlap, or external blocker.
 4. Invalidation of a previously recorded hypothesis.
 5. Approval of durable domain knowledge for promotion.
-6. Material change to a `03-product/design/backlogs/<pbb-id>/` package or UI prototype revision/availability.
+6. Material change to a `00-project-status/pbb/<change-id>/<pbb-id>/` package or UI prototype revision/availability.
 7. Explicit operator pause or mode switch.
 8. Pre-handoff reconciliation check.
 

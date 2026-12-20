@@ -17,6 +17,7 @@ ecommerce/
 │   ├── roadmap.md
 │   ├── dependencies.md
 │   ├── risks.md
+│   ├── pbb/<change-id>/<pbb-id>/
 │   ├── changes/
 │   │   └── archived/
 │   └── projects/
@@ -43,7 +44,6 @@ ecommerce/
 │       ├── EXPERIENCE.md
 │       ├── wireframes/
 │       ├── mockups/
-│       ├── backlogs/
 │       ├── prototypes/
 │       └── design-system/
 ├── 04-architecture/
@@ -81,7 +81,7 @@ Use `<business-repository>/06-troubleshooting/` for [troubleshooting](../../trou
 
 - **Capabilities (`01-business/capabilities/<capability>.md`):** Keep each capability's normative definition and living evolution in place across planned, in-progress, and operational slices; separate operational slices from in-progress and pending slices and link active/archived `change:*` records, rules (`01`), flows (`02`), UX baselines (`03`), and shared contracts (`04`). Evidence actual delivery progress via `00-project-status/` and linked project memory.
 - **Vision & guardrails (`01-business/strategy/`):** Pair product vision (e.g., `vision.md`) with an explicit Lean Inception **`Is / Is Not / Does / Does Not`** boundary matrix so recurring discovery preserves scope guardrails.
-- **Business Design backlog packages:** Persist an imported PBB package under `03-product/design/backlogs/<pbb-id>/` relative to the business root. Import through the [working package procedure](CONSOLIDATION-RULES.md#import-a-working-package). Keep `PBB.md`, companions, and their supporting evidence in the same package with stable IDs. These documents are attachments without a `memory` fence. They preserve initiative decisions, hypotheses and open questions with their original authority. Promote durable knowledge only under the [consolidation rules](CONSOLIDATION-RULES.md).
+- **Business Design backlog packages:** Persist an imported PBB package under `00-project-status/pbb/<change-id>/<pbb-id>/` relative to the business root. Import through the [working package procedure](CONSOLIDATION-RULES.md#import-a-working-package). Keep `PBB.md`, companions, and their supporting evidence in the same package with stable IDs. These documents are attachments without a `memory` fence. Inherit the owning change lifecycle. Keep paths stable and read-only during archival. Reopen the change before revising its package. Preserve prior pinned locators in change history. Reserve `03-product/design/backlogs/` for historical reads and migration. They preserve initiative decisions, hypotheses and open questions with their original authority. Promote durable knowledge only under the [consolidation rules](CONSOLIDATION-RULES.md).
   - Link the package entry from its owning change via `Artifact`. Keep UI prototypes in the change-owned prototype directory below and link them from the package. Resolve both types of attachment relative to the business root, or at their pinned business-memory revision.
   - **PROHIBITED:** Create dedicated upstream state folders or files (`docs/upstream/`, `workspaces/upstream/`, `UPSTREAM-STATE.json`, `UPSTREAM.md`, `MVP-CANVAS.md`) in any repository.
 - **UX baselines & change prototypes (`03-product/design/`):** Promote reusable UI design and validated `read-ui-prototype` screen/interaction specs to `DESIGN.md`, `EXPERIENCE.md`, and attachments only when authority, visual fidelity (`low`, `medium`, `high`), behavior level (`static`, `scripted`, `functional`), provisional elements, and intentional omissions are explicit. Keep `DESIGN.md` and `EXPERIENCE.md` as lean cross-product hubs (`scopes: []`); when either nears the `20,000` LF char limit or holds scope-specific UX rules, split into `03-product/design/DESIGN-<scope>.md` / `03-product/design/EXPERIENCE-<scope>.md` (`<scope>` in `lowercase-kebab-case`, `scopes: ["<scope>"]`, linked from the hub) — restrict this `UPPERCASE-<scope>.md` naming to the `DESIGN` / `EXPERIENCE` hubs only, while keeping cross-scope tokens/components/patterns in canonical records under `03-product/design/design-system/` (with a top-level `memory` JSON block and explicit `routing`). If a single `DESIGN-<scope>.md` or `EXPERIENCE-<scope>.md` nears `20,000` LF chars, split further under `03-product/design/<scope>/`. Initiative-scoped prototypes persisted by `run-upstream` live under `03-product/design/prototypes/<change-id>/<slug>/` as attachments without a top-level `memory` JSON fence (so they stay out of `.graph.json`), linked from the owning `change:<id>` record via `.../README.md` with explicit non-production status, `fidelity`, `behavior`, and `review_status`. Prototype retention `lifecycle` (`active` | `retained` | `archived`) is orthogonal to `review_status`; Git stores archived history (never create `prototypes/archived/`), and archival/removal rules live in [STATE-RULES](STATE-RULES.md#prototype-archival-gate-and-removal-triggers). Keep attachments next to their owning Markdown, link them there, and never treat attachments as independent authority.
@@ -94,7 +94,7 @@ Use `<business-repository>/06-troubleshooting/` for [troubleshooting](../../trou
 
 ## Canonical record format (v1)
 
-- **REQUIRED:** Every Markdown file under areas `00`–`05` is canonical and contains **exactly one fenced `memory` JSON block directly after the H1**, except attachment Markdown under `03-product/design/{wireframes,mockups,prototypes,design-system,backlogs}/`.
+- **REQUIRED:** Every Markdown file under areas `00`–`05` is canonical and contains **exactly one fenced `memory` JSON block directly after the H1**, except attachment Markdown under `00-project-status/pbb/` or `03-product/design/{wireframes,mockups,prototypes,design-system,backlogs}/`.
 - **PROHIBITED:** Mix YAML frontmatter into canonical domain records (`business-memory` uses fenced `memory` JSON for deterministic stdlib parsing; `project-memory` uses YAML frontmatter).
 - **Attachments vs. design canon:** Link an attachment from its canonical owner without a top-level `memory` fence so it stays out of indexes; any file in those subdirectories that declares a `memory` block is canonical and must satisfy the full contract. `DESIGN.md` and `EXPERIENCE.md` remain canonical. Root navigation documents require no metadata.
 - **Required H2 sections (`01`–`05`):** `## PURPOSE`, `## KNOWLEDGE`, and `## EVIDENCE` (`## OPEN QUESTIONS` and `## REFERENCES` are optional when inapplicable), including canonical `03-product/design/{DESIGN,EXPERIENCE}.md`. `change` and `project` records under `00-project-status/` follow [state rules](STATE-RULES.md). Keep language consistent with the domain.

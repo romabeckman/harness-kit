@@ -1,6 +1,6 @@
 # Handoff Contract
 
-The upstream handoff is **not** a new standalone document. It is the verified, reconciled set of canonical references already persisted across the `change` record (`00-project-status/changes/<id>.md`), consolidated `01`–`05` domain records, and—when applicable—the persisted PBB Contract 2 package (`03-product/design/backlogs/<pbb-id>/PBB.md` and companions).
+The upstream handoff is **not** a new standalone document. It is the verified, reconciled set of canonical references already persisted across the `change` record (`00-project-status/changes/<id>.md`), consolidated `01`–`05` domain records, and—when applicable—the persisted PBB Contract 2 package (`00-project-status/pbb/<change-id>/<pbb-id>/PBB.md` and companions).
 
 ## Required handoff record fields
 
@@ -8,7 +8,7 @@ Before recording `M09 — Handoff recorded` (`Handoff: completed`), ensure the `
 
 1. **Identity & objective:** `change:<id>`, target business outcome, and product/vision boundaries.
 2. **Scope selection:** `Selected PBIs` (`all` or explicit `pbb:<pbb-id>:PBIxx` list) and `Deferred PBIs` (any PBIs remaining in discovery on partial handoff).
-3. **Persisted package & prototype provenance:** `PBB ID`, immutable `Artifact` locator (`[repo:]<business-repo>@<rev>:03-product/design/backlogs/<pbb-id>/PBB.md`) with `Artifact availability: shared` whenever a PBB applies, and `Prototype` disposition (`none`, `waived (<justification>)`, or a pinned business-memory `03-product/design/prototypes/<change-id>/<slug>/README.md` locator with fidelity, behavior, review status and explicit non-production designation).
+3. **Persisted package & prototype provenance:** `PBB ID`, immutable `Artifact` locator (`[repo:]<business-repo>@<rev>:00-project-status/pbb/<change-id>/<pbb-id>/PBB.md`) with `Artifact availability: shared` whenever a PBB applies, and `Prototype` disposition (`none`, `waived (<justification>)`, or a pinned business-memory `03-product/design/prototypes/<change-id>/<slug>/README.md` locator with fidelity, behavior, review status and explicit non-production designation).
 4. **Domain baseline & rules:** reconciled `Baseline revision` and `Last reconciled revision`, canonical `capability:*`, `rule:*`, `requirement:*`, `process:*`, and `design:*` IDs, governing atomic obligations/exceptions, and acceptance criteria.
 5. **Risks, dependencies & accepted open items:** unresolved non-blocking assumptions/questions explicitly accepted for downstream refinement, plus cross-change/project dependencies.
 6. **Destination & explicit authorization:** `Handoff target` (`pause`, `scope-refinement`, `run-downstream`, or `direct-development`) and `Handoff authorization` (`authorized (<human-decision-or-request-locator>)` required for any target other than `pause`).

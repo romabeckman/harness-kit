@@ -62,7 +62,8 @@ HEADING = re.compile(r'^ {0,3}##[ \t]+(.+?)[ \t]*$')
 LIST_ITEM = re.compile(r'^[ \t]*(?:[-*+]|\d+\.)[ \t]+(.+?)[ \t]*$')
 EVIDENCE_LOCATOR = re.compile(r'(?:(?:repo|scope|decision|unpinned|pbb|source):|@|/|\.[a-z0-9]{2,4}\b)', re.I)
 TABLE_DELIMITER = re.compile(r':?-{3,}:?\Z')
-BACKLOG_ROOT = '03-product/design/backlogs'
+BACKLOG_ROOT = '00-project-status/pbb'
+LEGACY_BACKLOG_ROOT = '03-product/design/backlogs'
 ASSET_DIRS = {'wireframes', 'mockups', 'prototypes', 'design-system', 'backlogs'}
 MARKDOWN_LIMIT = 20_000
 KNOWLEDGE_AREAS = ('01-business/', '02-processes/', '03-product/', '04-architecture/', '05-knowledge/')
@@ -383,6 +384,13 @@ def _parse_baseline_snapshots(raw):
     return dict(sorted(snaps.items()))
 
 
+def backlog_dir(change, package):
+    name = change.removeprefix('change:')
+    require(change == f'change:{name}' and slug(name), 'Expected change:<slug>')
+    require(slug(package) and len(package) <= 20, 'Invalid package ID')
+    return f'{BACKLOG_ROOT}/{name}/{package}'
+
+
 def validate_upstream_checkpoint(meta, sections):
     lines = sections.get('UPSTREAM CHECKPOINT', ())
     bullets = {}
@@ -457,9 +465,10 @@ def validate_upstream_checkpoint(meta, sections):
         require(availability != 'none', 'non-none Artifact requires shared, local_only, or unavailable availability')
         art_path = _validate_artifact_locator(artifact, shared=(availability == 'shared'))
         if pbb_id != 'none':
-            canonical = f'{BACKLOG_ROOT}/{pbb_id}/PBB.md'
+            canonical = f"{backlog_dir(meta['id'], pbb_id)}/PBB.md"
+            previous = f'{LEGACY_BACKLOG_ROOT}/{pbb_id}/PBB.md'
             legacy = f'docs/pbb/{pbb_id}/'
-            require(art_path == canonical or art_path.startswith(legacy),
+            require(art_path in (canonical, previous) or art_path.startswith(legacy),
                     f'Artifact path must reference {legacy} (legacy) or {canonical}')
 
     consolidation = bullets['Consolidation']
@@ -795,6 +804,9 @@ def read_record(root, path, snapshot=None, *, content=None):
     memory_count, sections = markdown_structure(content)
     headings = set(sections)
     parts = Path(rel).parts
+    if rel.startswith(BACKLOG_ROOT + '/'):
+        require(not memory_count, f'{rel}: PBB attachments cannot own memory records')
+        return None
     if len(parts) >= 4 and parts[:2] == ('03-product', 'design') and parts[2] in ASSET_DIRS and not memory_count:
         return None
     m = BLOCK.match(content)
@@ -929,7 +941,7 @@ def scan_domain(root, snapshot=None, *, skip_backlogs=False):
                 require(item.name.lower() != 'upstream',
                         f'Prohibited standalone upstream directory in domain repository: {item.relative_to(root).as_posix()}')
         for file in sorted(p.rglob('*.md')):
-            if skip_backlogs and file.is_relative_to(root / BACKLOG_ROOT):
+            if skip_backlogs and any(file.is_relative_to(root / base) for base in (BACKLOG_ROOT, LEGACY_BACKLOG_ROOT)):
                 continue
             r = read_record(root, file, snapshot)
             if r is None:

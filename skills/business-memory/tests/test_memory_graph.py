@@ -1655,7 +1655,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
             (variant / 'index.html').write_text('<main>Test</main>', encoding='utf8')
             (package / 'PBB.md').write_text('# Checkout\nPBB-Contract: 2\n[Review](ui-prototype/main/README.md#screen)', encoding='utf8')
             candidate = work / 'candidate.md'
-            content = change.read_text(encoding='utf8').replace('docs/pbb/', '03-product/design/backlogs/')
+            content = change.read_text(encoding='utf8').replace('docs/pbb/', '00-project-status/pbb/chg-001/')
             content = content.replace('Checkpoint revision: 7', 'Checkpoint revision: 8')
             content = content.replace('- Consolidation:', '- Prototype: 03-product/design/prototypes/chg-001/main/README.md (high, static, pending_review)\n- Consolidation:')
             candidate.write_text(content, encoding='utf8')
@@ -1667,6 +1667,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
             self.assertEqual(token, design.snapshot(*args))
             design.publish(*args, package, candidate, token)
             design.verify(self.root, 'change:chg-001')
+            self.assertTrue((self.root / '00-project-status/pbb/chg-001/checkout-fast/PBB.md').is_file())
             package.rename(work / 'discarded')
             design.export(*args, package)
             self.assertEqual((work / 'discarded/PBB.md').read_bytes(), (package / 'PBB.md').read_bytes())
@@ -1747,19 +1748,71 @@ class UpstreamCheckpointTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'reviewed'):
                 m.build(self.root)
 
+    def test_generated_package_revisions_use_only_the_change_destination(self):
+        import business_design as design
+        self.checkout_domain()
+        change = self.write_upstream_change()
+        producer = Path(__file__).parents[2] / 'pbb-design'
+        doc = json.loads((producer / 'tests/course.json').read_text(encoding='utf8'))
+        args = (self.root, 'change:chg-001', 'checkout-fast')
+        target = '00-project-status/pbb/chg-001/checkout-fast/PBB.md'
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            candidate = base / 'candidate.md'
+            source = base / 'projection.json'
+            for revision in (8, 9):
+                token = design.snapshot(*args)
+                work = base / f'package-{revision}'
+                doc['title'] = f'Checkout revision {revision}'
+                source.write_text(json.dumps(doc), encoding='utf8')
+                subprocess.run([sys.executable, str(producer / 'scripts/pbb_package.py'),
+                                'write', str(source), str(work)], cwd=base, check=True, capture_output=True)
+                candidate.write_text(change.read_text(encoding='utf8').replace(
+                    'docs/pbb/checkout-fast/PBB.md', target).replace(
+                    f'Checkpoint revision: {revision - 1}', f'Checkpoint revision: {revision}'), encoding='utf8')
+                design.publish(*args, work, candidate, token)
+                self.assertEqual((work / 'PBB.md').read_bytes(), (self.root / target).read_bytes())
+                self.assertFalse((base / 'docs/pbb').exists())
+                self.assertEqual([self.root / target], list(self.root.rglob('PBB.md')))
+
+    def test_previous_backlog_is_exportable_for_migration(self):
+        import business_design as design
+        self.checkout_domain()
+        change = self.write_upstream_change()
+        legacy = '03-product/design/backlogs/checkout-fast/PBB.md'
+        entry = self.root / legacy
+        entry.parent.mkdir(parents=True)
+        entry.write_text('# Checkout\nPBB-Contract: 2\n', encoding='utf8')
+        change.write_text(change.read_text(encoding='utf8').replace('docs/pbb/checkout-fast/PBB.md', legacy), encoding='utf8')
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder) / 'export'
+            args = (self.root, 'change:chg-001', 'checkout-fast')
+            token = design.export(*args, work)
+            candidate = work.parent / 'candidate.md'
+            target = '00-project-status/pbb/chg-001/checkout-fast/PBB.md'
+            candidate.write_text(change.read_text(encoding='utf8').replace(legacy, target).replace(
+                'Checkpoint revision: 7', 'Checkpoint revision: 8'), encoding='utf8')
+            design.publish(*args, work, candidate, token)
+            self.assertEqual(entry.read_bytes(), (self.root / target).read_bytes())
+
     def test_business_design_backlog_is_an_attachment_and_has_canonical_locator(self):
         self.checkout_domain()
-        package = self.root / '03-product/design/backlogs/checkout-fast'
+        package = self.root / '00-project-status/pbb/chg-001/checkout-fast'
         (package / 'flows').mkdir(parents=True)
         (package / 'PBB.md').write_text('# Checkout\n\nPBB-Contract: 2\n', encoding='utf-8')
         (package / 'flows/FL01.md').write_text('# Checkout flow\n', encoding='utf-8')
-        locator = 'unpinned:03-product/design/backlogs/checkout-fast/PBB.md'
+        locator = 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md'
         path = self.write_upstream_change(checkpoint=self.checkpoint_block({
             'Artifact': locator, 'Artifact availability': 'local_only',
         }))
         m.build(self.root)
         self.assertEqual(locator, m.read_record(self.root, path)['upstream']['artifact'])
         self.assertIsNone(m.read_record(self.root, package / 'flows/FL01.md'))
+        self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Artifact': locator.replace('chg-001', 'chg-002'), 'Artifact availability': 'local_only',
+        }))
+        with self.assertRaisesRegex(ValueError, 'Artifact path'):
+            m.build(self.root)
 
         self.write_upstream_change(checkpoint=self.checkpoint_block({
             'Artifact': locator.replace('PBB.md', 'flows/FL01.md'),

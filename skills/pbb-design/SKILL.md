@@ -22,7 +22,7 @@ Resolve mode and slice before reading or writing records. Standalone is the defa
 
 ### Incremental slices and resume
 
-Run Steps 1–9 end-to-end by default when invoked standalone without a stage selector. For targeted requests, run only the requested slice while keeping `docs/pbb/{unique-id}/PBB.md` valid under `PBB-Contract: 2`:
+Run Steps 1–9 end-to-end by default when invoked standalone without a stage selector. For targeted requests, run only the requested slice while keeping the resolved `PBB.md` valid under `PBB-Contract: 2`:
 
 | Slice | Active steps | Required behavior |
 | --- | --- | --- |
@@ -34,7 +34,9 @@ Run Steps 1–9 end-to-end by default when invoked standalone without a stage se
 | `prototype` | Step 9 (+ Steps 7–8 if findings change behavior) | Assess or run UI prototyping (`ui-prototype` / `read-ui-prototype`) against existing PBB or upstream context, or record explicit waiver/disposition. |
 | `selective-review` | Targeted records + Steps 7–8 | Revise/audit specified records or companions (`PBIxx`, `FNxx`, `FLxx`, `rules.md`, `Qxx`) and re-verify bidirectional traceability on affected items without disturbing independent verified records. |
 
-- **Resume invariant:** When resuming `docs/pbb/{unique-id}/` (or explicit `{unique-id}` from the caller), load `PBB.md` and only relevant companions; preserve all assigned IDs, retired `Origin` history, and `Answered by` provenance. If an existing package is inaccessible on disk, stop file edits and report `unavailable` rather than reconstructing IDs from summary.
+- **Resume invariant:** When resuming a resolved working package, load `PBB.md` and only relevant companions; preserve all assigned IDs, retired `Origin` history, and `Answered by` provenance. If an existing package is inaccessible on disk, stop file edits and report `unavailable` rather than reconstructing IDs from summary.
+
+For `slice=materialize`, bypass phase execution. Require a reconciled retrieval, explicit package ID and fresh destination. Apply [initiative materialization](scripts/README.md#initiative-materialization) and the publication gate. Preserve supplied history and reviewed assets. Include the source revision in `evidence`. Return missing mappings as `BLOCKED` with affected IDs, never repeat discovery or generate prototypes.
 
 ## Input and grounding
 
@@ -64,10 +66,10 @@ Consume the [phase contract](../run-upstream/references/phase-contract.md) and o
 
 ## Output location
 
-Save the working package under `docs/pbb/{unique-id}/` relative to the caller's working root. Use `PBB.md` as the entry point and keep companions in the package. Honor the caller's explicit working package directory. Use `{unique-id}` of at most 20 characters including hyphens.
+Resolve the caller's explicit directory first, including SDK reservations. Use only that directory for output. Without a destination, default standalone work to `docs/pbb/{unique-id}/` relative to the working root. For orchestrated work without a destination return `BLOCKED`. Keep `PBB.md` and companions together. Use `{unique-id}` of at most 20 characters including hyphens.
 
 Use caller-supplied `{unique-id}` verbatim; otherwise:
-1. Check `docs/pbb/`: when revising the same backlog, reuse its directory name even if its title changed.
+1. Check only the resolved directory or standalone default: when revising the same backlog, reuse its directory name even if its title changed.
 2. For a new backlog, take a short name from the feature/objective (product name if product-wide): lowercase ASCII, strip accents, collapse runs of spaces/punctuation to `-`, keep `a-z0-9-`, trim leading/trailing `-`, truncate at word boundary `<= 20` chars, trim trailing `-`.
 3. On collision with a different backlog, add a scope qualifier (e.g., `course-catalog-app`) or numeric suffix starting `-2`, shortening base so `{unique-id}` stays `<= 20` chars; verify unused before creating.
 
@@ -75,7 +77,7 @@ Use caller-supplied `{unique-id}` verbatim; otherwise:
 
 Apply the [layout and companion ownership table](references/output-contract.md#package-layout-and-companion-ownership) before drafting. Classify scope and reassess complexity as evidence changes. Consult matching references even when embedding their content inline.
 
-- **Existing & legacy backlogs:** Preserve IDs and decision history. Reuse legacy backlogs by section headings; convert only when requested, preserving unknowns; treat external legacy docs as input, save revised output under `docs/pbb/{unique-id}/`, and validate before publishing.
+- **Existing & legacy backlogs:** Preserve IDs and decision history. Reuse legacy backlogs by section headings; convert only when requested, preserving unknowns; treat external legacy docs as input, save revised output in the resolved directory, and validate before publishing.
 
 ## Validation and handoff
 
@@ -90,7 +92,7 @@ For `invocation=Orchestrated`, return the following JSON. Do NOT output conversa
 ```
 
 For Standalone calls return the following summary:
-- **Package identity & slice:** `pbb_id` (`<= 20` chars), executed slice (`full` | `discovery` | `personas` | `design` | `sequencing` | `prototype` | `selective-review`), complexity (`Low` | `Medium` | `High`), resolved working entry path, and touched companions.
+- **Package identity & slice:** `pbb_id` (`<= 20` chars), executed slice (`full` | `discovery` | `personas` | `design` | `sequencing` | `prototype` | `selective-review` | `materialize`), complexity (`Low` | `Medium` | `High`), resolved working entry path, and touched companions.
 - **Record & readiness delta:** created, updated, and retired (`Origin`) IDs; PBIs in `ready_for_refinement` vs. `needs_clarification`; priority states (`confirmed`, `proposed`, `pending`).
 - **Decisions, hypotheses & evidence:** human-validated `Qxx` answers eligible for consolidation, provisional/`Axx` hypotheses, unresolved/deferred `Qxx` categorized by **Business / UX / Technical** impact, and qualified `Sxx` locators.
 - **Prototype disposition:** `not_needed` / `waived` (justification), `reused_evidence` (locator), `generated` (working entry path, `fidelity`, `behavior`, `review_status`), or `deferred` (next action).

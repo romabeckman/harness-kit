@@ -10,7 +10,7 @@ Short-term memory bridges **long-term knowledge** and **code execution**. It giv
 
 ```mermaid
 flowchart LR
-    LTM["Long-Term Memory<br/>(business-memory + project-memory)"] -->|"1. Retrieve context & constraints"| PBB["PBB Design & UI Prototype<br/>(docs/pbb/<pbb-id>/)"]
+    LTM["Long-Term Memory<br/>(business-memory + project-memory)"] -->|"1. Retrieve context & constraints"| PBB["PBB Design & UI Prototype<br/>(working package)"]
     PBB -->|"2. Selected PBIs & decisions"| SR["Scope Refinement (DDD)<br/>(docs/specs/<domain>/)"]
     SR -->|"3. Ordered tasks & Given-When-Then"| PROD["Execution State<br/>(docs/product/)"]
     PROD -->|"4. Verified delivery"| LTM
@@ -20,7 +20,7 @@ flowchart LR
 
 ## 2. PBB Working Packages
 
-When framing a product or feature scope, **`pbb-design`** writes the working backlog and companions under `docs/pbb/<pbb-id>/` following **`PBB-Contract: 2`**. Use the package directly with the SDK or `run-downstream`, or use its selected PBIs as scope for `tdd-orchestrator`.
+In standalone mode without a caller destination, **`pbb-design`** writes the working backlog and companions under `docs/pbb/<pbb-id>/` following **`PBB-Contract: 2`**. Use the package directly with the SDK or `run-downstream`, or use its selected PBIs as scope for `tdd-orchestrator`.
 
 ### Backlog package and linked prototypes
 
@@ -32,7 +32,7 @@ When framing a product or feature scope, **`pbb-design`** writes the working bac
 | `rules.md` / `decisions.md` / `coverage.md` | Warranted companion indexes for business rules, human `Qxx` dispositions, and traceability coverage. |
 | `ui-prototype/<slug>/` | Exploratory prototypes (`ui-prototype` / `read-ui-prototype`) indexed in `PBB.md` with explicit fidelity (`low`, `medium`, `high`) and behavior (`static`, `scripted`, `functional`). |
 
-During `run-upstream`, business-memory imports the package into `03-product/design/backlogs/<pbb-id>/` and linked prototypes into `03-product/design/prototypes/<change-id>/<slug>/`. The change links the persisted files for resumption and handoff.
+During `run-upstream`, `pbb-design` prepares a temporary package without creating a project copy. Business Memory imports it into `00-project-status/pbb/<change-id>/<pbb-id>/` and linked prototypes into `03-product/design/prototypes/<change-id>/<slug>/`. Resume from initiative records. The change links published files for handoff.
 
 ### Incremental Slices & Readiness
 

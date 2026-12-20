@@ -6,6 +6,12 @@ Use Python 3.10+ from either caller. Keep inputs outside the staging directory. 
 - `python pbb_package.py check <directory> [--sdk]` checks files in place without writing. Use `--sdk` only for SDK drafts before original scope insertion.
 - Success (exit 0): `{"status":"COMPLETED","entry":"<path>/PBB.md","gaps":[]}`. Failure (exit 1): `{"status":"BLOCKED","entry":null,"gaps":["<reason>"]}`. Do NOT output conversational text.
 
+## Initiative materialization
+
+Prepare the projection on an isolated copy of the retrieved JSON. Keep the semantic revision unchanged. Derive document metadata from the product, boundaries and verified sources. Map each in-scope active `pbi` to its own `content.pbb` record, resolving persona, functionality, problem and expectation links through stable IDs. Join assessment, sequencing and decisions by affected IDs. Preserve acceptance, dependencies, exceptions and unresolved gaps in fields, detail or companions. Map every other obligation to its document owner or record an explicit exclusion with scope and reason. Only explicit `retired: true` exempts a retired item from active mapping. Never drop deferred items from history or infer authorization from their presence. Block missing mappings. Supply the source revision to the caller for verification.
+
+When a destination requires PBB Contract 2, project only reconciled, complete records for the selected revision. Use optional `content.pbb` for the deterministic [serializer input](#projection). Preserve explicit ID mappings and provenance. Pass the prepared JSON to `pbb_package.py write <retrieved.json> <fresh-package-dir>` with authorized assets as applicable. Validate the output and return the working package to the caller. Never publish to the domain repository.
+
 ## Projection
 
 Use [course.json](../tests/course.json) as the minimal complete example. Follow the [document contract](../references/output-contract.md) for field names, values, provenance and semantics. Use actual JSON arrays for ID lists, integers for known ranks and steps, null for unknown scalars. The writer derives traceability and the companion index. Preserve record order and assigned IDs.

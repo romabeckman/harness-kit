@@ -47,7 +47,7 @@ Load only the references required for the current mode and active phase:
 | `06 — Sequencing` | `M06` | Prioritize backlog, define MVP and roadmap waves, and separate selected vs. deferred PBIs. | `run-upstream` + `business-memory` | [06-sequencing.md](references/phases/06-sequencing.md) |
 | `07 — Prototyping` | `M07` | Assess prototype need (or explicit waiver), choose fidelity and behavior separately, generate/read, and review. | `ui-prototype` + `read-ui-prototype` | [07-prototyping.md](references/phases/07-prototyping.md) |
 | `08 — Synthesis` | `M08` | Synthesize Lean Inception vision/MVP outcomes, metrics, risks, and assumptions; audit traceability. | `run-upstream` + `business-memory` | [08-synthesis.md](references/phases/08-synthesis.md) |
-| `09 — Handoff` | `M09` | Reconcile baseline, verify artifact availability and consumer gates, record selected scope and authorization. | `run-upstream` + target skill | [09-handoff.md](references/phases/09-handoff.md) |
+| `09 — Handoff` | `M09` | Reconcile baseline, verify artifact availability and consumer gates, record selected scope and authorization. | `business-memory` + `pbb-design` when [publication](references/memory-integration.md#compatibility-publication) is required + target skill | [09-handoff.md](references/phases/09-handoff.md) |
 
 The flow is iterative and non-linear: prototype or review findings may reopen `Discovery`, `Personas`, `Design`, or `Sequencing`. Earlier phases may be omitted when retrieved inputs are sufficient; omitted phases remain `pending` or explicitly justified `skipped`, never `completed`.
 
