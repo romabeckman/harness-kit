@@ -2664,6 +2664,8 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertIn('(references/bootstrap.md)', entry)
         self.assertIn('(references/execution.md#reconciliation)', entry)
         intake = (downstream / 'references/bootstrap.md').read_text(encoding='utf-8')
+        self.assertLess(intake.index('`link`'), intake.index('[handoff eligibility]'))
+        self.assertLess(intake.index('`check`'), intake.index('[handoff eligibility]'))
         execution = (downstream / 'references/execution.md').read_text(encoding='utf-8')
         for text_, required in (
             (sr, ('Upstream handoff intake', '--retrieve --change', 'handoff_stale', 'Selected PBIs', 'Deferred PBIs',

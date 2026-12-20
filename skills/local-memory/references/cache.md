@@ -1,6 +1,6 @@
 # Local cache contract
 
-Use Python 3.11+ and run `python <local-memory>/scripts/local_memory.py <operation> <root>`. Supply existing canonical roots. The caller verifies permissions, project identity and any revision expected by the handoff before authorizing writes.
+Use Python 3.11+ and run `python <local-memory>/scripts/local_memory.py <operation> <root>`. Supply existing canonical roots. The caller verifies setup authority and project identity before cache writes. The consuming workflow verifies handoff revisions before development.
 
 | Operation | Arguments | Effect |
 |---|---|---|
