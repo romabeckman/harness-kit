@@ -10,7 +10,7 @@ description: Run reusable product discovery, backlog, assessment, sequencing, pr
 | Request | Execution |
 | --- | --- |
 | One or more named phases 01–08 with no initiative or persistence requested | Isolated. Load the [phase contract](references/phase-contract.md) and only the requested guides. Use supplied context. No repository setup, memory calls, checkpoint, handoff or automatic predecessor phases. |
-| Bare `run-upstream` invocation, full upstream, active initiative, persistent work, resume, evaluation or handoff | Integrated. Start at [Phase 00](references/phases/00-bootstrap.md), including in a fresh workspace. |
+| Bare `run-upstream` invocation, full upstream, active initiative, persistent work, resume, evaluation or handoff | Integrated. Apply [session entry](references/phases/00-bootstrap.md#session-entry), including in a fresh workspace. |
 | Ambiguous persistence intent | Ask once in Interactive. In Autonomous keep work isolated and disclose the unresolved destination. |
 
 For isolated human output use headings **Result**, **Evidence and artifacts**, **Gaps**, **Next action**. For an explicit orchestrated phase call return the internal result unchanged. Honor the participant's language. Preserve requested deliverables in the caller's destination. For missing generation destinations use the generator's standalone default. Stop after the requested work. Apply repository-specific rules below only to integrated sessions.
@@ -38,7 +38,7 @@ Load only the references required for the current mode and active phase:
 
 | Phase | Milestone | Purpose | Delegated / integrated skills | Phase guide |
 | --- | --- | --- | --- | --- |
-| `00 — Bootstrap` | `M00` | Resolve repositories, write/sync permissions, active vs. new `change`, scope, mode, baseline, and working artifacts. | `run-upstream` + `business-memory` | [00-bootstrap.md](references/phases/00-bootstrap.md) |
+| `00 — Preparation` | `M00` | Initialize memory when needed and resolve open questions about authority, initiative, scope, mode, baseline, and working artifacts. | `run-upstream` + `business-memory` | [00-bootstrap.md](references/phases/00-bootstrap.md) |
 | `01 — Discovery` | `M01` | Frame problem, AS-IS/TO-BE context, evidence, goals, constraints, hypotheses, and expected outcomes. | `run-upstream` | [01-discovery.md](references/phases/01-discovery.md) |
 | `02 — Vision` | `M02` | Define product/change vision, `Is / Is Not / Does / Does Not` boundaries, objectives, and success criteria. | `run-upstream` + `business-memory` | [02-vision.md](references/phases/02-vision.md) |
 | `03 — Personas` | `M03` | Identify actors, current/desired activities, needs, expectations, and relevant journeys. | `run-upstream` | [03-personas.md](references/phases/03-personas.md) |
@@ -55,7 +55,7 @@ For discovery depth or post-delivery evaluation, route through [adaptive discove
 
 ## Facilitation cycle (every phase)
 
-Execute [00-bootstrap.md](references/phases/00-bootstrap.md) first on every integrated session start or resume, then run each selected phase through one facilitation loop:
+Apply the [entry and readiness procedure](references/phases/00-bootstrap.md) on integrated start or resume, then run each selected phase through one facilitation loop:
 
 1. Request the [scoped context](references/memory-integration.md) for the active phase. Apply [conflict routing](references/concurrency.md) before proceeding.
 2. Execute 01–08 through the [phase contract](references/phase-contract.md). Supply a fresh isolated destination for generation. Reject malformed returns. Process partial results through step 4 before relaying questions or pausing. For 09 use the handoff contract directly.
@@ -74,6 +74,7 @@ Select the first matching participant template. When waiting for input, ask exac
 | --- | --- |
 | Explicit pause or stop | Explicit pause or completion. Respect the request without prompting. |
 | Failure after recovery | Error update. Request input only if the participant can unblock work. Otherwise state the recovery action or external dependency. |
+| Session entry needs a destination or optional role | Initial questions. Follow the entry order and use the pre-phase format. |
 | A material choice, review or authorization is pending | Decision or approval. Address the highest-impact unresolved choice, including a required handoff decision. |
 | Required evidence cannot be obtained within the authorized scope | Evidence request. Identify the smallest missing input. |
 | Final deliverable complete or participant explicitly limited the work to the completed scope | Explicit pause or completion. Do not reopen completed work. |
@@ -81,7 +82,7 @@ Select the first matching participant template. When waiting for input, ask exac
 | Resuming an initiative | Session resume. Reuse the verified next action. If already authorized, continue without asking for permission again. |
 | New finding or ongoing work | Informational update. Continue authorized work in the same turn. If yielding, guide the participant to the next meaningful activity. |
 
-Before sending, verify the active phase label and concrete next action. NEVER end an ongoing interactive turn with only a finding or persistence notice. Continue working after question-free progress updates. Use the pause or completion format when the authorized route ends.
+Before sending, verify the active phase label or the applicable pre-phase entry format and the concrete next action. NEVER end an ongoing interactive turn with only a finding or persistence notice. Continue working after question-free progress updates. Use the pause or completion format when the authorized route ends.
 
 On a shared failure during any phase, use [troubleshooting](../troubleshooting/SKILL.md) for symptom lookup. Pass the current interaction mode. Apply its selection gates at resolution or transfer in the work repository. When an approved decision changes a shared condition, review only the affected cases there. Preserve the canonical change checkpoint even if case persistence fails.
 

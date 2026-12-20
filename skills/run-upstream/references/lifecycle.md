@@ -4,7 +4,7 @@
 
 ## Upstream phase statuses (`UPSTREAM CHECKPOINT` table)
 
-Every checkpoint tracks the 9 canonical phases in fixed order: `Discovery`, `Vision`, `Personas`, `Design`, `Assessment`, `Sequencing`, `Prototyping`, `Synthesis`, `Handoff` (`Current phase` may additionally be `bootstrap` during `00 — Bootstrap`).
+Every checkpoint tracks the 9 canonical phases in fixed order: `Discovery`, `Vision`, `Personas`, `Design`, `Assessment`, `Sequencing`, `Prototyping`, `Synthesis`, `Handoff` (`Current phase` may additionally be `bootstrap` during `00 — Preparation`).
 
 | Phase status | Meaning | Transition & validation rules |
 | --- | --- | --- |

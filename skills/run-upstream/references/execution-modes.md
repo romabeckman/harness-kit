@@ -1,22 +1,22 @@
 # Execution Modes
 
-For integrated sessions only. Execution modes express operator intent, not rigid CLI subcommands. Infer the initial mode from the request during [00-bootstrap.md](phases/00-bootstrap.md), confirm whenever ambiguous, and allow the participant to combine phases or switch modes mid-session without losing persisted progress.
+For integrated sessions only. Execution modes express operator intent, not rigid CLI subcommands. Resolve the mode from the request and verified context during [readiness](phases/00-bootstrap.md#readiness-and-preparation). Allow the participant to combine phases or switch modes mid-session without losing persisted progress. The routes below apply once readiness is verified.
 
 ## Mode catalog
 
 | Mode | Intent | Default phase route | Typical milestones |
 | --- | --- | --- | --- |
-| `full` | Run end-to-end upstream from discovery to authorized handoff with review pauses. | `00` → `01` → `02` → `03` → `04` → `05` → `06` → `07` (assess/execute or waive) → `08` → `09` | `M00`–`M09` |
-| `discovery` | Investigate and record problem context, evidence, constraints, and hypotheses. | `00` → `01` | `M00`, `M01` |
-| `vision` | Define or revise product/change vision and `Is / Is Not / Does / Does Not` guardrails. | `00` → `02` | `M00`, `M02` |
-| `design` | Elaborate or update personas, journeys, functionalities, PBIs, rules, and traceability. | `00` → `03` → `04` | `M00`, `M03`, `M04` |
-| `assessment` | Evaluate relative value, effort, Business/UX/Technical uncertainties, risks, and dependencies. | `00` → `05` | `M00`, `M05` |
-| `sequencing` | Prioritize backlog slices, define MVP and delivery waves, and split selected/deferred PBIs. | `00` → `06` | `M00`, `M06` |
-| `prototype` | Execute UI prototyping using retrieved journeys or supplied visual evidence. | `00` → `07` | `M00`, `M07` |
-| `evaluate` | Post-delivery [outcome review](discovery.md#evaluate). Persist as Mode `review` under the existing checkpoint contract. | 00 then targeted 08 | No new milestone |
-| `review` | Audit current initiative results, decisions, traceability, gaps, baseline drift, and conflicts. | `00` → targeted review of `08` / affected phases (read-only unless updates authorized) | `M00`, `M08` (when updated) |
-| `resume` | Resume an existing `change:<id>` from its persisted `UPSTREAM CHECKPOINT` and `NEXT ACTION`. | `00` → reconciliation → persisted `Current phase` / `NEXT ACTION` | `M00` → active phase milestone |
-| `handoff` | Reconcile baseline, validate gates, and prepare authorized scope for downstream consumption. | `00` → `09` | `M00`, `M09` |
+| `full` | Run end-to-end upstream from discovery to authorized handoff with review pauses. | `01` → `02` → `03` → `04` → `05` → `06` → `07` (assess/execute or waive) → `08` → `09` | `M00`–`M09` |
+| `discovery` | Investigate and record problem context, evidence, constraints, and hypotheses. | `01` | `M00`, `M01` |
+| `vision` | Define or revise product/change vision and `Is / Is Not / Does / Does Not` guardrails. | `02` | `M00`, `M02` |
+| `design` | Elaborate or update personas, journeys, functionalities, PBIs, rules, and traceability. | `03` → `04` | `M00`, `M03`, `M04` |
+| `assessment` | Evaluate relative value, effort, Business/UX/Technical uncertainties, risks, and dependencies. | `05` | `M00`, `M05` |
+| `sequencing` | Prioritize backlog slices, define MVP and delivery waves, and split selected/deferred PBIs. | `06` | `M00`, `M06` |
+| `prototype` | Execute UI prototyping using retrieved journeys or supplied visual evidence. | `07` | `M00`, `M07` |
+| `evaluate` | Post-delivery [outcome review](discovery.md#evaluate). Persist as Mode `review` under the existing checkpoint contract. | Targeted `08` | No new milestone |
+| `review` | Audit current initiative results, decisions, traceability, gaps, baseline drift, and conflicts. | targeted review of `08` / affected phases (read-only unless updates authorized) | `M00`, `M08` (when updated) |
+| `resume` | Resume an existing `change:<id>` from its persisted `UPSTREAM CHECKPOINT` and `NEXT ACTION`. | persisted `Current phase` / `NEXT ACTION` | `M00` → active phase milestone |
+| `handoff` | Reconcile baseline, validate gates, and prepare authorized scope for downstream consumption. | `09` | `M00`, `M09` |
 
 ## Selective execution and sufficiency rules
 

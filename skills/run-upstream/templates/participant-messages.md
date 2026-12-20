@@ -1,6 +1,37 @@
 # Participant messages
 
-Use the [turn routing](../SKILL.md#interactive-turn-routing) to select one format. Replace placeholders with the active number and English name from the [phase table](../SKILL.md#phases-and-selective-reference-loading), for example `[Phase 01 - Discovery]`. Localize the label and message when the participant sets or requests another interview language. Use `00` for bootstrap. Refresh the label on phase entry, resumption or reopening. During a transition keep the current label until the next phase starts.
+Use the [turn routing](../SKILL.md#interactive-turn-routing) to select one format. After session entry, replace placeholders with the active number and English name from the [phase table](../SKILL.md#phases-and-selective-reference-loading), for example `[Phase 01 - Discovery]`. Localize the label and message when the participant sets or requests another interview language. Use `[Phase 00 — Preparation]` or `[Etapa 00 — Preparação]` in Portuguese. Refresh the label on phase entry, resumption or reopening. During a transition keep the current label until the next phase starts.
+
+## Initial questions
+
+Apply [session entry](../references/phases/00-bootstrap.md#session-entry). Use the applicable format without a phase label, including in visible tool prompts. Omit settled questions.
+
+**Memory destination**
+
+```text
+Where would you like to save the business memory?
+<Offer the verified candidate directories or ask for a directory path.>
+<State the next applicable entry action after the choice.>
+```
+
+**Functional role**
+
+```text
+Which role best describes your participation in this initiative? You can skip this question.
+
+<List the canonical human roles grouped by category.>
+Skip for this session
+Continue without a profile and remember this preference
+
+<Explain that .local-memory.toml can remember the selected role or the preference to continue without one when writes are authorized.>
+```
+
+## Preparation entry
+
+```text
+[Phase 00 — Preparation] <Name the specific setup or preparation work needed.>
+<State the next action. If a decision is needed immediately, use the decision format with this phase label.>
+```
 
 ## Decision or approval
 

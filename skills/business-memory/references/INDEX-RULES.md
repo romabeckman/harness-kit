@@ -52,8 +52,22 @@ Derive document links only from typed `memory.edges` to non-change records. Leav
 
 - A `project` record may define a `memory` pointer to its Project Memory Graph (`docs/.graph.json`) and digest (`docs/.digest.md`), with the repository identity and a pinned revision if known. Its ID appears in the Scope Graph's `projects` array. See [project records](STATE-RULES.md#project-record-and-federation).
 - Resolve the project record from the macro and read the target service's `project-memory` indexes only through a separately authorized mapped checkout or connector (check `<business-root>/.local-memory.toml` first when present; never guess checkout path, branch, or credentials; never modify its schema or treat its local graph as a domain store). Creating `.local-memory.toml` is optional and must stay listed in `.gitignore`.
-- **Local actor role (`.local-memory.toml`):** `<business-root>/.local-memory.toml` may also store `[actor]` with `role = "<canonical-role>"` (per [DOCUMENT-CONTRACT](DOCUMENT-CONTRACT.md#canonical-roles-and-lgpd-attribution), never personal names/emails). Resolution order for authorized write operations: explicit session role -> `.local-memory.toml` `[actor].role` -> ask once in interactive mode when missing and `prompt_disabled != true` (saving to `.local-memory.toml` + `.gitignore` if confirmed, or falling back to `unknown`). Never prompt or write `.local-memory.toml` in read-only (`retrieve`, `review`) or autonomous runs (use `unknown`, or `ai-agent` for automated consolidation).
-- Inspect the actual revision and record unavailable/stale references as gaps. Index generation checks pointer shape only, not external availability; a missing pointer does not invalidate local domain routing.
+- Inspect the actual revision and record unavailable/stale references as gaps. Index generation checks pointer shape only, not external availability. A missing pointer does not invalidate local domain routing.
+
+### Local actor role
+
+Resolve the role for the chosen root in this order. Use `<business-root>/.local-memory.toml` for local preferences. Validate roles against the [canonical roles](DOCUMENT-CONTRACT.md#canonical-roles-and-lgpd-attribution).
+
+| Condition | Resolution |
+| --- | --- |
+| The participant opts out or skips for this session | Use `unknown` for this session without another prompt. Write a preference only if the participant explicitly asks to remember the opt-out. |
+| The participant explicitly supplies a session role | Use that role for this session. Save it only if confirmed as a local preference. |
+| `[actor].prompt_disabled = true` | Skip the question and attribute participant actions as `unknown`, including when a stored role is present. |
+| `[actor].role` is valid | Reuse it without prompting. |
+| No role or disposition is resolved | Ask once in Interactive mode for write-intended work. In Orchestrated mode the caller asks and passes the role or disposition. Otherwise use `unknown`, or `ai-agent` for automated consolidation. |
+
+- To remember the opt-out, set `[actor].prompt_disabled = true` and remove only the saved `[actor].role`, if present. Saving a confirmed replacement role clears the opt-out. Preserve unrelated settings, including project mappings.
+- Apply confirmed local preferences after root initialization and with authorized writes. Ensure `.local-memory.toml` is ignored by Git before writing. If the preference cannot be saved, report that and retain the disposition for the session. Never prompt or write local preferences during `retrieve`, `review` or autonomous runs.
 
 ## Retrieval and digest
 
