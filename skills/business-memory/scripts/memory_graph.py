@@ -879,11 +879,13 @@ def read_record(root, path, snapshot=None, *, content=None):
         out['preview'] = change_preview(sections, d['state'], d['blocked'])
     if upstream is not None:
         out['upstream'] = upstream
-        if '<!-- initiative:' in content:
+        if '<!-- initiative:' in content or '<!-- semantic-rev:' in content:
             import initiative_memory
-            head = initiative_memory.pointer(content)
-            initiative_memory.history(root, d['id'], head, upstream['checkpoint_revision'])
+            head, revision = initiative_memory.read_pointer(content)
+            initiative_memory.history(root, d['id'], head, upstream['checkpoint_revision'], revision)
             out['initiative_head'] = head
+            if revision is not None:
+                out['initiative_revision'] = revision
     if prototype_history:
         out['prototype_history'] = prototype_history
     if rel.startswith('03-product/design/'):

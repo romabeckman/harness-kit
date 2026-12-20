@@ -1547,6 +1547,63 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertEqual({}, index['prototypes'])
         self.assertNotIn(local, json.dumps(index))
 
+    def test_initiative_identity_and_content(self):
+        import initiative_memory as im
+        self.checkout_domain()
+        change = self.write_upstream_change()
+        args = self.root, 'change:chg-001'
+        def commit(kind, content, phase='01', key='PBI01'):
+            packet = im.retrieve(*args)
+            rev = packet['revision']
+            candidate = change.read_text(encoding='utf8').replace(
+                f'Checkpoint revision: {rev}', f'Checkpoint revision: {rev+1}')
+            delta = dict(phase=phase, status='COMPLETED', changes=[dict(
+                id=key, kind=kind, authority='user', refs=[], content=content)],
+                evidence=[], artifacts=[], affected_ids=[key], gaps=[], question=None, next_action=None)
+            return im.publish(*args, candidate, delta, packet['fingerprint'])
+
+        commit('decision', {'answer': '7 days'}, key='Q01')
+        before = change.read_bytes()
+        for invalid in ({}, {'answer': ' '}, {'reason': 'missing answer'}):
+            with self.assertRaises(ValueError):
+                commit('decision', invalid, key='Q01')
+        self.assertEqual(before, change.read_bytes())
+        commit('pbi', dict(description='Refund', outcome='Paid', benefit='Recovery',
+                           journey_step=1, dependencies=[], acceptance=['Paid once'],
+                           readiness='ready_for_refinement', origin='S01', next_action='Review'), '04')
+        commit('assessment', dict(value='High', ux_impact='Low', ux_clarity='High',
+               effort='Low', confidence='High', basis='S01', dependencies=[], risks=[], actions=[]), '05')
+        commit('priority', dict(rank=1, status='confirmed', reason='S01'), '06')
+        packet = commit('priority', dict(rank=2, status='proposed', reason='S02'), '06')
+        self.assertEqual(['decision','pbi','assessment','priority'], [r['kind'] for r in packet['records']])
+        self.assertEqual(2, packet['records'][-1]['content']['rank'])
+        with self.assertRaises(ValueError):
+            commit('pbi', {'description':'Incomplete'}, '04')
+        self.assertEqual(packet, im.retrieve(*args))
+
+    def test_initiative_head_revision_independent_of_checkpoint(self):
+        import initiative_memory as im
+        self.checkout_domain()
+        change = self.write_upstream_change()
+        args = self.root, 'change:chg-001'
+        delta = dict(phase='01', status='COMPLETED', changes=[], evidence=[], artifacts=[],
+                     affected_ids=[], gaps=[], question=None, next_action=None)
+        def advance(rev):
+            return change.read_text(encoding='utf8').replace(
+                f'Checkpoint revision: {rev}', f'Checkpoint revision: {rev+1}')
+        im.publish(*args, advance(7), delta, im.retrieve(*args)['fingerprint'])
+        old = im.pointer(change.read_text(encoding='utf8'))
+        self.assertEqual((old, 8), im.read_pointer(change.read_text(encoding='utf8')))
+        self.assertEqual((old, None), im.read_pointer(f'<!-- initiative: {old} -->'))
+        change.write_text(advance(8), encoding='utf8')
+        packet = im.retrieve(*args)
+        self.assertEqual(9, packet['revision'])
+        im.publish(*args, advance(9), delta, packet['fingerprint'])
+        content = change.read_text(encoding='utf8')
+        change.write_text(content.replace(im.pointer(content), old), encoding='utf8')
+        with self.assertRaisesRegex(ValueError, 'initiative'):
+            im.retrieve(*args)
+
     def test_initiative_history_without_canvas(self):
         import initiative_memory as im
         self.checkout_domain()
@@ -1643,6 +1700,10 @@ class UpstreamCheckpointTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'logo.png'):
                 design.publish(*args, work, candidate, token)
             (variant / 'logo.png').write_bytes(b'asset')
+            candidate.write_text(content + '\n<!-- semantic-rev: 7 -->\n', encoding='utf8')
+            with self.assertRaisesRegex(ValueError, 'initiative'):
+                design.publish(*args, work, candidate, token)
+            candidate.write_text(content, encoding='utf8')
             result = design.publish(*args, work, candidate, token)
             self.assertEqual(result, design.publish(*args, work, candidate, token))
             target = work.parent / 'copy'

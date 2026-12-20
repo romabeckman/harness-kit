@@ -22,7 +22,7 @@ Return exactly one JSON object to the caller. Do NOT output conversational text.
 | --- | --- |
 | phase | Two-digit string 01 through 08 |
 | status | `COMPLETED` for the requested scope, `BLOCKED` for essential missing decisions or inputs, `FAILED` for execution failure |
-| changes | Array of `{"id":"<stable ID>","kind":"<entity type>","authority":"<source status>","content":{},"refs":[]}`. Use nonempty strings, phase-specific fields in content and related IDs in refs. Preserve prior IDs, exact technical fragments, qualifications, origin, supersession and retired IDs. Label new local IDs for caller reconciliation. |
+| changes | Array of `{"id":"<stable ID>","kind":"<entity type>","authority":"<source status>","content":{},"refs":[]}`. Use nonempty strings, phase-specific fields in content and related IDs in refs. Identify each record by (kind, id). Use the same candidate ID for its pbi, assessment and priority records. Preserve prior IDs, exact technical fragments, qualifications, origin, supersession and retired IDs. Label new local IDs for caller reconciliation. |
 | evidence, artifacts | Arrays of objects with string `locator`. Include revision, affected IDs, scope and verification limits when available. Keep evidence distinct from generated files. |
 | affected_ids, gaps | String arrays. Identify affected scope, missing evidence and impact. |
 | question, next_action | String or null. A pending material question blocks the dependent scope. Supply a concrete next action on failure or blockage. |

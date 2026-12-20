@@ -89,8 +89,10 @@ def projection(data):
     items = []
     for record in data["records"]:
         content = record["content"]
+        if content.get("retired") is True:
+            continue
         item = content.get("pbb")
-        if record.get("kind") == "pbi" and content.get("retired") is not True:
+        if record.get("kind") == "pbi":
             require(isinstance(item, dict) and prefix(item.get("id", "")) == "PBI",
                     f"Missing PBI mapping for {record['id']}")
         if item is not None:
@@ -202,11 +204,15 @@ def read_fields(body, kind):
     return values
 
 
+def without_fences(text):
+    return re.sub(r"(?ms)^\x60\x60\x60[^\n]*\n.*?^\x60\x60\x60\s*$", "", text)
+
+
 def check_entry(text, sdk):
     if sdk:
         require(text.count(PLACEHOLDER) == 1 and re.match(r"^# .+\n<!-- ORIGINAL_SCOPE -->\n", text),
                 "Expected SDK placeholder below H1")
-    plain = re.sub(r"(?ms)^\x60\x60\x60[^\n]*\n.*?^\x60\x60\x60\s*$", "", text)
+    plain = without_fences(text)
     chunks = re.split(r"(?m)^(## [^\n]+)$", plain)
     require([h.rstrip() for h in chunks[1::2]] == HEADINGS, "Expected nine ordered PBB headings")
     records = {}
@@ -260,12 +266,15 @@ def anchors(file):
     return values
 
 
-def links(root, file, text=None):
+def links(root, file, text=None, *, navigation=False):
     if text is None:
         text = file.read_text(encoding="utf8")
     if file.suffix == ".md":
-        text = re.sub(r"(?ms)^\x60\x60\x60[^\n]*\n.*?^\x60\x60\x60\s*$", "", text)
-    for tgt in re.findall(r"""(?:\]\(|\b(?:src|href)=["']|url\(["']?)([^"'\s)]+)""", text, re.I):
+        text = without_fences(text)
+    pattern = r"""(?:\]\(|\b(?:src|href)=["']|url\(["']?)([^"'\s)]+)"""
+    if navigation:
+        pattern = r"""(?:(?<!!)\[[^\]\n]+\]\(|<a\s+[^>]*?href=["'])([^"'\s)]+)"""
+    for tgt in re.findall(pattern, text, re.I):
         if tgt.startswith(("//", "https:", "http:", "mailto:", "data:", "tel:")):
             continue
         path = unquote(re.split("[?#]", tgt, 1)[0])
@@ -276,6 +285,17 @@ def links(root, file, text=None):
             require(anchor in anchors(resolved), f"{file.name}: missing anchor {tgt}")
         if path:
             yield resolved
+
+
+def check_variant(root, readme):
+    body = without_fences(readme.read_text(encoding="utf8"))
+    refs = links(root, readme, body, navigation=True)
+    folder = readme.parent.resolve()
+    require(any(path.parent == folder and path.suffix.lower() in (".html", ".htm")
+                and path.is_file() and path.stat().st_size for path in refs),
+            f"{folder.name}: missing prototype entry link")
+    spec = re.search(r"(?ms)^## Structural Specification[ \t]*\n(.*?)(?=^#{1,2} |\Z)", body)
+    require(spec and spec[1].strip(), f"{folder.name}: missing structural specification")
 
 
 def check(root, sdk):
@@ -290,13 +310,15 @@ def check(root, sdk):
     for file in package:
         if file == entry:
             continue
-        if file.suffix.lower() in (".md", ".html", ".css", ".svg"):
+        parts = file.relative_to(root).parts
+        prototype = parts[0] == "ui-prototype"
+        if prototype:
+            require(len(parts) >= 3 and (root / parts[0] / parts[1] / "README.md").is_file(),
+                    "Missing variant README")
+        if file.suffix.lower() in (".md", ".html", ".htm", ".css", ".svg"):
             refs = list(links(root, file))
-            parts = file.relative_to(root).parts
-            prototype = parts[0] == "ui-prototype"
-            if prototype:
-                require(len(parts) >= 3 and (root / parts[0] / parts[1] / "README.md").is_file(),
-                        "Missing variant README")
+            if prototype and parts[2:] == ("README.md",):
+                check_variant(root, file)
             if file.suffix == ".md" and (not prototype or parts[2:] == ("README.md",)):
                 require(file.stat().st_size and targets.count(file.resolve()) == 1,
                         f"Expected one Product index link to {file}")

@@ -30,10 +30,36 @@ class Publication(unittest.TestCase):
         self.src.write_text(json.dumps(self.doc), encoding="utf8")
         return self.call("write", self.src, self.work, *args, blocked=blocked)
 
+    def test_retired_mapping_cannot_reactivate_pbi(self):
+        rows = self.doc.pop("records")
+        retired = json.loads(json.dumps(rows[4]))
+        retired["id"] = "PBI02"
+        retired["fields"]["Decision refs"] = []
+        self.doc = {"status":"COMPLETED", "change_id":"change:course",
+                    "records":[{"content":{"pbb":v}} for v in [*rows, self.doc]] +
+                              [{"id":"PBI02","kind":"pbi","content":{"retired":True,"pbb":retired}}]}
+        self.write()
+        text = (self.work / "PBB.md").read_text(encoding="utf8")
+        self.assertNotIn("PBI02", text)
+        self.assertIn("PBI01", text)
+
+    def test_variant_requires_entry_and_specification(self):
+        ui = self.root / "assets/ui-prototype/course"
+        ui.mkdir(parents=True)
+        (ui / "index.html").write_text("<h1>Catalogue</h1>")
+        self.doc["companions"] = {"ui-prototype/course/README.md":{"description":"Catalogue"}}
+        for body in ("![Image](index.html)\n## Structural Specification\nCatalogue",
+                     "## Structural Specification\nCatalogue", "[View](index.html)",
+                     "[View](index.html)\n## Structural Specification\n\n## Other\nNotes"):
+            with self.subTest(body=body):
+                (ui / "README.md").write_text("[Back](../../PBB.md)\n" + body)
+                self.write("--assets", ui.parents[1], blocked=True)
+                self.assertFalse(self.work.exists())
+
     def test_semantic_retrieval_and_linked_assets(self):
         ui = self.root / "assets/ui-prototype/course"
         ui.mkdir(parents=True)
-        (ui / "README.md").write_text("[View](index.html) [Back](../../PBB.md)")
+        (ui / "README.md").write_text("[View](index.html) [Back](../../PBB.md)\n## Structural Specification\nCatalogue")
         (ui / "index.html").write_text("<h1>Catalogue</h1>")
         self.doc["companions"] = {
             "rules.md": {"description": "Display rules", "content": "# Rules\n[Return](PBB.md)"},

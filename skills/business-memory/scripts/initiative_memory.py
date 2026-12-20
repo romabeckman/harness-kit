@@ -9,7 +9,41 @@ import memory_graph as graph
 from memory_graph import require, safe, text
 
 
-POINTER = re.compile(r'^<!-- initiative: ([a-f0-9]{64}) -->$', re.M)
+POINTER = re.compile(r'^<!-- initiative: ([a-f0-9]{64}) -->(?: <!-- semantic-rev: ([1-9]\d*) -->)?$', re.M)
+
+REQUIRED_CONTENT = {
+    'decision': 'answer',
+    'product': 'name intent scope boundaries as_is to_be constraints depth',
+    'problem': 'difficulty cause impact basis',
+    'expectation': 'outcome metrics basis',
+    'vision': 'statement boundaries tradeoffs objectives signals conflicts',
+    'persona': 'role responsibilities authority current_activity difficulty desired_activity',
+    'flow': 'trigger steps branches handoffs outcome',
+    'functionality': 'action benefits basis',
+    'pbi': 'description outcome benefit journey_step dependencies acceptance readiness origin next_action',
+    'assessment': 'value ux_impact ux_clarity effort confidence basis dependencies risks actions',
+    'priority': 'rank status reason',
+    'sequence': 'waves selected deferred dependencies blockers',
+    'prototype': 'goal scope disposition reason findings',
+    'review': 'scope coverage findings decisions impact',
+}
+
+
+def validate_content(row, phase):
+    content, kind = row['content'], row['kind']
+    require(content, f"Empty initiative content: {row['id']}")
+    if content.get('retired') is True:
+        return
+    fields = REQUIRED_CONTENT.get(kind, '')
+    if kind == 'review' and phase == '07':
+        fields = 'goal scope findings'
+    if kind == 'prototype' and content.get('disposition') == 'generated':
+        fields += ' fidelity behavior implementation_fidelity review_status simulated omissions'
+    for field in fields.split():
+        require(field in content and (not isinstance(content[field], str) or text(content[field])),
+                f"Missing initiative field: {kind}.{field}")
+    if kind == 'decision':
+        require(text(content['answer']), 'Expected a literal decision answer')
 
 
 def encoded(value):
@@ -20,7 +54,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def validate(delta):
+def validate(delta, *, historical=False):
     fields = 'phase status changes evidence artifacts affected_ids gaps question next_action'
     require(isinstance(delta, dict) and set(delta) == set(fields.split()), 'Invalid phase envelope')
     require(delta['phase'] in [f'{n:02}' for n in range(1, 9)], 'Invalid phase')
@@ -38,14 +72,23 @@ def validate(delta):
                 and all(text(row[k]) for k in ('id', 'kind', 'authority'))
                 and isinstance(row['content'], dict) and isinstance(row['refs'], list)
                 and all(map(text, row['refs'])), 'Invalid semantic record')
-        require(row['id'] not in seen, 'Duplicate semantic ID')
-        seen.add(row['id'])
+        identity = (row['kind'], row['id'])
+        require(identity not in seen, 'Duplicate semantic ID')
+        seen.add(identity)
+        if not historical and delta['status'] == 'COMPLETED':
+            validate_content(row, delta['phase'])
+
+
+def read_pointer(content):
+    heads = POINTER.findall(content)
+    require(content.count('<!-- initiative:') == len(heads) <= 1, 'Invalid initiative pointer')
+    head, number = heads[0] if heads else (None, None)
+    require(content.count('<!-- semantic-rev:') == int(bool(number)), 'Invalid initiative revision')
+    return head, int(number) if number else None
 
 
 def pointer(content):
-    heads = POINTER.findall(content)
-    require(content.count('<!-- initiative:') == len(heads) <= 1, 'Invalid initiative pointer')
-    return heads[0] if heads else None
+    return read_pointer(content)[0]
 
 
 def location(root, change, key):
@@ -55,7 +98,7 @@ def location(root, change, key):
     return safe(root, f'00-project-status/initiatives/{name}/{key}.json')
 
 
-def history(root, change, head, revision):
+def history(root, change, head, revision, semantic_revision=None):
     rows = []
     while head is not None:
         path = location(root, change, head)
@@ -65,7 +108,10 @@ def history(root, change, head, revision):
         require(isinstance(row, dict) and set(row) == {'owner','revision','previous','delta'}
                 and row['owner'] == change and type(row['revision']) is int
                 and 0 < row['revision'] <= revision, 'Invalid initiative lineage')
-        validate(row['delta'])
+        if not rows and semantic_revision is not None:
+            require(row['revision'] == semantic_revision, 'Stale initiative pointer')
+        # Preserve immutable records written before field-level validation.
+        validate(row['delta'], historical=True)
         rows.append(row)
         revision = row['revision'] - 1
         head = row['previous']
@@ -84,12 +130,12 @@ def state(root, change):
 def retrieve(root, change):
     record, token = state(root, change)
     revision = record['upstream']['checkpoint_revision']
-    rows = history(root, change, record.get('initiative_head'), revision)
+    rows = history(root, change, record.get('initiative_head'), revision, record.get('initiative_revision'))
     active = {}
     for row in rows:
         if row['delta']['status'] == 'COMPLETED':
             for entity in row['delta']['changes']:
-                active[entity['id']] = entity
+                active[entity['kind'], entity['id']] = entity
     return dict(status='COMPLETED', change_id=change, fingerprint=token, revision=revision,
                 history=rows, records=list(active.values()))
 
@@ -102,17 +148,18 @@ def publish(root, change, candidate, delta, expect):
         path = safe(root, record['path'])
         old = path.read_bytes()
         head = record.get('initiative_head')
-        previous = pointer(candidate)
+        previous, previous_revision = read_pointer(candidate)
         body = POINTER.sub('', candidate).rstrip()
         draft = graph.read_record(root, path, content=body)
         require(draft['id'] == change and draft.get('upstream'), 'Invalid checkpoint owner')
         rev = draft['upstream']['checkpoint_revision']
         key = digest(encoded(dict(owner=change, revision=rev, previous=previous, delta=delta)))
-        updated = (body + f'\n\n<!-- initiative: {key} -->\n').encode()
+        updated = (body + f'\n\n<!-- initiative: {key} --> <!-- semantic-rev: {rev} -->\n').encode()
         if head == key and old == updated:
             graph.publish_indexes(root)
             return retrieve(root, change)
-        require(token == expect and previous == head, 'Concurrent initiative change')
+        require(token == expect and previous == head and previous_revision == record.get('initiative_revision'),
+                'Concurrent initiative change')
         require(rev == record['upstream']['checkpoint_revision'] + 1, 'Expected one checkpoint increment')
         require(len(updated.decode()) <= graph.MARKDOWN_LIMIT, 'Checkpoint too large')
         partition = location(root, change, key)
