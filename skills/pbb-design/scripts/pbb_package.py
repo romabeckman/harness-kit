@@ -236,6 +236,7 @@ def check_entry(text, sdk):
                 require(prefix(key) == kind and key not in records, f"Invalid or duplicate ID {key}")
                 records[key] = read_fields(block, kind)
     validate_records(records, table)
+    return records
 
 
 def safe(root, path):

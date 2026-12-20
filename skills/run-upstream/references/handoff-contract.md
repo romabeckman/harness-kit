@@ -17,6 +17,10 @@ Resolve locators against business-memory. Use the local exception below only whe
 
 ## Destination gate matrix
 
+Before offering a development selection and again at intake, verify the actual artifacts of the reviewed revision. Run `python <business-memory>/scripts/handoff.py <business-root> 00-project-status/changes/<id>.md` against the saved proposal before authorization and the current checkpoint before consumption. For a separately verified PBB checkout supply `--artifact-root <checkout>`. Exit 2 reports `BLOCKED` and the repair reason. Keep M09 pending, repair the source and repeat. Exit 0 verifies local references and expands the proposed PBB selection. Authorization, revision binding and applicable phase gates below remain required. For a draft selection, use the same checks on the proposed scope before saving it as authorized.
+
+For a rejected selection, report the affected IDs. Offer an explicitly approved subset of independent ready PBIs or return to refinement. Move excluded items to Deferred PBIs only after that decision. Rebind authorization to the revised selection. An approved local handoff requires evidence explicitly covering this workspace, scope and revision. A current local baseline may have `remote_provisional: true` while `handoff_stale: false`. Keep shared publication pending.
+
 Before M09 and again at consumption, resolve the human decision locator. Compare its approved change ID, target, selected PBIs (expand `all` at the approved revision), and reviewed artifact or semantic revision against the requested handoff. Record this binding in existing decision evidence. Checkpoint-only updates do not change the approved content. For legacy evidence recover the binding from verified history. If absent, revoked or materially changed, retain `M09 (partial)` and request only the missing authorization. A syntactically valid authorization field alone is insufficient. Apply this check to local exceptions too. Exempt `pause`.
 
 | `Handoff target` | Mandatory gate conditions | Lifecycle & consumer behavior |

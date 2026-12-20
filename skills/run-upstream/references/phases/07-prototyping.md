@@ -25,6 +25,8 @@ Apply the [phase contract](../phase-contract.md). Require a UI request, relevant
 
 ### Browser unavailable
 
+On first presentation or resume, supply the verified HTML entry and its README, the specific interactions to evaluate and the revision. Keep `pending_review` until the participant explicitly evaluates that revision. In Autonomous mode include this review request as the next action for the next interactive session. A structural check or permission to run development cannot count as visual approval.
+
 - In Interactive mode, if an authorized working copy has a confirmed entry file, use the [decision or approval template](../../templates/participant-messages.md#decision-or-approval) to share its exact path and identify the revision under review. Name the journeys or states to check. Ask the participant to open that revision and either approve it or report corrections. If the participant cannot open it, record the unresolved review dependency.
 - Record the participant's observations as human evidence and bind any approval to the reviewed revision. Keep automated visual inspection marked unavailable. If the artifact changes, request review of the new revision. In Autonomous mode, record the evidence gap and next action without prompting.
 - Apply the publication and checkpoint gates below. Participant approval can satisfy stakeholder review for that revision. Require the structural specification and verified published locators before completing M07. While either is missing, keep the phase blocked and retain the approval for reuse when verifying the same revision.

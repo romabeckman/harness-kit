@@ -2500,6 +2500,86 @@ class UpstreamCheckpointTests(unittest.TestCase):
             'Prototyping': ('skipped', 'No UI change'), 'Synthesis': 'completed', 'Handoff': 'completed',
         }, extra_bullets=extra)
 
+    def test_handoff_preflight_checks_selection_and_prototype(self):
+        import handoff
+        prototype = '03-product/design/prototypes/chg-001/preview/README.md'
+        readme = self.root / prototype
+        readme.parent.mkdir(parents=True)
+        readme.write_text('[Play](index.html)', encoding='utf8')
+        up = {'prototype_detail': {'path': prototype}}
+        sections = {'TRACEABILITY': [f'- Prototype: `{prototype}`']}
+        with self.assertRaisesRegex(ValueError, 'index.html'):
+            handoff.verify_prototype(self.root, up, sections)
+        (readme.parent / 'index.html').write_text('<html></html>', encoding='utf8')
+        handoff.verify_prototype(self.root, up, sections)
+        with self.assertRaisesRegex(ValueError, 'broken link'):
+            handoff.verify_prototype(self.root, up, sections, self.root / 'PBB.md',
+                                     '[Prototype](03-product/design/prototypes/chg-001/README.md)')
+        sections['TRACEABILITY'] = ['- Prototype: `03-product/design/prototypes/chg-001/README.md`']
+        with self.assertRaisesRegex(ValueError, 'TRACEABILITY'):
+            handoff.verify_prototype(self.root, up, sections)
+
+        records = {'PBI01': {'Refinement state': 'ready_for_refinement'},
+                   'PBI02': {'Refinement state': 'needs_clarification'}}
+        up.update(pbb_id='checkout', selected_pbis='all')
+        with self.assertRaisesRegex(ValueError, 'PBI02'):
+            handoff.verify_selection(up, records)
+        up['selected_pbis'] = ['pbb:checkout:PBI01']
+        self.assertEqual(handoff.verify_selection(up, records), up['selected_pbis'])
+        up['selected_pbis'] = ['pbb:other:PBI01']
+        with self.assertRaisesRegex(ValueError, 'other'):
+            handoff.verify_selection(up, records)
+
+    def test_handoff_preflight_rejects_answered_next_action(self):
+        import handoff
+        sections = {'INTERVIEW': ['| Q05 | 09 | answered | Proceed? | Yes | decision:1 |'],
+                    'NEXT ACTION': ['Q05 - Obtain authorization']}
+        with self.assertRaisesRegex(ValueError, 'Q05'):
+            handoff.verify_interview(sections)
+        sections['NEXT ACTION'] = ['Review Q06']
+        handoff.verify_interview(sections)
+
+    def test_local_handoff_cli_validates_selected_package(self):
+        import handoff
+        self.checkout_domain()
+        package = self.root / '00-project-status/pbb/chg-001/checkout-fast'
+        package.mkdir(parents=True)
+        fixture = Path(__file__).parents[2] / 'pbb-design/tests/course.json'
+        import pbb_package
+        document = json.loads(fixture.read_text(encoding='utf8'))
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+            'Artifact availability': 'local_only',
+        }, extra_bullets=['- Selected PBIs: all', '- Handoff target: run-downstream']))
+        for state, code in [('ready_for_refinement', 0), ('needs_clarification', 2)]:
+            item = next(row for row in document['records'] if row['id'] == 'PBI01')
+            item['fields']['Refinement state'] = state
+            (package / 'PBB.md').write_text(pbb_package.render(document, False), encoding='utf8')
+            result = subprocess.run([sys.executable, '-B', handoff.__file__, self.root, change],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+            self.assertIn('pbb:checkout-fast:PBI01', result.stdout)
+
+    def test_local_handoff_freshness_requires_verified_scope(self):
+        self.checkout_domain()
+        baseline = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        for revision, sync, stale in ((baseline, 'local_only', False), ('provisional:test', 'local_only', True),
+                                      ('1234567890123456', 'local_only', True), (baseline, 'failed', True)):
+            with self.subTest(revision=revision, sync=sync):
+                checkpoint = self.checkpoint_block({
+                    'Mode': 'handoff', 'Current phase': 'handoff', 'Latest milestone': 'M09 (partial)',
+                    'Baseline revision': baseline, 'Last reconciled revision': revision,
+                    'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+                    'Artifact availability': 'local_only',
+                }, {'Handoff': 'awaiting_review'}, extra_bullets=[
+                    f'- Sync: {sync}', '- Selected PBIs: all', '- Handoff target: run-downstream',
+                    '- Handoff authorization: authorized (decision:test - local_only accepted)'])
+                self.write_upstream_change(checkpoint=checkpoint)
+                result = m.change_plan(self.root, 'change:chg-001')['reconciliation']
+                self.assertTrue(result['remote_provisional'])
+                self.assertEqual(stale, result['handoff_stale'])
+                self.assertEqual(stale, result['needs_reconciliation'])
+
     def test_partial_handoff_downstream_feedback_and_explicit_split(self):
         self.checkout_domain()
         bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
