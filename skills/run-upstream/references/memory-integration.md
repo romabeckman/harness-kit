@@ -14,9 +14,10 @@ Keep each guarded attachment operation separate from semantic confirmation. If a
 
 ## Prototype publication
 
-1. For a new or changed variant, stage outside the repository. With an active PBB, stage inside an isolated export of that package and preserve its ID and companions. With an unchanged verified locator, reuse it and skip attachment publication.
+1. For a new or changed variant, stage in a fresh temporary directory outside both repositories. Track the exact directory created by this execution. With an active PBB, stage inside an isolated export of that package and preserve its ID and companions. With an unchanged verified locator, reuse it and skip attachment publication.
 2. Request guarded attachment publication through [business-memory](../../business-memory/references/CONSOLIDATION-RULES.md#import-a-working-package). Verify the returned specification and entry locators. Refresh the fingerprint for the [facilitation cycle's semantic checkpoint](../SKILL.md#facilitation-cycle-every-phase). On failure preserve the working variant and follow [recovery](concurrency.md). Record the gap without claiming the variant is available.
 3. After the semantic checkpoint, request review if pending. Treat later human disposition as a separate semantic delta. On correction reopen only impacted phases and invalidate stale handoffs.
+4. After publication and checkpoint verification, switch review and continuation references to the published locators. Remove the temporary directory created for this variant only after verifying its resolved path and confirming that every file is published, reproducible from the published package, or disposable output created by this execution. Preserve the directory if review or recovery still references it, ownership is uncertain, or it contains user files or unpublished changes. If cleanup fails, report the remaining path and reason. Keep the verified publication.
 
 ## Progressive PBB canvas
 
