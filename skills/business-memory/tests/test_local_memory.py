@@ -18,11 +18,30 @@ class LocalMemoryTests(unittest.TestCase):
         self.cache = self.root / '.local-memory.toml'
         self.ignore = self.root / '.gitignore'
 
-    def initialize(self):
+    def initialize(self, *options):
         result = subprocess.run(
-            [sys.executable, '-B', str(SCRIPT), str(self.root)], capture_output=True, text=True
+            [sys.executable, '-B', str(SCRIPT), str(self.root), *options], capture_output=True, text=True
         )
         return result, json.loads(result.stdout)
+
+    def test_check_is_read_only_and_requires_protection(self):
+        self.cache.write_bytes(b'[actor]\nprompt_disabled = true\n')
+        self.assertEqual(self.initialize('--check')[0].returncode, 2)
+        self.assertFalse(self.ignore.exists())
+        self.initialize()
+        self.assertEqual(self.initialize('--check')[1]['cache'], 'existing')
+
+    def test_invalid_preferences_are_preserved_and_never_echoed(self):
+        for data in ('[broken', 'actor = 1', '[actor]\nrole = "private-value"',
+                     '[actor]\nrole = []', '[actor]\nprompt_disabled = "false"'):
+            with self.subTest(data=data):
+                self.cache.write_text(data, encoding='utf-8')
+                result, payload = self.initialize()
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(payload['status'], 'BLOCKED')
+                self.assertNotIn('private-value', result.stdout)
+                self.assertFalse(self.ignore.exists())
+                self.assertEqual(self.cache.read_text(encoding='utf-8'), data)
 
     def test_initializes_anonymous_cache_and_is_safe_to_retry(self):
         self.ignore.write_bytes(b'build/\r\n!/.local-memory.toml')

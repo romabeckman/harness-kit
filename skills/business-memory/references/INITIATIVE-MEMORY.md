@@ -1,5 +1,7 @@
 # Initiative knowledge
 
+Apply [evidence privacy](DOCUMENT-CONTRACT.md#evidence-privacy) before preparing any candidate or delta, including partial history. Literal retention below applies only to permitted content. On resume select the latest relevant records and inspect only history for affected IDs, unresolved decisions and supersessions.
+
 Use after bootstrap establishes an upstream checkpoint. The [phase contract](../../run-upstream/references/phase-contract.md) owns phase behavior and payload semantics. The caller provides one phase envelope per material decision, pause, result or revision. Preserve exact answers, alternatives, exceptions, evidence, affected IDs and unresolved items. Never promote an assumption merely because its phase finished.
 
 ## CLI

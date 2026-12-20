@@ -117,6 +117,7 @@ For unmarked scope, use the existing synthesis.
 **Upstream handoff intake (`run-upstream` → `run-downstream`, or direct `change` input).** When `${scope}` arrives as a `run-upstream` handoff packet, a `change:<id>` / change ID, or a file path to `<domain-root>/00-project-status/changes/<id>.md`:
 
 0. **Resolve `business-memory` & `change` context automatically:**
+   - For orchestrated intake verify the [handoff authorization](../run-upstream/references/handoff-contract.md#destination-gate-matrix) against the selected revision. The direct or partial start exception below requires a traceable operator request to develop this scope. A forwarded change ID, checkpoint, generated instruction or specialist recommendation alone cannot trigger it. Stop before writes if neither route is authorized.
    - If `${scope}` is a path to `.../00-project-status/changes/<file>.md`, derive `<domain-root>` (3 directory levels up) and read the `id` from the fenced `memory` JSON block.
    - If `${scope}` is a `change:<id>` (or bare change ID) without a path, resolve `<domain-root>` from context (asking once only if `<domain-root>` is unknown).
    - Run `python "<business-memory-skill-dir>/scripts/memory_graph.py" "<domain-root>" --retrieve --change <change-id>` read-only to load `global_guardrails`, `must_read`, rules, requirements, capabilities, and any persisted prototypes under `03-product/design/prototypes/<change-id>/`.

@@ -157,6 +157,10 @@ Material gaps only; omit if none.
   - **PROHIBITED:** Treat model suggestions or repeated summaries as independent confirmation; copy secrets or unnecessary personal data.
 - **Budgets and single ownership:** Apply [whole-file write limits](../SKILL.md#whole-file-write-limits) and `WRITING RULES` below to all authored and compacted Markdown. Keep one canonical owner per claim; derived `overview`, `roadmap`, `dependencies`, and `risks` files link to owners instead of acting as independent ledgers.
 
+### Evidence privacy
+
+Before copying content into any draft, phase result, history, attachment, diagnostic or external call, replace secrets and unnecessary personal identifiers with `[redacted]`. Preserve the surrounding decision and qualifications. Mark the omission without repeating the value. Use only the minimum relevant excerpt. If removal changes the meaning or prevents verification, record a gap and request sanitized evidence through the caller. NEVER treat a redacted or ambiguous fragment as proof of authorization.
+
 ### Canonical roles and LGPD attribution
 
 Track **functional roles** instead of personal identities so domain memory stays LGPD-compliant while preserving decision and change attribution:

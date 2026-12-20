@@ -2,6 +2,8 @@
 
 ## Session entry
 
+After resolving the destination, have business-memory [verify any existing cache](../../../business-memory/references/INDEX-RULES.md#local-user-cache) before resolving the role. On invalid cache use `unknown` without prompting for a replacement profile. Continue independent work with verified context and retry cache setup only after correction.
+
 Resolve the destination, then the functional role. In Interactive mode use the [initial questions](../../templates/participant-messages.md#initial-questions), one per turn. In Autonomous mode use available context and report missing required inputs.
 
 | Input | Skip the question when | Ask when |

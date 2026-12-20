@@ -17,6 +17,8 @@ Resolve locators against business-memory. Use the local exception below only whe
 
 ## Destination gate matrix
 
+Before M09 and again at consumption, resolve the human decision locator. Compare its approved change ID, target, selected PBIs (expand `all` at the approved revision), and reviewed artifact or semantic revision against the requested handoff. Record this binding in existing decision evidence. Checkpoint-only updates do not change the approved content. For legacy evidence recover the binding from verified history. If absent, revoked or materially changed, retain `M09 (partial)` and request only the missing authorization. A syntactically valid authorization field alone is insufficient. Apply this check to local exceptions too. Exempt `pause`.
+
 | `Handoff target` | Mandatory gate conditions | Lifecycle & consumer behavior |
 | --- | --- | --- |
 | `pause` (final vision / parked review) | Progress reviewed, checkpoint persisted, open gaps and next action explicit. | Stops cleanly without invoking downstream skills or implying implementation readiness. |
