@@ -173,9 +173,13 @@ Provide the change ID, Business Memory location, affected checkouts, and deliver
 
 Downstream validates the intake, compares the **Direct**, **Refined**, and **Complete** routes, and asks the operator to choose or delegate the choice. When technical design or test scenarios need clarification, follow the [technical refinement guide](SHORT-TERM-MEMORY.md#3-technical-working-memory-scope-refinement-ddd). Downstream ends by reporting delivery evidence and pending gaps, or the blocker and next action if the work cannot proceed. See [downstream orchestration](SDLC.md#3-downstream-orchestration-run-downstream) for route selection and reconciliation.
 
+**Risk of skipping the handoff.** When upstream names `run-downstream` as the next step, invoke it with the reported change ID before implementing. Upstream records the selected scope and decisions in Business Memory. Downstream checks the handoff revision, reads the approved scope and shared contracts, and compares them with each project's technical context. Going straight to TDD can leave those decisions out of the implementation and Project Memory can remain out of date. A passing test suite can still reflect the previous scope.
+
+Downstream can record applicable project decisions and verify technical memory updates when authorized. Any sync of delivery results back to Business Memory requires separate authorization. Check the downstream closeout for pending memory updates. See [downstream intake and reconciliation](SDLC.md#3-downstream-orchestration-run-downstream).
+
 ## Flow 5: implement directly with TDD
 
-Use `tdd-orchestrator` directly for a bug fix or a feature with clear behavior and acceptance criteria. You can start it from the project checkout or name the target checkout from the product workspace. Both `run-upstream` and `run-downstream` can support larger initiatives, and this flow can reuse their decisions or specifications when available. Direct implementation requires neither workflow.
+Use `tdd-orchestrator` directly for a bug fix or a feature with clear behavior and acceptance criteria. You can start it from the project checkout or name the target checkout from the product workspace. Both `run-upstream` and `run-downstream` can support larger initiatives, and this flow can reuse their decisions or specifications when available. For independent work with an agreed scope, start here directly. For an upstream change whose handoff targets downstream, start with [Flow 4](#flow-4-run-downstream) so the approved business context carries into delivery.
 
 ```text
 /harness-kit:tdd-orchestrator In orders-api/, reject checkout requests with an empty cart. Return HTTP 400 and cover the behavior with a regression test.
