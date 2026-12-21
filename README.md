@@ -13,30 +13,7 @@ HarnessKit is an AI-assisted software engineering framework built on **Harness E
 
 ## 🧭 Upstream & Downstream Agentic Engineering
 
-Modern software delivery fails when AI agents jump straight to code without shared business context, or lose architectural constraints across sessions. HarnessKit solves this with two connected orchestration engines backed by two complementary memory systems:
-
-```text
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ 1. UPSTREAM DISCOVERY (`run-upstream`)                                      │
-│    Business Memory (`00–05`) ↔ Discovery → Vision → PBB → Prototype         │
-│    Persists checkpoints in `00-project-status/changes/<id>.md`              │
-└──────────────────────────────────────┬──────────────────────────────────────┘
-                                       │  Authorized Handoff (M09)
-                                       │  `change:<id>` + Selected PBIs
-                                       ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ 2. DOWNSTREAM DELIVERY (`run-downstream`)                                   │
-│    BOOTSTRAP → PLANNING (DDD) → DEVELOPMENT (TDD) → REVIEW (TL + QA)        │
-│    Enforces Product State Machine (`COMPLETED` / `RETRY` / `BLOCKED`)       │
-└──────────────────────────────────────┬──────────────────────────────────────┘
-                                       │
-                                       ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ 3. MEMORY & LEARNING SYNC                                                   │
-│    `project-dreaming` → `project-memory` (ADRs, Features, .digest.md)       │
-│    `business-memory` (`sync` / `consolidate`) reconciles `change:<id>`      │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+HarnessKit connects product discovery and software delivery through two persistent memories. Start `run-upstream` for business discovery, UX validation and PBB. It records the selected scope and handoff evidence in Business Memory. To develop that scope, the operator invokes `run-downstream` separately with the change ID. Project Memory supplies the technical context for each authorized checkout.
 
 ---
 
@@ -70,7 +47,7 @@ AI models suffer from context drift across sessions. HarnessKit treats memory as
 
 > **Collaborative, resumable product discovery inspired by Lean Inception.**
 
-`run-upstream` orchestrates multi-session upstream framing without creating parallel state files—all initiative state lives inside `business-memory` (`00-project-status/changes/<change-id>.md` via `## UPSTREAM CHECKPOINT`).
+`run-upstream` orchestrates multi-session upstream framing without creating parallel state files—all initiative state lives inside `business-memory` through the change record, its checkpoint and linked initiative records.
 
 ```text
 00 Bootstrap → 01 Discovery → 02 Vision → 03 Personas → 04 Design (PBB)
@@ -78,52 +55,29 @@ AI models suffer from context drift across sessions. HarnessKit treats memory as
 09 Handoff ← 08 Synthesis ← 07 Prototyping ← 06 Sequencing ← 05 Assessment
 ```
 
-* **Integrated Skills:** Delegates backlog construction to **`pbb-design`** (`PBB-Contract: 2` under `<work-repository>/docs/pbb/<pbb-id>/`) and exploratory wireframes/flows to **`ui-prototype`** / **`read-ui-prototype`**.
+* **Integrated Skills:** Delegates backlog construction to **`pbb-design`** (`PBB-Contract: 2`, published to `00-project-status/pbb/<change-id>/<pbb-id>/`) and exploratory wireframes/flows to **`ui-prototype`** / **`read-ui-prototype`**.
 * **One Material Question at a Time:** In interactive mode (default), consults `business-memory` and existing `Qxx` decisions first, presents grounded context + recommendation, and lets participants accept, replace, defer, or mark unknown.
-* **Authorized Handoff Gate (`M09`):** Reconciles baseline fingerprints (`--expect`) and produces a verified handoff packet targeting `pause`, `scope-refinement`, `run-downstream`, or `direct-development`.
+* **Authorized Handoff Gate (`M09`):** Reconciles baseline fingerprints (`--expect`) and records the verified handoff and its target. The recipient starts the next workflow explicitly.
 
 ---
 
 ## ⚙️ Run Downstream (`run-downstream`)
 
-> **Sovereign delivery loop from refined scope to verified, documented code.**
+`run-downstream` prepares the workspace, verifies the requested scope, and recommends a route with its rationale. The operator confirms the route unless it is already authorized.
 
-`run-downstream` chains the downstream foundation skills into an atomic, fault-tolerant loop. It manages product state under `docs/product/` (`BACKLOG.md`, `DEVELOPMENT-STATE.md`, `DECISIONS.md`, `BOOTSTRAP-CONFIG.json`) and delegates every technical task to specialist agents.
+| Route | When to use it | Execution |
+| --- | --- | --- |
+| Direct | A localized fix or change with clear behavior and verification | `tdd-orchestrator` |
+| Refined | Bounded work that still needs technical design or test scenarios | `scope-refinement`, then `tdd-orchestrator` |
+| Complete | Coordinated delivery, substantial integration risk, difficult rollback or required independent review | `autonomous-orchestrator`, which owns the product state and review loop |
 
-```text
-BOOTSTRAP (intake `change:<id>`, PBB, or PRD)
-    │
-    ▼
-PHASE A: PLANNING ──→ `scope-refinement` (DDD: 001–004 specs & Given-When-Then scenarios)
-    │
-    ▼
-PHASE B: DEVELOPMENT ──→ `tdd-orchestrator` (Iron Law: RED → GREEN → REFACTOR; `developer-debugging` on failure)
-    │
-    ▼
-PHASE C: REVIEW ──→ `the-grumpy-tech-lead` (TL.json) + `adversarial-qa` (QA.json) in parallel
-    │                     ├── RETRY → logs to `REWORK-LOG.md`, loops back to Phase B
-    │                     └── PASS / FAIL / BLOCK → PHASE D: STATE CHECK
-    ▼
-PHASE D: STATE CHECK ──→ cascades `BLOCKED` to dependents, selects next feature or advances
-    │
-    ▼
-PHASE E: MEMORY ──→ `project-dreaming` + `project-memory` (+ authorized `DEPLOY` / `business-memory` sync)
-```
-
-![Autonomous State Machine](docs/assets/update-state-machine.png)
-
-* **Live Auditing in the Cockpit:**
-  * **Emergency Brake (`Ctrl+C`):** Stop execution immediately if architectural drift occurs.
-  * **Hot-Interception:** Edit backlog or inject requirements mid-flight; resume cleanly from persisted `currentPhase`.
-  * **Product State Machine:** Tracks `COMPLETED`, `RETRY`, `BLOCKED`, and `FAILED` across dynamic quality thresholds (`scoreThresholdTL`, `scoreThresholdAdv`, `maxReworks`).
+Bootstrap validates the checkouts and verifies or saves authorized links through `local-memory` before deciding whether a handoff is eligible. It reuses architecture and test evidence from Project Memory and asks about unresolved technical decisions. Linked delivery results are reconciled with Business Memory under separate sync authorization. See the [Agentic SDLC guide](docs/workflow/SDLC.md).
 
 ---
 
 ## 🏛️ The Downstream Foundation Triad
 
-Whether invoked through `run-downstream` or used individually in daily pair-programming, every delivery rests on three core skills:
-
-![HarnessKit - Foundation Triad](docs/assets/triad.png)
+Whether invoked through `run-downstream` or used individually in daily pair-programming, these three skills cover technical context, refinement when needed, and implementation:
 
 1. **`project-memory`:** Supplies architectural boundaries, test commands, and feature micrographs before coding; updates living docs after delivery.
 2. **`scope-refinement`:** Runs 4-phase Domain-Driven Design (`001-problem-space.md` → `002-context-map.md` → `003-*-tactical-design.md` → `004-*-test-scenarios.md`) to eliminate ambiguity before code exists.
@@ -142,8 +96,9 @@ Invoke only the smallest skill that covers your task:
 * `/harness-kit:scope-refinement` — Model a complex domain in DDD before implementation.
 * `/harness-kit:tdd-orchestrator` — Execute test-first implementation for clear, bounded tasks.
 
-### Mode B: Sovereign Autonomous Loop (`run-downstream` & `hrns run`)
-Supply a `change:<id>`, PBB package, or PRD to `/harness-kit:run-downstream` (or `hrns run` in the CLI). After the initial `resume` / `reset` gate, the orchestrator executes Planning, TDD, Review, State Check, and Memory end-to-end without pausing. See [Agentic SDLC Guide](docs/workflow/SDLC.md).
+### Mode B: Downstream delivery and autonomous execution
+
+Invoke `/harness-kit:run-downstream` with a change ID or explicitly authorized independent scope and the project paths. The complete route uses the Autonomous Orchestrator skill. The SDK also exposes its own CLI workflow through `hrns run`. See the [Agentic SDLC guide](docs/workflow/SDLC.md).
 
 ---
 
@@ -229,7 +184,7 @@ hrns run
 | **Downstream & Memory** | **[Memory Setup](skills/memory-setup/SKILL.md)** (`memory-setup`) | Inspects a repository, proposes its memory structure, and builds it via `project-memory`. |
 | **Downstream & Memory** | **[Scope Refinement](skills/scope-refinement/SKILL.md)** (`scope-refinement`) | 4-phase DDD orchestrator producing Bounded Contexts, Tactical Design, and Given-When-Then scenarios. |
 | **Downstream & Memory** | **[TDD Orchestrator](skills/tdd-orchestrator/SKILL.md)** (`tdd-orchestrator`) | Enforces `RED → GREEN → REFACTOR` and coordinates test-first implementation. |
-| **Downstream & Memory** | **[Run Downstream](skills/run-downstream/SKILL.md)** (`run-downstream`) | Sovereign loop manager automating planning, TDD, review, state check, and memory sync. |
+| **Downstream & Memory** | **[Run Downstream](skills/run-downstream/SKILL.md)** (`run-downstream`) | Validates intake and workspaces, selects a delivery route, and reconciles evidence. |
 | **Quality Gates** | **[The Grumpy Tech Lead](skills/the-grumpy-tech-lead/SKILL.md)** (`the-grumpy-tech-lead`) | Socratic technical reviewer exposing architectural vulnerabilities and systemic risks. |
 | **Quality Gates** | **[Adversarial QA](skills/adversarial-qa/SKILL.md)** (`adversarial-qa`) | Executes adversarial boundary and security testing, returning structured JSON verdicts. |
 | **Quality Gates** | **[QA Orchestrator](skills/qa-orchestrator/SKILL.md)** (`qa-orchestrator`) | Plans and executes runtime acceptance scenarios via `hrns qa` with evidence reports. |

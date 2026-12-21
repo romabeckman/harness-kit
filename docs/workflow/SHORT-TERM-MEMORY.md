@@ -20,7 +20,7 @@ flowchart LR
 
 ## 2. PBB Working Packages
 
-In standalone mode without a caller destination, **`pbb-design`** writes the working backlog and companions under `docs/pbb/<pbb-id>/` following **`PBB-Contract: 2`**. Use the package directly with the SDK or `run-downstream`, or use its selected PBIs as scope for `tdd-orchestrator`.
+In standalone mode without a caller destination, **`pbb-design`** writes the working backlog and companions under `docs/pbb/<pbb-id>/` following **`PBB-Contract: 2`**. Use the package with the SDK or as evidence for a separately authorized independent scope. Linked downstream intake follows the verified change and selected PBIs.
 
 ### Backlog package and linked prototypes
 
@@ -46,7 +46,7 @@ During integrated discovery, `PBB.md` starts with the first grounded product con
 
 ## 3. Technical Working Memory: `scope-refinement` (DDD)
 
-Before writing production code in `run-downstream` (or when refining complex domain logic interactively), **`scope-refinement`** translates selected PBIs and `project-memory` constraints into four sequential Domain-Driven Design specifications under `docs/specs/{domain}/`:
+On a route that needs technical refinement, **`scope-refinement`** translates selected PBIs and `project-memory` constraints into four sequential Domain-Driven Design specifications under `docs/specs/{domain}/`:
 
 | Phase | Artifact | Contents |
 | --- | --- | --- |
@@ -58,20 +58,20 @@ Before writing production code in `run-downstream` (or when refining complex dom
 ### Interactive vs. Autonomous Execution
 
 - **Interactive:** Runs Phase 0 input collection, asks refinement questions, and pauses at verification gates.
-- **Autonomous (`run-downstream` Phase A):** Receives `${scope}`, `${projectPaths}`, and `${domain}` from the orchestrator, resolves questions using grounded recommendations without human pauses, and outputs `004-*-test-scenarios.md` + task JSON for `tdd-orchestrator`.
+- **Autonomous (refined route or Phase A of the complete route):** Receives `${scope}`, `${projectPaths}`, and `${domain}` from the orchestrator, resolves questions using grounded recommendations without human pauses, and outputs `004-*-test-scenarios.md` + task JSON for `tdd-orchestrator`.
 
 ---
 
 ## 4. Downstream Execution Working Memory: `docs/product/`
 
-During an autonomous delivery run, `run-downstream` maintains ephemeral orchestration state under `<state-root>/docs/product/`:
+On the complete delivery route, `autonomous-orchestrator` maintains resumable state under `<state-root>/docs/product/`:
 
 | File | Role |
 | --- | --- |
 | `BACKLOG.md` | Feature table (`ID | Title | Domain | Agent | Priority | Dependencies | Reworks | Score (TL) | Score (Adv) | Status`). |
-| `DEVELOPMENT-STATE.md` | Task-level progress extracted from `003-*-tactical-design.md`, `currentPhase`, `activeFeatureId`, and cycle count. |
+| `DEVELOPMENT-STATE.md` | Task-level progress extracted from `003-*-tactical-design.md`, including phase and status per task. |
 | `DECISIONS.md` | Audit log of orchestrator transitions, PBB-to-feature mappings, and provisional assumptions. |
-| `BOOTSTRAP-CONFIG.json` | Quality gate thresholds (`scoreThresholdTL`, `scoreThresholdAdv`, `maxReworks`) and `steeringRules`. |
+| `BOOTSTRAP-CONFIG.json` | Quality gates, steering rules, `currentPhase`, `activeFeatureId`, and cycle count. |
 | `REWORK-LOG.md` | Failure details from Phase C `RETRY` verdicts guiding the next TDD iteration. |
 | `docs/specs/{domain}/TDD-OUTPUT.json`, `TL.json`, `QA.json` | Machine-readable handoff and review verdicts between Phase B and Phase C. |
 
@@ -82,5 +82,5 @@ During an autonomous delivery run, `run-downstream` maintains ephemeral orchestr
 Technical working files can be retired once their verified outcomes are promoted. Business Design retains the upstream source material.
 
 1. **Upstream → Long-Term:** Approved vision, rules, capabilities, and UX baselines from the imported package are consolidated into their owning business-memory records. The persisted package retains provisional evidence and open decisions.
-2. **Downstream → Long-Term:** After Phase C `PASS`, `project-memory` updates `docs/feature/*.md`, ADRs, `.digest.md`, and `.graph.json` from verified code and specs, while `business-memory sync` reconciles `DELIVERY PROGRESS` on the originating `change:<id>`.
-3. **Reset Safety:** Running `run-downstream` with `reset` discards `docs/product/` to start a clean cycle—it never deletes `business-memory` or `project-memory`.
+2. **Downstream → Long-Term:** After verified delivery, `project-memory` records technical outcomes. For linked work, `business-memory sync` reconciles `DELIVERY PROGRESS` on the originating change when separately authorized.
+3. **Reset Safety:** The complete route requires explicit reset authorization before replacing existing `docs/product/` state.

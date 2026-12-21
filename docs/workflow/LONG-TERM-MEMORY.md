@@ -155,7 +155,7 @@ Start with the relevant `.digest.md` and follow the route for the task.
 
 - **Business context.** Use `--retrieve --scope <scope>` for the Scope Graph's reading plan. Use `--retrieve --change <id>` for live resumption. The Initiative Graph supports direct lookups from active changes to documents and prototypes, and the reverse.
 - **Project context.** Read the Project Memory Graph at `docs/.graph.json`, then open the targeted ADR, business document, or feature document for its source and test paths.
-- **Cross-repository context.** Follow Project Federation when implementation evidence or sync requires it. Resolve linked `project:*` records through an authorized checkout or connector. `.local-memory.toml` can map the checkout locally.
+- **Cross-repository context.** Follow Project Federation when implementation evidence or sync requires it. Resolve linked `project:*` records through an authorized checkout or connector. For authorized local setup, `local-memory` can save a bidirectional link. The Business Memory cache maps the `project:*` ID to the checkout. The checkout cache stores its project ID and the path back to Business Memory. These ignored caches supply location hints. Verify the checkout and follow the [cache contract](../../skills/local-memory/references/cache.md) before saving. Downstream Bootstrap resolves the links before deciding handoff eligibility.
 
 ---
 
@@ -164,7 +164,7 @@ Start with the relevant `.digest.md` and follow the route for the task.
 HarnessKit uses **"Dreaming"** in two distinct, complementary ways to keep long-term memory accurate and continuously improving without retraining model weights:
 
 1. **Dream-Inspired Consolidation (inside `project-memory`):** During Stage 4 of `project-memory`, a bounded consolidation pass reconciles overlapping claims, deduplicates redundant descriptions, preserves unresolved conflicts, and curates `.digest.md` so broadly useful invariants stay visible while feature details remain in their owning documents. It runs only when invoked (never as a background daemon).
-2. **Project Dreaming (`project-dreaming` & `dream-evaluator`):** Not every delivery observation belongs in permanent ADRs. After a verified TDD delivery (interactive or `run-downstream` Phase E / `--dreaming`), `project-dreaming` reviews the episode's requirements, tests, code, and rework attempts to record falsifiable hypotheses in `docs/harness-history/learning/active/<id>.md`.
+2. **Project Dreaming (`project-dreaming` & `dream-evaluator`):** Not every delivery observation belongs in permanent ADRs. After a verified TDD delivery (interactive or Autonomous Orchestrator Phase E or SDK `hrns run --dreaming`), `project-dreaming` reviews the episode's requirements, tests, code, and rework attempts to record falsifiable hypotheses in `docs/harness-history/learning/active/<id>.md`.
 
 ### How `dream-evaluator` Promotes Learning into Long-Term Memory
 

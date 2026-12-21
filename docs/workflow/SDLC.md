@@ -1,44 +1,24 @@
 # 🔄 Agentic SDLC: Upstream & Downstream Orchestration
 
-HarnessKit structures the Software Development Lifecycle (SDLC) into two connected orchestration loops, **Upstream (`run-upstream`)** and **Downstream (`run-downstream`)**. Both use memory indexes to retrieve context and a deterministic **Product State Machine** to track downstream execution.
-
-> [!TIP]
-> For clear, bounded tasks, developers can invoke `tdd-orchestrator` directly using existing project memory. Use `run-upstream` when product discovery, business alignment, or PBB backlog design is needed, and `run-downstream` when executing a backlog autonomously end-to-end.
-
----
+Use `run-upstream` to prepare business scope and `run-downstream` to prepare and coordinate technical delivery. The operator starts each workflow explicitly. The complete delivery route delegates the Product State Machine to `autonomous-orchestrator`.
 
 ## 1. End-to-End SDLC Flow
 
 ```mermaid
 flowchart TD
-    subgraph UP["1 · UPSTREAM DISCOVERY (run-upstream)"]
-        U0["00 Bootstrap (change:<id> + baseline)"] --> U1["01 Discovery & 02 Vision (Is / Is Not)"]
-        U1 --> U2["03 Personas & 04 Design (pbb-design)"]
-        U2 --> U3["05 Assessment & 06 Sequencing (MVP)"]
-        U3 --> U4["07 Prototyping (ui-prototype) & 08 Synthesis"]
-        U4 --> U5{"09 Authorized Handoff (M09)"}
-    end
-
-    subgraph DOWN["2 · DOWNSTREAM DELIVERY (run-downstream)"]
-        D0["BOOTSTRAP (BACKLOG.md & Config)"] --> DA["PHASE A: PLANNING (scope-refinement DDD)"]
-        DA --> DB["PHASE B: DEVELOPMENT (tdd-orchestrator)"]
-        DB --> DC{"PHASE C: REVIEW (TL.json + QA.json)"}
-        DC -- "RETRY (rework budget > 0)" --> DB
-        DC -- "PASS / FAIL / BLOCK" --> DD["PHASE D: STATE CHECK"]
-        DD -- "Executable feature remains" --> DA
-        DD -- "Backlog finished" --> DE["PHASE E: MEMORY (Dreaming + Project Memory)"]
-        DE --> DF{"Deploy authorized?"}
-        DF -- "Yes" --> DG["DEPLOY & Business Memory Sync"]
-        DF -- "No" --> DH["HALTED"]
-        DG --> DH
-    end
-
-    U5 -- "Selected PBIs + change:<id>" --> D0
-    U5 -- "Technical refinement only" --> DA
-    U5 -- "Pause / Vision only" --> UP_PAUSE["Paused in UPSTREAM CHECKPOINT"]
+    U["Upstream records handoff"] --> O["Operator invokes downstream"]
+    I["Operator requests independent work"] --> B["Validate checkouts and local links"]
+    O --> B
+    B --> G{"Eligible handoff or authorized independent scope?"}
+    G -->|No| H["Report blocker and keep verified links"]
+    G -->|Yes| A["Confirm architecture and execution route"]
+    A --> D["Direct TDD"]
+    A --> R["Refinement then TDD"]
+    A --> C["Autonomous Orchestrator"]
+    D --> E["Reconcile delivery evidence"]
+    R --> E
+    C --> E
 ```
-
----
 
 ## 2. Upstream Orchestration (`run-upstream`)
 
@@ -63,32 +43,32 @@ flowchart TD
 | `06 — Sequencing` | `M06` | Prioritize backlog into MVP and roadmap waves (`Selected` vs. `Deferred` PBIs). | `run-upstream` + `business-memory` |
 | `07 — Prototyping` | `M07` | Assess prototype need (or waiver), generate/read prototype, and persist self-contained deliverable. | `pbb-design` + `ui-prototype` |
 | `08 — Synthesis` | `M08` | Synthesize vision/MVP outcomes, metrics, risks, and audit traceability. | `run-upstream` + `business-memory` |
-| `09 — Handoff` | `M09` | Reconcile baseline fingerprints, verify artifact availability, and record authorized target. | `run-upstream` + target skill |
+| `09 — Handoff` | `M09` | Reconcile baseline fingerprints, verify artifact availability, and record authorized target. | `run-upstream` + `business-memory` |
 
 ### Facilitation & State Persistence
 
-- **Single Source of State:** Every phase updates `## UPSTREAM CHECKPOINT` inside `<business-root>/00-project-status/changes/<change-id>.md` using optimistic concurrency (`memory_graph.py --write --expect <id>=<fingerprint>`).
+- **Single Source of State:** Phase progress is recorded in `## UPSTREAM CHECKPOINT` inside `<business-root>/00-project-status/changes/<change-id>.md` using optimistic concurrency (`memory_graph.py --write --expect <id>=<fingerprint>`).
 - **Interaction Policy:** Interactive mode (default) asks **one material question at a time** with grounded domain context and a recommended option. Autonomous mode (explicitly requested) records unapproved suggestions as `hypothesis` / `Provisional model assumption` and never self-approves business rules.
-- **Handoff Targets:** `pause`, `scope-refinement`, `run-downstream`, or `direct-development`. Any target other than `pause` requires explicit `Handoff authorization`.
+- **Handoff Targets:** `pause`, `scope-refinement`, `run-downstream`, or `direct-development`. Any target other than `pause` requires explicit `Handoff authorization`. Upstream ends after reporting the handoff and the next invocation.
 
 ---
 
 ## 3. Downstream Orchestration (`run-downstream`)
 
-`run-downstream` is the sovereign delivery loop. It manages product execution state under `docs/product/` and delegates every technical task to specialist agents. It **never** writes application code or tests itself.
+Invoke `/harness-kit:run-downstream` with the change ID or change file for linked work. For independent work, provide an authorized scope, such as a PRD or selected PBB items, and the affected checkouts.
 
-### Invoke
+1. Resolve the Business Memory and relevant project IDs. A checkout can provide a discovery hint through its local cache. Verify the paths and authorization before use.
+2. Configure the local workspace. When links are missing or incomplete, `local-memory` saves and checks both directions if authorized. This setup can finish while the handoff is pending.
+3. For linked work, verify the handoff, reviewed revision and selected PBIs. Report blockers before technical writes. Any switch to independent work requires a separate explicit scope decision.
+4. Review architecture and test evidence from Project Memory. Reuse existing decisions. For a new project, service or module, ask about unresolved technical choices that affect delivery and persist approved decisions through `project-memory` when authorized.
+5. Recommend a route, explain why it fits and confirm the choice when required. Use direct TDD for clear localized changes, refinement followed by TDD for bounded work with technical gaps, and the complete route for coordinated or higher risk work. A frontend and backend that require a coordinated API change are candidates for the complete route.
+6. Reconcile results against acceptance criteria and report any pending evidence. Business Memory sync and deployment each require their own authorization.
 
-```text
-/harness-kit:run-downstream
-```
+Downstream reports progress through Preparation, Analysis, Execution and Reconciliation. For decisions, it explains the recommended option and its consequences. For blocked work, it identifies the affected scope and the next recovery step. See [participant messages](../../skills/run-downstream/templates/participant-messages.md) and [workflow responsibilities](../../skills/shared/workflow-boundaries.md).
 
-Supply a `change:<id>`, a `business-memory` change file path (`00-project-status/changes/<id>.md`), a `PBB-Contract: 2` package, or a PRD/scope with project paths and restrictions.
+### Complete route: Autonomous Orchestrator
 
-### Initial Input Gate & Intake
-
-1. **Action Selection:** If `docs/product/BACKLOG.md` exists, choose **`resume`** (preserve `docs/product/`) or **`reset`** (discard `docs/product/` and start fresh). If no `BACKLOG.md` exists and scope is supplied, `BOOTSTRAP` starts automatically.
-2. **Upstream Handoff Intake:** When given `change:<id>`, `run-downstream` resolves `business-memory` read-only, verifies the `M09` handoff gate, maps `Selected PBIs` into cohesive functional features in `BACKLOG.md`, and preserves `change:<id>` traceability without mutating `UPSTREAM CHECKPOINT`.
+The execution engine owns `docs/product/`, the phase state and review retries. On a resumed run, downstream verifies the saved destinations and route before delegation. Reset requires explicit authorization after checking existing product state.
 
 ### Agent Delegation Map
 
@@ -119,7 +99,7 @@ Supply a `change:<id>`, a `business-memory` change file path (`00-project-status
 
 ## 4. TDD Orchestrator (`tdd-orchestrator`): Quality Gate & Memory Bridge
 
-`tdd-orchestrator` is the execution and quality engine at the center of `run-downstream` (`PHASE B`), and can also be invoked directly in interactive mode for bounded tasks. It enforces the **Iron Law of TDD: no production code without a failing test first**.
+`tdd-orchestrator` implements the direct and refined routes and handles Phase B of the complete route. Developers can also invoke it directly in interactive mode for bounded tasks. It enforces the **Iron Law of TDD: no production code without a failing test first**.
 
 ### Development & Quality Cycle
 
@@ -135,7 +115,7 @@ Supply a `change:<id>`, a `business-memory` change file path (`00-project-status
 | --- | --- | --- |
 | **Long-Term (`project-memory`)** | **Reads** | Routes through `docs/.digest.md` and `docs/.graph.json` to load `docs/adr/ARCHITECTURE.md`, `docs/adr/TESTS.md` (test commands & conventions), feature routes (exact `code_files` / `test_files`), and validated **`## RED guidance`** before writing tests. |
 | **Short-Term (`scope-refinement` & `docs/product/`)** | **Reads & Writes** | Consumes `003-*-tactical-design.md`, `004-*-test-scenarios.md`, and `REWORK-LOG.md` (on Phase C `RETRY`); writes `TDD-OUTPUT.json` for review gates. |
-| **Long-Term (`project-dreaming` & `project-memory`)** | **Feeds** | Supplies verified test outputs and episode evidence so `project-dreaming` can propose new test-selection hypotheses and `project-memory` can update feature routes and sync `business-memory`. |
+| **Long-Term (`project-dreaming` & `project-memory`)** | **Feeds** | Supplies verified test outputs and episode evidence so `project-dreaming` can propose hypotheses and `project-memory` can update feature routes. |
 
 ---
 
@@ -162,7 +142,7 @@ See the [Business Memory index contract](../../skills/business-memory/references
 
 - **Emergency Brake (`Ctrl+C`):** Interrupt any drifting autonomous run immediately.
 - **Hot-Interception:** Pause, edit `BACKLOG.md` or `BOOTSTRAP-CONFIG.json`, and `resume` from the persisted `currentPhase` and `activeFeatureId`.
-- **State-Before-Delegation:** `run-downstream` persists phase transitions and `DECISIONS.md` entries before invoking any sub-agent.
+- **State-Before-Delegation:** On the complete route, `autonomous-orchestrator` persists state before delegation.
 - **Evidence-Bound Gates:** Review verdicts (`TL.json`, `QA.json`) must match the active feature and domain; deployment never runs without explicit repository and user authorization.
 
 ---
@@ -175,7 +155,8 @@ Every agentic step in the SDLC is bounded by deterministic guardrails that preve
 | --- | --- | --- |
 | **Context & Graph Routing** | Start with `.digest.md`. Use the targeted Business Memory retrieval command or the Project Memory Graph, then follow relevant records and federation pointers. Avoid recursive scans and manual graph edits. | `AGENTS.md`, `business-memory`, `project-memory` |
 | **Upstream Discovery (`run-upstream`)** | **Single state & authority separation:** Persist state only in `## UPSTREAM CHECKPOINT` (no `docs/upstream/` or `UPSTREAM-STATE.json`). Model suggestions stay `hypothesis` / `Provisional model assumption` until human approval. `M09` blocks `Handoff: completed` on `conflict_blocked`, `stale`/`blocked` phases, or unreconciled baselines. | `run-upstream`, `pbb-design`, `memory_graph.py --expect` |
-| **Downstream Orchestration (`run-downstream`)** | **Strict delegation & no silent deploy:** The orchestrator never writes code or tests itself. State transitions are written before delegation. `BLOCKED` cascades to dependents; `FAILED` does not. `DEPLOY`, `git commit`, and `git push` are skipped unless explicitly authorized. | `run-downstream` |
+| **Downstream intake** | Verify destination authorization, handoff eligibility and route before delegating linked development. Keep verified setup when intake blocks. | `run-downstream`, `local-memory` |
+| **Complete route** | Persist engine state before delegation. Propagate `BLOCKED` to dependent features. Require authorization for deployment and any Git write. | `autonomous-orchestrator` |
 | **TDD & Diagnosis (`tdd-orchestrator`)** | **Iron Law of TDD & 5-Whys gate:** No production code without a verified failing test (`RED` first). Unexpected failures route to `developer-debugging` for root-cause diagnosis before fixes. | `tdd-orchestrator`, `developer-debugging` |
 | **Review & QA Gates (`PHASE C` / `hrns qa`)** | **Dual threshold + absolute security veto:** `the-grumpy-tech-lead` (`TL.json`) and `adversarial-qa` (`QA.json`) must meet `scoreThresholdTL` / `scoreThresholdAdv` (default `0.70`) within `maxReworks` (default `2`). Any `HIGH`/`CRITICAL` vulnerability or crash fails the gate regardless of score. Runtime `qa-orchestrator` requires runner readiness, command preview, and explicit execution confirmation. | `harness-tech-lead`, `harness-qa`, `qa-orchestrator` |
 | **Memory & Learning Promotion** | **Evidence-grounded & human-gated:** `project-memory` enforces character budgets (`<= 5,000` LF chars for `.digest.md`, `<= 20,000` for canonical docs) and fails closed on overflow. `project-dreaming` hypotheses require paired `dream-evaluator` verification before publishing `## RED guidance`. `meta-harness` requires `>= 3` traces and explicit human approval before modifying active skills. | `project-memory`, `dream-evaluator`, `meta-harness` |

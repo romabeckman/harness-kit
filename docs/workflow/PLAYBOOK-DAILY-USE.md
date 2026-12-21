@@ -37,7 +37,8 @@ For interactive use, enter these commands in your AI coding tool with the Harnes
 | Review systemic technical risk | `the-grumpy-tech-lead` | `harness-tech-lead` |
 | Probe edge cases and security | `adversarial-qa` | `harness-qa` |
 | Validate acceptance behavior against a running application | `qa-orchestrator` | main agent coordinates runtime QA |
-| Run the complete backlog loop | `run-downstream` | orchestrator delegates specialists |
+| Prepare technical delivery and choose a route | `run-downstream` | confirms scope, checkouts and route |
+| Run the complete backlog loop | `autonomous-orchestrator` | owns product state and delegates specialists |
 | Propose test-selection hypotheses from a delivery | `project-dreaming` | `software-architect` |
 | Evaluate a recorded hypothesis | `dream-evaluator` | `software-architect` |
 | Record a run | `harness-tracer` | `meta-harness-agent` |
@@ -53,7 +54,7 @@ For interactive use, enter these commands in your AI coding tool with the Harnes
 /harness-kit:memory-setup Run in autonomous mode.
 ```
 
-By default, `memory-setup` reads the repository and proposes the structure, coverage, and main routes of the project memory. Approve the proposal to start building, or request changes to review a revised proposal. When invoked by `run-downstream` or explicitly asked to run in autonomous mode, it builds and validates in one run. Both modes use `project-memory` for construction and verification.
+By default, `memory-setup` reads the repository and proposes the structure, coverage, and main routes of the project memory. Approve the proposal to start building, or request changes to review a revised proposal. When explicitly invoked in autonomous mode, it builds and validates in one run. Both modes use `project-memory` for construction and verification.
 
 For a targeted update or consolidation, invoke `/harness-kit:project-memory` directly. State the project path, selected documents or domain, desired outcome, allowed writes, and relevant evidence. For example:
 
@@ -106,7 +107,7 @@ Use this flow for complex scenarios where business intent, domain boundaries, in
 /harness-kit:run-upstream
 ```
 
-For multi-session product discovery, Lean Inception vision/MVP sequencing, PBB, and prototyping backed by persistent [`business-memory`](LONG-TERM-MEMORY.md#2-business-memory-business-memory--upstream-domain-truth), start with `run-upstream`. It orchestrates phases `00` (Bootstrap) through `09` (Handoff), persisting resumable progress in `00-project-status/changes/<change-id>.md` (`## UPSTREAM CHECKPOINT`), delegating backlog construction to `pbb-design` and prototyping to `ui-prototype`, and producing an authorized handoff to `scope-refinement`, `run-downstream`, or direct development. See [SHORT-TERM-MEMORY.md](SHORT-TERM-MEMORY.md) for Business Design and Scope Refinement artifacts.
+For multi-session product discovery, Lean Inception vision/MVP sequencing, PBB, and prototyping backed by persistent [`business-memory`](LONG-TERM-MEMORY.md#2-business-memory-business-memory--upstream-domain-truth), start with `run-upstream`. It orchestrates phases `00` (Bootstrap) through `09` (Handoff), persisting resumable progress in `00-project-status/changes/<change-id>.md` (`## UPSTREAM CHECKPOINT`), delegating backlog construction to `pbb-design` and prototyping to `ui-prototype`, and recording the handoff and its authorized destination. The operator explicitly starts the next workflow. See [SHORT-TERM-MEMORY.md](SHORT-TERM-MEMORY.md) for Business Design and Scope Refinement artifacts.
 
 In an interactive interview, the phase appears at the start of each question or evidence request. For example, `[Phase 01 - Discovery] Can you share a recent example of when this problem occurred?`
 
@@ -250,22 +251,15 @@ The skill checks runner readiness, previews commands through its safety wrapper,
 
 Use `hrns qa run` for a new execution, `hrns qa report --run <run-id>` to regenerate an existing run's report, and `hrns qa exploratory` to execute saved plans. Let the skill construct and confirm the exact command. Report runtime verdicts with evidence and coverage gaps.
 
-## Flow 5: autonomous backlog
+## Flow 5: downstream delivery
 
 ```text
 /harness-kit:run-downstream
 ```
 
-Use when scope and project paths are sufficiently complete for uninterrupted delegation.
+Supply the change ID or an independent technical scope, the affected checkouts and repository restrictions. Start this invocation separately after upstream handoff. When starting inside a checkout, Bootstrap looks for its Business Memory pointer and asks for missing roots. It can save confirmed links before reporting a pending handoff.
 
-The orchestrator asks `resume` or `reset` at its initial gate. `resume` preserves `docs/product/`; `reset` discards that product state and collects new scope. Then it owns state transitions and delegates planning, implementation, review, and memory.
-
-Before starting:
-
-- Confirm reset will not discard product state you need.
-- Ensure backlog dependencies can be inferred from scope.
-- State repository restrictions explicitly.
-- Ensure any deployment action is authorized. The orchestrator must skip forbidden staging, commit, push, or deployment actions.
+Confirm the suggested route after reviewing its rationale. A clear fix can go straight to TDD. A small integration with unresolved design can use refinement followed by TDD. A coordinated frontend and backend feature can use the complete route if the shared contract or review requires it. On that route, Autonomous Orchestrator owns product state. Use resume to preserve it, and authorize reset explicitly after reviewing the existing state. Authorize deployment and Business Memory sync separately.
 
 See [SDLC.md](SDLC.md).
 
