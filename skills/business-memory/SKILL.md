@@ -25,6 +25,7 @@ Default to `retrieve` for information requests and targeted `consolidate` for ex
 
 | Operation | Access | Purpose & references |
 | --- | --- | --- |
+| `delete` | Write (explicit permanent removal) | Remove one exact change and its owned status attachments. Apply [change deletion](references/CHANGE-DELETION.md). |
 | `setup` | Write (confirm restructuring interactively) | Initialize missing root orientation and [local user cache](references/INDEX-RULES.md#local-user-cache). Reuse existing structure and records. Load [DOCUMENT-CONTRACT](references/DOCUMENT-CONTRACT.md), [INDEX-RULES](references/INDEX-RULES.md). |
 | `retrieve` | Read-only | Return scoped upstream context, active/archived changes, or impact packet. Load [INDEX-RULES](references/INDEX-RULES.md), [ONTOLOGY-RULES](references/ONTOLOGY-RULES.md) (for `knowledge`). |
 | `consolidate` | Write (authorized) | Import requested working packages and promote durable knowledge to `01`–`05`, evolve capabilities/rules/UX baselines in place, curate superseded/rejected prototypes, and auto-archive completed changes. Load [DOCUMENT-CONTRACT](references/DOCUMENT-CONTRACT.md), [CONSOLIDATION-RULES](references/CONSOLIDATION-RULES.md), [STATE-RULES](references/STATE-RULES.md), [ONTOLOGY-RULES](references/ONTOLOGY-RULES.md). |

@@ -932,7 +932,7 @@ def read_record(root, path, snapshot=None, *, content=None):
     return out
 
 
-def scan_domain(root, snapshot=None, *, skip_backlogs=False):
+def scan_domain(root, snapshot=None, *, skip_backlogs=False, deletion_journal=None):
     root = root.resolve()
     records = {}
     prototype_paths = set()
@@ -953,12 +953,17 @@ def scan_domain(root, snapshot=None, *, skip_backlogs=False):
     require('.graph.json' in digest_text and '00-project-status/overview.md' in digest_text,
             '.digest.md: must reference .graph.json and 00-project-status/overview.md')
     require(safe(root, '00-project-status/overview.md').is_file(), 'Missing status overview')
+    status = safe(root, '00-project-status')
+    require(all(path == deletion_journal for path in status.glob('.delete-*')),
+            'Recover interrupted change deletion before compiling the domain')
     for area in AREAS:
         p = safe(root, area)
         if not p.exists():
             continue
         require(p.is_dir(), f'Not a directory: {area}')
         for item in sorted(p.rglob('*')):
+            if deletion_journal in item.parents or item == deletion_journal:
+                continue
             if item.is_file():
                 require(item.name.lower() not in PROHIBITED_UPSTREAM_FILES,
                         f'Prohibited standalone upstream/canvas file in domain repository: {item.relative_to(root).as_posix()}')
@@ -966,6 +971,8 @@ def scan_domain(root, snapshot=None, *, skip_backlogs=False):
                 require(item.name.lower() != 'upstream',
                         f'Prohibited standalone upstream directory in domain repository: {item.relative_to(root).as_posix()}')
         for file in sorted(p.rglob('*.md')):
+            if deletion_journal in file.parents:
+                continue
             if skip_backlogs and any(file.is_relative_to(root / base) for base in (BACKLOG_ROOT, LEGACY_BACKLOG_ROOT)):
                 continue
             r = read_record(root, file, snapshot)
@@ -1002,8 +1009,9 @@ def scan_domain(root, snapshot=None, *, skip_backlogs=False):
     return records, result, find_orphan_prototypes(records, prototype_paths)
 
 
-def compile_domain(root, snapshot=None, *, skip_backlogs=False):
-    records, result, _ = scan_domain(root, snapshot, skip_backlogs=skip_backlogs)
+def compile_domain(root, snapshot=None, *, skip_backlogs=False, deletion_journal=None):
+    records, result, _ = scan_domain(root, snapshot, skip_backlogs=skip_backlogs,
+                                     deletion_journal=deletion_journal)
     return records, result
 
 
