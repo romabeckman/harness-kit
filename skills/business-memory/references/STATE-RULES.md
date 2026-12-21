@@ -83,6 +83,8 @@ When an existing feature, rule, or capability is revisited (e.g., modifying an o
 
 ## Change record
 
+Before drafting a new integrated change, resolve its domain anchor through [scoped retrieval](../SKILL.md#process). Reuse a matching canonical record. If none exists and the supplied objective identifies a capability, create only that [planned capability](DOCUMENT-CONTRACT.md#area-specific-ownership-rules) under local bootstrap authority. Cite the initial request as evidence. NEVER infer approval or delivery. Publish and verify its indexes before linking the change via `evolves`. On retry reuse the verified anchor. If evidence or authority is insufficient, return the specific gap before creation.
+
 For a new integrated initiative, draft the template below including `DELIVERY PROGRESS` and the [checkpoint](#upstream-checkpoint-and-milestones) with M00 and all phases pending. Use a [managed operation](INITIATIVE-MEMORY.md#managed-operations). Run `python scripts/initiative_memory.py prepare-bootstrap <business-root> change:<id> --candidate <op>/candidate.md` for preflight. For authorized creation run `create-bootstrap` with the same arguments. It validates and writes the change, publishes indexes and cleans up the draft. On `{"status":"BLOCKED","reason":"<reason>"}` correct the draft before retrying. Do NOT output conversational text from the CLI. Use this operation only for initial setup.
 
 Path: `00-project-status/changes/<id>.md` — one canonical record per demand, never duplicate records for the same scope.

@@ -1711,6 +1711,38 @@ class UpstreamCheckpointTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'initiative'):
             m.reconcile(self.root)
 
+    def test_fresh_bootstrap_with_one_planned_capability(self):
+        import workspace_temp as temp
+        scripts = Path(__file__).parents[1] / 'scripts'
+        checkpoint = self.checkpoint_block(
+            {'Current phase': 'bootstrap', 'Latest milestone': 'M00'},
+            dict.fromkeys(m.UPSTREAM_PHASES, 'pending'))
+        draft = self.write_upstream_change(
+            checkpoint=checkpoint, history='- M00: initial scope.',
+            edges=[{'target': 'capability:checkout', 'relation': 'evolves'}])
+        self.root = self.root / 'memory'
+
+        def run(script, *args):
+            result = subprocess.run([sys.executable, '-B', scripts / script, *args],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        run('setup_memory.py', self.root)
+        anchor = self.record('01-business/capabilities/checkout.md', {
+            'id': 'capability:checkout', 'type': 'capability', 'scopes': ['checkout'],
+            'routing': {'checkout': {'read': 'must'}}})
+        anchor.write_text(anchor.read_text().replace('Example.', 'Planned simplified checkout.'), encoding='utf8')
+        run('memory_graph.py', self.root, '--write')
+        run('memory_graph.py', self.root, '--check')
+        args = self.root, 'change:chg-001'
+        candidate = temp.create(*args) / 'candidate.md'
+        candidate.write_bytes(draft.read_bytes())
+        for operation in ('prepare-bootstrap', 'create-bootstrap'):
+            run('initiative_memory.py', operation, *args, '--candidate', candidate)
+        saved = self.root / '00-project-status/changes/chg-001.md'
+        self.assertEqual(m.read_record(self.root, saved)['upstream']['milestone'], 'M00')
+        self.assertEqual(m.reconcile(self.root), ([], []))
+
     def test_managed_bootstrap_and_semantic_cleanup(self):
         import initiative_memory as im
         import workspace_temp as temp
