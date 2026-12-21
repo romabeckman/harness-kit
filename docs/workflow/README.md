@@ -26,6 +26,7 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 
 | Skill | Use when | Primary output |
 | --- | --- | --- |
+| `help` | Get practical guidance on installation, project workflows, or skill selection | Steps and links to the relevant README or workflow guide |
 | `memory-setup` | Initialize project memory or complete a partial setup | Macro proposal and validated project memory after approval, or in one run in autonomous mode |
 | `business-memory` | Maintain persistent upstream business-domain memory across products | Canonical domain records (`00`–`05`), the `UPSTREAM CHECKPOINT`, and Macro, Scope, and Initiative Graphs |
 | `project-memory` | Create, update, or consolidate evidence-backed project documentation | Canonical ADRs/features, navigation, digest, and routing graph; targeted root README edits |

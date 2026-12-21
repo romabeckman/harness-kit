@@ -89,6 +89,7 @@ Whether invoked through `run-downstream` or used individually in daily pair-prog
 
 ### Mode A: Interactive Pair-Programming (Human in the Driver's Seat)
 Invoke only the smallest skill that covers your task:
+* `/harness-kit:help` - Get guidance on installation, project workflow setup, and skill selection.
 * `/harness-kit:business-memory` — Retrieve or consolidate persistent upstream domain memory (`00`–`05`).
 * `/harness-kit:run-upstream` — Facilitate collaborative Lean Inception discovery, PBB, prototyping, and handoff.
 * `/harness-kit:memory-setup` — Inspect a code repository and initialize `project-memory`.
@@ -175,6 +176,7 @@ hrns run
 
 | Category | Skill | Core Function |
 | --- | --- | --- |
+| **Support** | **[Help](skills/help/SKILL.md)** (`help`) | Answers practical HarnessKit questions using the README and workflow guides. |
 | **Upstream & Memory** | **[Business Memory](skills/business-memory/SKILL.md)** (`business-memory`) | Maintains a separate domain repository (`00`–`05`) with Macro, Scope, and Initiative Graphs and optional Project Federation. |
 | **Upstream & Memory** | **[Run Upstream](skills/run-upstream/SKILL.md)** (`run-upstream`) | Orchestrates Lean Inception discovery, PBB, MVP sequencing, prototyping, and authorized handoffs. |
 | **Upstream & Memory** | **[PBB Design](skills/pbb-design/SKILL.md)** (`pbb-design`) | Turns initial scope into a `PBB-Contract: 2` Markdown backlog with evidence and decisions by PBI. |

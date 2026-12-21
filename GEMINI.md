@@ -4,6 +4,9 @@ This document references the core skills and supporting documentation for the ha
 
 ## Core Skills
 
+### Help
+@./skills/help/SKILL.md
+
 ### Adversarial QA
 @./skills/adversarial-qa/SKILL.md
 
