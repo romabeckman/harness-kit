@@ -5,7 +5,7 @@ Use the participant's language. Before preparation ask only for missing entry in
 | Label | Update |
 |---|---|
 | [Phase 00 - Preparation] | Confirm scope, memory and projects found. Explain the next verification and ask only for missing setup. |
-| [Phase 01 - Analysis] | State the finding, recommendation, viable alternative and consequence. Ask one question when a technical decision or route choice is open. |
+| [Phase 01 - Analysis] | Use [architecture decisions](architecture-decisions.md) for material gaps and [route comparison](execution-selection.md) for selection. Ask one question per pending decision. |
 | [Phase 02 - Execution] | Confirm the selected route, what will run and when the next result is available. Report observed milestones or changes requiring a decision. |
 | [Phase 03 - Reconciliation] | Report results against acceptance, memory and deployment. State pending items and request a decision only for additional work requiring authority. |
 

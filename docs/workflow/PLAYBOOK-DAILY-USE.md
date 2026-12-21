@@ -259,7 +259,9 @@ Use `hrns qa run` for a new execution, `hrns qa report --run <run-id>` to regene
 
 Supply the change ID or an independent technical scope, the affected checkouts and repository restrictions. Start this invocation separately after upstream handoff. When starting inside a checkout, Bootstrap looks for its Business Memory pointer and asks for missing roots. It can save confirmed links before reporting a pending handoff.
 
-Confirm the suggested route after reviewing its rationale. A clear fix can go straight to TDD. A small integration with unresolved design can use refinement followed by TDD. A coordinated frontend and backend feature can use the complete route if the shared contract or review requires it. On that route, Autonomous Orchestrator owns product state. Use resume to preserve it, and authorize reset explicitly after reviewing the existing state. Authorize deployment and Business Memory sync separately.
+Review the [route comparison](../../skills/run-downstream/templates/execution-selection.md). For a localized fix with existing tests, Direct may offer the fastest verification. Complete adds planning, backlog tracking and independent reviews, which can cost more than the extra assurance warrants. A small integration with unresolved design may benefit from Refined. An API change requiring coordinated frontend and backend acceptance may justify Complete.
+
+Choose an eligible option by name or number, or explicitly delegate the choice. You can select an eligible alternative even when the recommendation differs. On Complete, Autonomous Orchestrator owns product state. Use resume to preserve it, and authorize reset explicitly after reviewing the existing state. Authorize deployment and Business Memory sync separately.
 
 See [SDLC.md](SDLC.md).
 

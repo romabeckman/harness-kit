@@ -63,7 +63,7 @@ AI models suffer from context drift across sessions. HarnessKit treats memory as
 
 ## ⚙️ Run Downstream (`run-downstream`)
 
-`run-downstream` prepares the workspace, verifies the requested scope, and recommends a route with its rationale. The operator confirms the route unless it is already authorized.
+`run-downstream` prepares the workspace and compares all three routes for each independent delivery. It recommends one and explains each option's benefits, risks and relative time and token cost. You choose an eligible route or explicitly delegate the choice. A handoff alone leaves the choice open.
 
 | Route | When to use it | Execution |
 | --- | --- | --- |
@@ -184,7 +184,7 @@ hrns run
 | **Downstream & Memory** | **[Memory Setup](skills/memory-setup/SKILL.md)** (`memory-setup`) | Inspects a repository, proposes its memory structure, and builds it via `project-memory`. |
 | **Downstream & Memory** | **[Scope Refinement](skills/scope-refinement/SKILL.md)** (`scope-refinement`) | 4-phase DDD orchestrator producing Bounded Contexts, Tactical Design, and Given-When-Then scenarios. |
 | **Downstream & Memory** | **[TDD Orchestrator](skills/tdd-orchestrator/SKILL.md)** (`tdd-orchestrator`) | Enforces `RED → GREEN → REFACTOR` and coordinates test-first implementation. |
-| **Downstream & Memory** | **[Run Downstream](skills/run-downstream/SKILL.md)** (`run-downstream`) | Validates intake and workspaces, selects a delivery route, and reconciles evidence. |
+| **Downstream & Memory** | **[Run Downstream](skills/run-downstream/SKILL.md)** (`run-downstream`) | Validates intake and workspaces, guides architecture and route choices, and reconciles evidence. |
 | **Quality Gates** | **[The Grumpy Tech Lead](skills/the-grumpy-tech-lead/SKILL.md)** (`the-grumpy-tech-lead`) | Socratic technical reviewer exposing architectural vulnerabilities and systemic risks. |
 | **Quality Gates** | **[Adversarial QA](skills/adversarial-qa/SKILL.md)** (`adversarial-qa`) | Executes adversarial boundary and security testing, returning structured JSON verdicts. |
 | **Quality Gates** | **[QA Orchestrator](skills/qa-orchestrator/SKILL.md)** (`qa-orchestrator`) | Plans and executes runtime acceptance scenarios via `hrns qa` with evidence reports. |

@@ -11,10 +11,12 @@ flowchart TD
     O --> B
     B --> G{"Eligible handoff or authorized independent scope?"}
     G -->|No| H["Report blocker and keep verified links"]
-    G -->|Yes| A["Confirm architecture and execution route"]
-    A --> D["Direct TDD"]
-    A --> R["Refinement then TDD"]
-    A --> C["Autonomous Orchestrator"]
+    G -->|Yes| A["Resolve architecture gaps"]
+    A --> L["Compare risks and recommend a route"]
+    L --> S{"Operator choice or delegated selection"}
+    S --> D["Direct TDD"]
+    S --> R["Refinement then TDD"]
+    S --> C["Autonomous Orchestrator"]
     D --> E["Reconcile delivery evidence"]
     R --> E
     C --> E
@@ -60,8 +62,8 @@ Invoke `/harness-kit:run-downstream` with the change ID or change file for linke
 1. Resolve the Business Memory and relevant project IDs. A checkout can provide a discovery hint through its local cache. Verify the paths and authorization before use.
 2. Configure the local workspace. When links are missing or incomplete, `local-memory` saves and checks both directions if authorized. This setup can finish while the handoff is pending.
 3. For linked work, verify the handoff, reviewed revision and selected PBIs. Report blockers before technical writes. Any switch to independent work requires a separate explicit scope decision.
-4. Review architecture and test evidence from Project Memory. Reuse existing decisions. For a new project, service or module, ask about unresolved technical choices that affect delivery and persist approved decisions through `project-memory` when authorized.
-5. Recommend a route, explain why it fits and confirm the choice when required. Use direct TDD for clear localized changes, refinement followed by TDD for bounded work with technical gaps, and the complete route for coordinated or higher risk work. A frontend and backend that require a coordinated API change are candidates for the complete route.
+4. Reuse approved business decisions and shared constraints. Check each project's architecture, code and tests, then verify shared contracts across projects. New services may need stack and test decisions. Existing modules can inherit conventions and skip the interview. Ask only about unresolved structural choices. Record approved plans through `project-memory` when authorized. Refinement handles tactical design and scenarios.
+5. Compare Direct, Refined and Complete for each independent delivery. Explain the benefits, risks, relative cost and any missing prerequisites. In interactive mode, wait for the operator's choice unless they already chose an eligible route or delegated selection. Preserve the decision with its scope and evidence. On resume, recheck eligibility and reuse a verified choice. Revisit material changes before switching routes.
 6. Reconcile results against acceptance criteria and report any pending evidence. Business Memory sync and deployment each require their own authorization.
 
 Downstream reports progress through Preparation, Analysis, Execution and Reconciliation. For decisions, it explains the recommended option and its consequences. For blocked work, it identifies the affected scope and the next recovery step. See [participant messages](../../skills/run-downstream/templates/participant-messages.md) and [workflow responsibilities](../../skills/shared/workflow-boundaries.md).
