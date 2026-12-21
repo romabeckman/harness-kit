@@ -10,7 +10,10 @@ flowchart TD
     I["Operator requests independent work"] --> B["Validate checkouts and local links"]
     O --> B
     B --> G{"Eligible handoff or authorized independent scope?"}
-    G -->|No| H["Report blocker and keep verified links"]
+    G -->|No| H["Report gaps or blockers"]
+    H -->|Incomplete upstream| J{"Operator decision"}
+    J -->|Accept risks and authorize scope| A
+    J -->|Return to upstream| P["End downstream and show upstream invocation"]
     G -->|Yes| A["Resolve architecture gaps"]
     A --> L["Compare risks and recommend a route"]
     L --> S{"Operator choice or delegated selection"}
@@ -61,7 +64,7 @@ Invoke `/harness-kit:run-downstream` with the change ID or change file for linke
 
 1. Resolve the Business Memory and relevant project IDs. A checkout can provide a discovery hint through its local cache. Verify the paths and authorization before use.
 2. Configure the local workspace. When links are missing or incomplete, `local-memory` saves and checks both directions if authorized. This setup can finish while the handoff is pending.
-3. For linked work, verify the handoff, reviewed revision and selected PBIs. Report blockers before technical writes. Any switch to independent work requires a separate explicit scope decision.
+3. For linked work, verify the handoff, reviewed revision and selected PBIs. If upstream is incomplete, the operator can accept the disclosed risks and authorize a defined scope or return to upstream. See the [incomplete upstream decision](../../skills/run-downstream/references/bootstrap.md#incomplete-upstream-decision).
 4. Reuse approved business decisions and shared constraints. Check each project's architecture, code and tests, then verify shared contracts across projects. New services may need stack and test decisions. Existing modules can inherit conventions and skip the interview. Ask only about unresolved structural choices. Record approved plans through `project-memory` when authorized. Refinement handles tactical design and scenarios.
 5. Compare Direct, Refined and Complete for each independent delivery. Explain the benefits, risks, relative cost and any missing prerequisites. In interactive mode, wait for the operator's choice unless they already chose an eligible route or delegated selection. Preserve the decision with its scope and evidence. On resume, recheck eligibility and reuse a verified choice. Revisit material changes before switching routes.
 6. Reconcile results against acceptance criteria and report any pending evidence. Business Memory sync and deployment each require their own authorization.
