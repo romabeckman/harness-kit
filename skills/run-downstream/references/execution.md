@@ -18,5 +18,11 @@ Follow [TDD completion](../../tdd-orchestrator/SKILL.md) for Direct and Refined.
 
 1. Compare actual tests, reviews and implementation evidence against each acceptance criterion. For an integrated feature, require evidence across projects and the shared integration. Keep missing results pending. Preserve revision and project identity per result.
 2. Verify technical memory from the executor or request an authorized `project-memory` update for independently verified work. Avoid duplicate updates.
-3. For a Business Memory origin, produce a delivery checkpoint through the [sync contract](../../business-memory/references/STATE-RULES.md#sync-and-slice-continuity) only under separate sync authority. Include change, PBI, project, revision, validation and observed deployment status. For independent scope, report technical results.
+3. For a verified Business Memory origin, apply [delivery feedback](#delivery-feedback) on every route, including early exits. For independent scope, report technical results.
 4. Return **Scope**, **Execution and evidence**, **Memory and deployment**, and **Pending actions**. Include the selected route, evidence of any required reviews, partial work, sync status and any session-only decision line.
+
+## Delivery feedback
+
+For each COMPLETED, BLOCKED or FAILED feature, record the outcome in the validated technical state root's `docs/product/DECISIONS.md` even when sync is pending. Reuse matching executor entries. Include feature ID, change ID, applicable PBI IDs, project, revision or local locator, validation evidence or blocker, deployment status and available deployment locator. If local writing is unavailable or unauthorized, return the unsaved entry under **Pending actions**.
+
+Only under separate sync authority, request the [delivery checkpoint](../../business-memory/references/STATE-RULES.md#sync-and-slice-continuity). Mark sync verified only with evidence. Otherwise retain pending status and the next action in the local entry and closeout.

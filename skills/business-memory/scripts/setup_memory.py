@@ -5,10 +5,6 @@ import json
 import subprocess
 from pathlib import Path
 
-from local_memory import initialize
-from workspace_temp import protect
-from memory_graph import publication_lock, publish_indexes, reconcile, require, safe
-
 
 ORIENTATION = {
     'AGENTS.md': """# Business memory
@@ -49,8 +45,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root', type=Path)
     args = parser.parse_args()
-    result = {'created': [], 'indexes': [], 'stage': 'orientation'}
+    result = {'created': [], 'indexes': [], 'stage': 'dependencies'}
     try:
+        from memory_graph import publication_lock, publish_indexes, reconcile, require, safe
+        from workspace_temp import protect
+        from local_memory import initialize
+
+        result['stage'] = 'orientation'
         root = args.root.resolve()
         root.mkdir(exist_ok=True)
         with publication_lock(root):
@@ -72,7 +73,7 @@ def main():
         result['stage'] = 'cache'
         result['cache'] = initialize(root)
         initialize(root, check=True)
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (ImportError, OSError, ValueError, subprocess.CalledProcessError) as error:
         print(json.dumps(dict(result, status='BLOCKED', reason=str(error))))
         return 2
     print(json.dumps(dict(result, status='COMPLETED')))

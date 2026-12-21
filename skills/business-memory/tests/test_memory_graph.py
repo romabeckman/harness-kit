@@ -1728,18 +1728,31 @@ class UpstreamCheckpointTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
         run('setup_memory.py', self.root)
+        args = self.root, 'change:chg-001'
+        candidate = temp.create(*args) / 'candidate.md'
+        candidate.write_bytes(draft.read_bytes())
+        saved = self.root / '00-project-status/changes/chg-001.md'
+        # Simulate a skipped anchor. A rejected creation must remain recoverable.
+        failed = subprocess.run([sys.executable, '-B', scripts / 'initiative_memory.py',
+                                 'create-bootstrap', *args, '--candidate', candidate],
+                                text=True, capture_output=True)
+        self.assertEqual(failed.returncode, 2, failed.stdout + failed.stderr)
+        self.assertIn('Unresolved edge', json.loads(failed.stdout)['reason'])
+        self.assertFalse(saved.exists())
+        self.assertEqual(candidate.read_bytes(), draft.read_bytes())
+        self.assertEqual(m.reconcile(self.root), ([], []))
         anchor = self.record('01-business/capabilities/checkout.md', {
             'id': 'capability:checkout', 'type': 'capability', 'scopes': ['checkout'],
             'routing': {'checkout': {'read': 'must'}}})
         anchor.write_text(anchor.read_text().replace('Example.', 'Planned simplified checkout.'), encoding='utf8')
         run('memory_graph.py', self.root, '--write')
         run('memory_graph.py', self.root, '--check')
-        args = self.root, 'change:chg-001'
-        candidate = temp.create(*args) / 'candidate.md'
-        candidate.write_bytes(draft.read_bytes())
         for operation in ('prepare-bootstrap', 'create-bootstrap'):
             run('initiative_memory.py', operation, *args, '--candidate', candidate)
-        saved = self.root / '00-project-status/changes/chg-001.md'
+        self.assertFalse(candidate.parent.exists())
+        verified = saved.read_bytes()
+        run('setup_memory.py', self.root)
+        self.assertEqual(saved.read_bytes(), verified)
         self.assertEqual(m.read_record(self.root, saved)['upstream']['milestone'], 'M00')
         self.assertEqual(m.reconcile(self.root), ([], []))
 
@@ -1846,10 +1859,10 @@ class UpstreamCheckpointTests(unittest.TestCase):
         args = self.root, 'change:chg-001', 'checkout-fast'
         script = Path(__file__).parents[1] / 'scripts/business_design.py'
 
-        def invoke(command, *options):
+        def invoke(command, *options, code=0):
             process = subprocess.run([sys.executable, '-B', script, command, *args, *options],
                                      capture_output=True, text=True)
-            self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
+            self.assertEqual(process.returncode, code, process.stdout + process.stderr)
             self.assertNotIn('cleanupPending', json.loads(process.stdout))
             return json.loads(process.stdout)
 
@@ -1870,11 +1883,18 @@ class UpstreamCheckpointTests(unittest.TestCase):
         link = Path(os.path.relpath(pbb, folder)).as_posix()
         self.assertEqual(prepared['backlink'], link)
         self.assertEqual(Path(prepared['destination']), folder)
-        (folder / 'README.md').write_text(f'Behavior: static\n[PBB]({link})\n[View](index.html)\n## Structural Specification\nScreen')
         candidate = operation / 'candidate.md'
         content = change.read_text(encoding='utf8').replace('Checkpoint revision: 8', 'Checkpoint revision: 9')
         locator = folder.relative_to(self.root).as_posix() + '/README.md'
         candidate.write_text(content.replace('- Consolidation:', f'- Prototype: {locator} (high, static, pending_review)\n- Consolidation:'), encoding='utf8')
+        tracked = (change, pbb, self.root / '00-project-status/.graph.json',
+                   operation / 'reservation.json', candidate, folder / 'index.html')
+        before = {path: path.read_bytes() for path in tracked}
+        failed = invoke('finalize-prototype', '--work', operation, code=2)
+        self.assertEqual(failed['status'], 'BLOCKED')
+        self.assertIn('README.md', failed['reason'])
+        self.assertEqual(before, {path: path.read_bytes() for path in tracked})
+        (folder / 'README.md').write_text(f'Behavior: static\n[PBB]({link})\n[View](index.html)\n## Structural Specification\nScreen')
         invoke('finalize-prototype', '--work', operation)
         self.assertFalse((self.root / '.temp').exists())
         self.assertIn(locator, pbb.read_text())
@@ -2873,7 +2893,8 @@ class UpstreamCheckpointTests(unittest.TestCase):
                       'ready_for_refinement', 'handoff_stale', 'Import only Selected PBIs',
                       'Exclude Deferred PBIs', 'origin change ID and PBI IDs',
                       'Do not copy or mirror `UPSTREAM CHECKPOINT`')),
-            (execution, ('## Reconciliation', '#sync-and-slice-continuity', 'separate sync authority')),
+            (execution, ('## Reconciliation', '#sync-and-slice-continuity', 'separate sync authority',
+                         'docs/product/DECISIONS.md', 'COMPLETED', 'BLOCKED', 'FAILED', 'pending')),
         ):
             for needle in required:
                 self.assertIn(needle, text_)
