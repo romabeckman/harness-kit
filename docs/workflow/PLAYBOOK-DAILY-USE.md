@@ -17,6 +17,18 @@ For interactive use, enter these commands in your AI coding tool with the Harnes
 - Choose an agent whose ownership matches the work.
 - Define applicable checks before starting. Require executed evidence for implementation and runtime claims; distinguish documentation checks, inspected source, and unverified behavior.
 
+## Where to start for a new or existing project
+
+Choose the entry point based on whether you need product discovery or project-level technical context. `Project Memory` is maintained inside each software project. `Business Memory` stores product and domain knowledge separately. `run-upstream` coordinates Business Memory, so it is the entry point for structuring product intent and an initiative.
+
+| Situation | Start with | Then |
+| --- | --- | --- |
+| New product or project with no existing services or meaningful repository context | `run-upstream` directly | Let its Bootstrap create or connect the Business Memory initiative, then continue product discovery. `memory-setup` can wait until a repository has technical structure to document. |
+| Existing product with independent services whose project memory is missing, partial, or no longer reliable | `memory-setup` once in each independent project root | After initializing or reconciling technical context, invoke `run-upstream` once for the product or change you want to structure. |
+| Existing product whose service project memories are already usable | `run-upstream` directly | Bootstrap retrieves or resumes the Business Memory initiative and can consult project context when needed. |
+
+Do not invoke `business-memory` as a substitute for the upstream workflow. It is the persistence and retrieval capability that `run-upstream` coordinates. Do not run `memory-setup` once for the whole multi-service product unless those services share one project root and one project boundary.
+
 ## Decision guide
 
 | Need | Skill | Primary agent |
@@ -45,7 +57,9 @@ For interactive use, enter these commands in your AI coding tool with the Harnes
 | Compare harness runs | `harness-evaluator` | `meta-harness-agent` |
 | Propose a skill improvement | `meta-harness` | `meta-harness-agent` |
 
-## Flow 1: initialize project memory
+## Flow 1: initialize project memory when needed
+
+Use this flow when an existing software project needs its technical memory initialized or repaired. For an empty new product, skip this flow and start with `run-upstream` in Flow 2.0. For multiple independent service repositories, run `memory-setup` separately from each project root before starting the product-level upstream workflow.
 
 ![Project Memory layers and Dream memory consolidation process](../assets/project-memory-dream-banner.png)
 
@@ -107,7 +121,9 @@ Use this flow for complex scenarios where business intent, domain boundaries, in
 /harness-kit:run-upstream
 ```
 
-For multi-session product discovery, Lean Inception vision/MVP sequencing, PBB, and prototyping backed by persistent [`business-memory`](LONG-TERM-MEMORY.md#2-business-memory-business-memory--upstream-domain-truth), start with `run-upstream`. It orchestrates phases `00` (Bootstrap) through `09` (Handoff), persisting resumable progress in `00-project-status/changes/<change-id>.md` (`## UPSTREAM CHECKPOINT`), delegating backlog construction to `pbb-design` and prototyping to `ui-prototype`, and recording the handoff and its authorized destination. The operator explicitly starts the next workflow. See [SHORT-TERM-MEMORY.md](SHORT-TERM-MEMORY.md) for Business Design and Scope Refinement artifacts.
+For multi-session product discovery, Lean Inception vision/MVP sequencing, PBB, and prototyping backed by persistent [`business-memory`](LONG-TERM-MEMORY.md#2-business-memory-business-memory--upstream-domain-truth), start with `run-upstream`. This is the product-level entry point for both new and existing products. Its Bootstrap creates or connects the Business Memory initiative, then it orchestrates phases `00` (Bootstrap) through `09` (Handoff), persists resumable progress in `00-project-status/changes/<change-id>.md` (`## UPSTREAM CHECKPOINT`), delegates backlog construction to `pbb-design` and prototyping to `ui-prototype`, and records the handoff and its authorized destination. The operator explicitly starts the next workflow. See [SHORT-TERM-MEMORY.md](SHORT-TERM-MEMORY.md) for Business Design and Scope Refinement artifacts.
+
+For an existing product with multiple independent services, initialize or reconcile Project Memory in each service first when its technical context is missing or stale. Then invoke `run-upstream` once for the product or initiative. When Project Memory is already usable, start `run-upstream` directly. `business-memory` is coordinated by `run-upstream`; invoke it directly only for a specific retrieve, setup, consolidation, or sync operation rather than to facilitate product discovery.
 
 In an interactive interview, the phase appears at the start of each question or evidence request. For example, `[Phase 01 - Discovery] Can you share a recent example of when this problem occurred?`
 
