@@ -932,7 +932,7 @@ def read_record(root, path, snapshot=None, *, content=None):
     return out
 
 
-def scan_domain(root, snapshot=None, *, skip_backlogs=False, deletion_journal=None):
+def _validated_domain(root, snapshot=None, *, skip_backlogs=False, deletion_journal=None):
     root = root.resolve()
     records = {}
     prototype_paths = set()
@@ -961,18 +961,19 @@ def scan_domain(root, snapshot=None, *, skip_backlogs=False, deletion_journal=No
         if not p.exists():
             continue
         require(p.is_dir(), f'Not a directory: {area}')
+        markdown = []
         for item in sorted(p.rglob('*')):
             if deletion_journal in item.parents or item == deletion_journal:
                 continue
+            if item.match('*.md'):
+                markdown.append(item)
             if item.is_file():
                 require(item.name.lower() not in PROHIBITED_UPSTREAM_FILES,
                         f'Prohibited standalone upstream/canvas file in domain repository: {item.relative_to(root).as_posix()}')
             elif item.is_dir():
                 require(item.name.lower() != 'upstream',
                         f'Prohibited standalone upstream directory in domain repository: {item.relative_to(root).as_posix()}')
-        for file in sorted(p.rglob('*.md')):
-            if deletion_journal in file.parents:
-                continue
+        for file in markdown:
             if skip_backlogs and any(file.is_relative_to(root / base) for base in (BACKLOG_ROOT, LEGACY_BACKLOG_ROOT)):
                 continue
             r = read_record(root, file, snapshot)
@@ -1000,11 +1001,23 @@ def scan_domain(root, snapshot=None, *, skip_backlogs=False, deletion_journal=No
         for scope in r.get('routing', {}):
             require(scope in scopes, f"Unknown routing scope: {r['id']} -> {scope}")
     all_edges.sort(key=lambda e: (e['source'], e['relation'], e['target']))
+    return records, all_edges, scopes, prototype_paths
 
+
+def _routing_graphs(records, all_edges, scopes, selected=()):
+    # Catalog and unscoped change queries need every micro graph.
     macro = build_macro_graph(records, all_edges, scopes)
     result = {'.graph.json': macro}
     for route in macro['scopes']:
-        result[route['graph']] = build_scope_graph(records, all_edges, route['id'])
+        if not selected or route['id'] in selected:
+            result[route['graph']] = build_scope_graph(records, all_edges, route['id'])
+    return result
+
+
+def scan_domain(root, snapshot=None, *, skip_backlogs=False, deletion_journal=None):
+    records, edges, scopes, prototype_paths = _validated_domain(
+        root, snapshot, skip_backlogs=skip_backlogs, deletion_journal=deletion_journal)
+    result = _routing_graphs(records, edges, scopes)
     result[INITIATIVE_INDEX] = build_initiative_graph(records, prototype_paths)
     return records, result, find_orphan_prototypes(records, prototype_paths)
 
@@ -1047,8 +1060,16 @@ def history_response(plan, records, previous):
     }
 
 
+def _retrieval_context(root, requested_scopes, change_id=None):
+    records, edges, scopes, _ = _validated_domain(root, skip_backlogs=True)
+    selected = set(requested_scopes)
+    if change_id:
+        selected.update(records.get(change_id, {}).get('scopes', ()))
+    return records, _routing_graphs(records, edges, scopes, selected)
+
+
 def retrieve_plan(root, requested_scopes=(), expectations=(), *, history=False, history_only=None):
-    records, graphs = compile_domain(root, skip_backlogs=True)
+    records, graphs = _retrieval_context(root, requested_scopes)
     verify_expected_revisions(records, expectations)
     plan = retrieve_plan_from_compiled(records, graphs, requested_scopes, history=history or history_only is not None)
     return history_response(plan, records, history_only)
@@ -1060,7 +1081,7 @@ def find_plan(root, terms):
 
 
 def change_plan(root, change_id, requested_scopes=(), expectations=(), *, history=False, history_only=None):
-    records, graphs = compile_domain(root, skip_backlogs=True)
+    records, graphs = _retrieval_context(root, requested_scopes, change_id)
     verify_expected_revisions(records, expectations)
     plan = change_plan_from_compiled(records, graphs, change_id, requested_scopes, history=history or history_only is not None)
     return history_response(plan, records, history_only)

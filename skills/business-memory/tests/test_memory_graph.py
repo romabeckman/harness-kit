@@ -58,6 +58,39 @@ class GraphTests(unittest.TestCase):
         edges = self.default_change_edges() if edges is None else edges
         return self.record('00-project-status/changes/refund.md', {'id':'change:refund','type':'change','scopes':['payment'],'state':state,'blocked':False,'projects':projects or [],'edges':edges}, ('OBJECTIVE','CURRENT STATE','TRACEABILITY','DELIVERY PROGRESS','NEXT ACTION','BLOCKERS','EVIDENCE','HISTORY'))
 
+    def test_retrieval_builds_only_required_scope_indexes(self):
+        self.rule()
+        self.change()
+        self.record('01-business/rules/stock.md', {
+            'id': 'rule:stock', 'type': 'rule', 'scopes': ['inventory']})
+        records, graphs = m.compile_domain(self.root, skip_backlogs=True)
+        for scopes, change, expected in [
+            (['payment'], None, {'payment'}),
+            ([], 'change:refund', {'payment'}),
+            (['inventory'], 'change:refund', {'inventory', 'payment'}),
+            ([], None, {'inventory', 'payment', 'order'}),
+        ]:
+            with self.subTest(scopes=scopes, change=change), patch.object(
+                    m, 'build_scope_graph', wraps=m.build_scope_graph) as build_scope:
+                if change:
+                    packet = m.change_plan(self.root, change, scopes)
+                    reference = m.change_plan_from_compiled(records, graphs, change, scopes)
+                else:
+                    packet = m.retrieve_plan(self.root, scopes)
+                    reference = m.retrieve_plan_from_compiled(records, graphs, scopes)
+                self.assertEqual(packet, m.history_response(reference, records, None))
+                self.assertCountEqual([call.args[2] for call in build_scope.call_args_list], expected)
+
+    def test_scoped_retrieval_revalidates_external_changes_outside_scope(self):
+        self.rule()
+        self.change()
+        m.change_plan(self.root, 'change:refund')
+        self.record('01-business/rules/stock.md', {
+            'id': 'rule:stock', 'type': 'rule', 'scopes': ['inventory'],
+            'edges': [{'target': 'rule:missing', 'relation': 'implements'}]})
+        with self.assertRaisesRegex(ValueError, 'Unresolved edge'):
+            m.change_plan(self.root, 'change:refund')
+
     def test_troubleshooting_cases_do_not_change_domain_indexes_or_retrieval(self):
         self.rule()
         indexes = m.build(self.root)
@@ -1488,6 +1521,9 @@ class UpstreamCheckpointTests(unittest.TestCase):
         expected_files = {
             'SKILL.md',
             'references/discovery.md',
+            'references/integrated.md',
+            'references/interactive.md',
+            'tests/bootstrap-dialogue.md',
             'references/execution-modes.md',
             'references/lifecycle.md',
             'references/phase-contract.md',
@@ -1520,6 +1556,24 @@ class UpstreamCheckpointTests(unittest.TestCase):
                     continue
                 resolved = (doc.parent / target).resolve()
                 self.assertTrue(resolved.is_file(), f'{rel}: broken relative link -> {target}')
+
+    def test_orchestrator_routing_and_gate_order(self):
+        skills = Path(__file__).parents[2]
+        def ordered(path, *markers):
+            content = (skills / path).read_text(encoding='utf-8')
+            positions = [content.index(marker) for marker in markers]
+            self.assertEqual(positions, sorted(positions), path)
+
+        ordered('run-upstream/SKILL.md', 'Guardrails for every route', 'Route before bootstrap',
+                'Isolated.', 'references/integrated.md', '00-bootstrap.md#session-entry',
+                'references/interactive.md')
+        ordered('run-upstream/references/integrated.md', '1. Request the', '2. Execute 01-08',
+                '3. Identify outcomes', '4. Set proposed phase status', 'milestone-contract.md',
+                '5. After semantic confirmation', '#progressive-pbb-canvas',
+                '#terminal-handoff', '#autonomous-continuation')
+        ordered('run-downstream/SKILL.md', 'references/bootstrap.md', 'references/architecture.md',
+                'references/selection.md', '#analysis-handback', 'references/execution.md)',
+                'references/execution.md#reconciliation')
 
     def test_initiative_index_uses_only_persisted_prototype_attachments(self):
         self.checkout_domain()
@@ -2893,7 +2947,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
                       'ready_for_refinement', 'handoff_stale', 'Import only Selected PBIs',
                       'Exclude Deferred PBIs', 'origin change ID and PBI IDs',
                       'Do not copy or mirror `UPSTREAM CHECKPOINT`')),
-            (execution, ('## Reconciliation', '#sync-and-slice-continuity', 'separate sync authority',
+            (execution, ('## Reconciliation', '#sync-and-slice-continuity', 'separate delivery sync authority',
                          'docs/product/DECISIONS.md', 'COMPLETED', 'BLOCKED', 'FAILED', 'pending')),
         ):
             for needle in required:
