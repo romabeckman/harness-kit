@@ -26,6 +26,7 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 
 | Skill | Use when | Primary output |
 | --- | --- | --- |
+| `help` | Get practical guidance on installation, project workflows, or skill selection | Steps and links to the relevant README or workflow guide |
 | `memory-setup` | Initialize project memory or complete a partial setup | Macro proposal and validated project memory after approval, or in one run in autonomous mode |
 | `business-memory` | Maintain persistent upstream business-domain memory across products | Canonical domain records (`00`–`05`), the `UPSTREAM CHECKPOINT`, and Macro, Scope, and Initiative Graphs |
 | `project-memory` | Create, update, or consolidate evidence-backed project documentation | Canonical ADRs/features, navigation, digest, and routing graph; targeted root README edits |
@@ -37,8 +38,11 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 
 | Skill | Use when | Primary output |
 | --- | --- | --- |
-| `run-upstream` | Orchestrate collaborative, resumable upstream discovery, Lean Inception vision/MVP sequencing, PBB, and prototyping | Progressive updates in `business-memory` (`00-project-status/changes/<id>.md` `UPSTREAM CHECKPOINT` and `01`–`05`), Business Design backlogs and prototypes under `03-product/design/`, and authorized handoffs |
-| `run-downstream` | Drive a backlog through planning, implementation, review, memory, and authorized deployment | Product state under `docs/product/` |
+| `run-upstream` | Orchestrate collaborative, resumable upstream discovery, Lean Inception vision/MVP sequencing, PBB, and prototyping | Progressive updates in `business-memory` (`00-project-status/changes/<id>.md` `UPSTREAM CHECKPOINT` and `01`–`05`), published backlogs under `00-project-status/pbb/` and prototypes under `03-product/design/prototypes/`, and authorized handoffs |
+| `run-downstream` | Validate technical intake and workspace, choose a delivery route, and reconcile evidence | Confirmed route and delivery evidence |
+| `autonomous-orchestrator` | Execute the complete delivery route with persisted phases and review gates | Product state under `docs/product/` |
+| `local-memory` (internal) | Called by orchestrators and other skills to resolve and save authorized checkout links | Local `.local-memory.toml` files |
+| `troubleshooting` (internal) | Called by orchestrators and other skills to look up or record diagnostics for shared failures | Applicable checks and reusable diagnostic records |
 | `ui-prototype` | Try a feature before implementation, or analyze a supplied mockup | Static, scripted, or explicitly functional local prototype, or a structural frontend specification |
 | `read-ui-prototype` | Use the existing read-only entry point for supplied screens or frames | Semantic UI specification for `developer-frontend` |
 
@@ -83,7 +87,7 @@ Runtime acceptance QA requires runner readiness, a command preview, and explicit
 - `business-memory` owns persistent upstream domain knowledge (`01`–`05`) and `change` continuity (`00-project-status/changes/`). `run-upstream` orchestrates collaborative discovery through those canonical records without creating standalone upstream state folders or files.
 - `pbb-design` defines business scope without designing architecture. Pass validated decisions, provisional assumptions, and open questions explicitly into technical refinement.
 - `scope-refinement` owns specification documents created during its four DDD phases.
-- `run-downstream` owns product state and delegates technical work.
+- `run-downstream` coordinates technical delivery. `autonomous-orchestrator` owns product state on the complete route.
 - `harness-tracer`, `harness-evaluator`, and `meta-harness` own traces and skill evaluation history. `project-dreaming` owns proposals in `docs/harness-history/learning/`; `dream-evaluator` records evaluations and publication outcomes there. `tdd-orchestrator` reads published guidance from the routed feature and `project-memory` owns its canonical publication.
 - Human approval is required before a meta-harness candidate replaces an active skill.
 

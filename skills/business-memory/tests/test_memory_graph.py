@@ -1581,6 +1581,37 @@ class UpstreamCheckpointTests(unittest.TestCase):
             commit('pbi', {'description':'Incomplete'}, '04')
         self.assertEqual(packet, im.retrieve(*args))
 
+    def test_interview_survives_resume_and_question_retirement(self):
+        import initiative_memory as im
+        self.checkout_domain()
+        change = self.write_upstream_change()
+        args = self.root, 'change:chg-001'
+        question = 'Who requests a refund?'
+        asked = f'| Q01 | 01 | asked | {question} | - | - |'
+        planned = '| Q02 | 01 | planned | Which card? | - | - |'
+        table = ('## INTERVIEW\n| ID | Phase | Status | Question | Answer or pending detail | Source |\n'
+                 '| --- | --- | --- | --- | --- | --- |\n' + asked + '\n' + planned + '\n\n')
+        draft = change.read_text(encoding='utf8').replace('Checkpoint revision: 7', 'Checkpoint revision: 8')
+        draft = draft.replace('## NEXT ACTION', table + '## NEXT ACTION')
+        delta = dict(phase='01', status='BLOCKED', changes=[], evidence=[], artifacts=[],
+                     affected_ids=[], gaps=['Requester'], question=question, next_action='Resolve Q01')
+        im.publish(*args, draft, delta, im.retrieve(*args)['fingerprint'])
+        resumed = im.retrieve(*args)
+        saved = change.read_text(encoding='utf8')
+        self.assertIn(table, saved)
+        answer = '| Q01 | 01 | answered | Who requests a refund? | Buyer | decision:buyer |'
+        draft = saved.replace('Checkpoint revision: 8', 'Checkpoint revision: 9')
+        draft = draft.replace(asked, answer).replace(planned, '| Q03 | 01 | planned | When? | - | - |')
+        decision = dict(id='decision:buyer', kind='decision', authority='human', refs=[],
+                        content=dict(answer='Buyer', retired='Q02: card payments excluded'))
+        delta.update(changes=[decision], status='COMPLETED', gaps=[], question=None, next_action='Ask Q03')
+        im.publish(*args, draft, delta, resumed['fingerprint'])
+        saved = change.read_text(encoding='utf8')
+        self.assertIn(answer, saved)
+        self.assertNotIn(planned, saved)
+        self.assertIn('Q03', saved)
+        self.assertIn(question, json.dumps(im.retrieve(*args)['history']))
+
     def test_initiative_head_revision_independent_of_checkpoint(self):
         import initiative_memory as im
         self.checkout_domain()
@@ -1679,6 +1710,225 @@ class UpstreamCheckpointTests(unittest.TestCase):
         entry.write_text('{}')
         with self.assertRaisesRegex(ValueError, 'initiative'):
             m.reconcile(self.root)
+
+    def test_fresh_bootstrap_with_one_planned_capability(self):
+        import workspace_temp as temp
+        scripts = Path(__file__).parents[1] / 'scripts'
+        checkpoint = self.checkpoint_block(
+            {'Current phase': 'bootstrap', 'Latest milestone': 'M00'},
+            dict.fromkeys(m.UPSTREAM_PHASES, 'pending'))
+        draft = self.write_upstream_change(
+            checkpoint=checkpoint, history='- M00: initial scope.',
+            edges=[{'target': 'capability:checkout', 'relation': 'evolves'}])
+        self.root = self.root / 'memory'
+
+        def run(script, *args):
+            result = subprocess.run([sys.executable, '-B', scripts / script, *args],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        run('setup_memory.py', self.root)
+        args = self.root, 'change:chg-001'
+        candidate = temp.create(*args) / 'candidate.md'
+        candidate.write_bytes(draft.read_bytes())
+        saved = self.root / '00-project-status/changes/chg-001.md'
+        # Simulate a skipped anchor. A rejected creation must remain recoverable.
+        failed = subprocess.run([sys.executable, '-B', scripts / 'initiative_memory.py',
+                                 'create-bootstrap', *args, '--candidate', candidate],
+                                text=True, capture_output=True)
+        self.assertEqual(failed.returncode, 2, failed.stdout + failed.stderr)
+        self.assertIn('Unresolved edge', json.loads(failed.stdout)['reason'])
+        self.assertFalse(saved.exists())
+        self.assertEqual(candidate.read_bytes(), draft.read_bytes())
+        self.assertEqual(m.reconcile(self.root), ([], []))
+        anchor = self.record('01-business/capabilities/checkout.md', {
+            'id': 'capability:checkout', 'type': 'capability', 'scopes': ['checkout'],
+            'routing': {'checkout': {'read': 'must'}}})
+        anchor.write_text(anchor.read_text().replace('Example.', 'Planned simplified checkout.'), encoding='utf8')
+        run('memory_graph.py', self.root, '--write')
+        run('memory_graph.py', self.root, '--check')
+        for operation in ('prepare-bootstrap', 'create-bootstrap'):
+            run('initiative_memory.py', operation, *args, '--candidate', candidate)
+        self.assertFalse(candidate.parent.exists())
+        verified = saved.read_bytes()
+        run('setup_memory.py', self.root)
+        self.assertEqual(saved.read_bytes(), verified)
+        self.assertEqual(m.read_record(self.root, saved)['upstream']['milestone'], 'M00')
+        self.assertEqual(m.reconcile(self.root), ([], []))
+
+    def test_managed_bootstrap_and_semantic_cleanup(self):
+        import initiative_memory as im
+        import workspace_temp as temp
+        self.checkout_domain()
+        phases = dict.fromkeys(m.UPSTREAM_PHASES, 'pending')
+        checkpoint = self.checkpoint_block({'Current phase': 'bootstrap', 'Latest milestone': 'M00'}, phases)
+        change = self.write_upstream_change(checkpoint=checkpoint)
+        draft = change.read_bytes()
+        change.unlink()
+        args = self.root, 'change:chg-001'
+        script = Path(__file__).parents[1] / 'scripts/initiative_memory.py'
+
+        def run(operation, candidate, *options, code=0):
+            result = subprocess.run([sys.executable, '-B', script, operation, *args, '--candidate', candidate, *options],
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+            return json.loads(result.stdout)
+
+        candidate = temp.create(*args) / 'candidate.md'
+        candidate.write_bytes(draft)
+        run('prepare-bootstrap', candidate)
+        self.assertTrue(candidate.exists())
+        run('create-bootstrap', candidate)
+        self.assertFalse(candidate.parent.exists())
+        token = im.retrieve(*args)['fingerprint']
+        candidate = temp.create(*args) / 'candidate.md'
+        candidate.write_text(change.read_text(encoding='utf8').replace('revision: 7', 'revision: 8'), encoding='utf8')
+        delta = candidate.parent / 'delta.json'
+        delta.write_text(json.dumps(dict(phase='01', status='COMPLETED', changes=[dict(
+            id='Q01', kind='decision', authority='user', refs=[], content={'answer':'7 days'})],
+            evidence=[], artifacts=[], affected_ids=['Q01'], gaps=[], question=None, next_action=None)))
+        run('publish', candidate, '--delta', delta, '--expect', 'stale', code=2)
+        self.assertTrue(delta.exists())
+        run('publish', candidate, '--delta', delta, '--expect', token)
+        self.assertFalse((self.root / '.temp').exists())
+        self.assertEqual(im.retrieve(*args)['records'][0]['content']['answer'], '7 days')
+
+    def test_early_prototype_preserves_discovery(self):
+        import initiative_memory as im
+        previous = dict(current_phase='discovery', milestone='M01', phases={'discovery':'awaiting_review'})
+        im.preserve_active_phase(previous, dict(previous, prototype='pending_review'))
+        with self.assertRaisesRegex(ValueError, 'Preserve active phase'):
+            im.preserve_active_phase(previous, dict(previous, current_phase='prototyping', milestone='M07'))
+
+    def test_prototype_preparation_guards(self):
+        import business_design as design
+        import workspace_temp as temp
+        import handoff
+        self.checkout_domain()
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+        }))
+        args = self.root, 'change:chg-001'
+        with self.assertRaises(ValueError):
+            design.prepare(*args, 'missing', 'demo', 'static', None)
+        self.assertFalse((self.root / '.temp').exists())
+        with self.assertRaises(ValueError):
+            design.prepare(*args, 'none', 'demo', 'functional', None)
+        work = temp.create(*args)
+        temp.cancel(*args, work)
+        self.assertFalse(work.exists())
+        result = design.prepare(*args, 'none', 'demo', 'static', None)
+        with self.assertRaises(ValueError):
+            temp.cancel(*args, Path(result['work']))
+        folder = Path(result['destination'])
+        (folder / 'index.html').write_text('<script>alert(1)</script>')
+        (folder / 'README.md').write_text('Behavior: static\n## Structural Specification\nExample')
+        with self.assertRaisesRegex(ValueError, 'Static'):
+            design.check_behavior(design.files(folder), 'static')
+        packet = handoff.assess(self.root, m.read_record(self.root, change), [])
+        self.assertFalse(packet['handoff_eligible'])
+        self.assertFalse(packet['development_authorized'])
+        self.assertTrue(packet['blockers'])
+
+    def test_owned_temp_cleanup_and_recovery(self):
+        import workspace_temp as temp
+        args = self.root, 'change:chg-001'
+        first = temp.create(*args)
+        other = temp.create(*args)
+        candidate = first / 'candidate.md'
+        candidate.write_bytes(b'old')
+        self.assertEqual(m.build(self.root)['.graph.json']['version'], 1)
+        with self.assertRaises(ValueError):
+            temp.cleanup(*args, first)
+        receipt = temp.capture(*args, [candidate])
+        candidate.write_bytes(b'new')
+        self.assertIn('cleanupPending', temp.finish(*args, receipt))
+        self.assertEqual(candidate.read_bytes(), b'new')
+        candidate.write_bytes(b'old')
+        temp.cleanup(*args, first)
+        self.assertFalse(first.exists())
+        self.assertTrue(other.exists())
+        with self.assertRaises(ValueError):
+            temp.capture(self.root, 'change:other', [other / 'candidate.md'])
+
+    def test_managed_publication_and_direct_pbb_registration(self):
+        import business_design as design
+        import workspace_temp as temp
+        self.checkout_domain()
+        change = self.write_upstream_change()
+        args = self.root, 'change:chg-001', 'checkout-fast'
+        script = Path(__file__).parents[1] / 'scripts/business_design.py'
+
+        def invoke(command, *options, code=0):
+            process = subprocess.run([sys.executable, '-B', script, command, *args, *options],
+                                     capture_output=True, text=True)
+            self.assertEqual(process.returncode, code, process.stdout + process.stderr)
+            self.assertNotIn('cleanupPending', json.loads(process.stdout))
+            return json.loads(process.stdout)
+
+        operation = temp.create(*args[:2])
+        package = operation / 'package'
+        package.mkdir()
+        (package / 'PBB.md').write_text('# Checkout\nPBB-Contract: 2\n')
+        content = change.read_text(encoding='utf8').replace('docs/pbb/', '00-project-status/pbb/chg-001/')
+        candidate = operation / 'candidate.md'
+        candidate.write_text(content.replace('Checkpoint revision: 7', 'Checkpoint revision: 8'), encoding='utf8')
+        invoke('publish', '--work', package, '--candidate', candidate, '--expect', design.snapshot(*args))
+        self.assertFalse(operation.exists())
+        prepared = invoke('prepare-prototype', '--variant', 'preview', '--behavior', 'static')
+        operation = Path(prepared['work'])
+        folder = self.root / '03-product/design/prototypes/chg-001/preview'
+        pbb = self.root / '00-project-status/pbb/chg-001/checkout-fast/PBB.md'
+        (folder / 'index.html').write_text('<main>Test</main>')
+        link = Path(os.path.relpath(pbb, folder)).as_posix()
+        self.assertEqual(prepared['backlink'], link)
+        self.assertEqual(Path(prepared['destination']), folder)
+        candidate = operation / 'candidate.md'
+        content = change.read_text(encoding='utf8').replace('Checkpoint revision: 8', 'Checkpoint revision: 9')
+        locator = folder.relative_to(self.root).as_posix() + '/README.md'
+        candidate.write_text(content.replace('- Consolidation:', f'- Prototype: {locator} (high, static, pending_review)\n- Consolidation:'), encoding='utf8')
+        tracked = (change, pbb, self.root / '00-project-status/.graph.json',
+                   operation / 'reservation.json', candidate, folder / 'index.html')
+        before = {path: path.read_bytes() for path in tracked}
+        failed = invoke('finalize-prototype', '--work', operation, code=2)
+        self.assertEqual(failed['status'], 'BLOCKED')
+        self.assertIn('README.md', failed['reason'])
+        self.assertEqual(before, {path: path.read_bytes() for path in tracked})
+        (folder / 'README.md').write_text(f'Behavior: static\n[PBB]({link})\n[View](index.html)\n## Structural Specification\nScreen')
+        invoke('finalize-prototype', '--work', operation)
+        self.assertFalse((self.root / '.temp').exists())
+        self.assertIn(locator, pbb.read_text())
+        self.assertIn(locator, (self.root / '00-project-status/.graph.json').read_text())
+        self.assertEqual(m.reconcile(self.root), ([], []))
+
+    def test_register_direct_prototype(self):
+        import business_design as design
+        import workspace_temp as temp
+        self.checkout_domain()
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+        }))
+        args = self.root, 'change:chg-001', 'none'
+        operation = temp.create(*args[:2])
+        variant = design.reserve(*args, operation, 'example')
+        with self.assertRaises((ValueError, FileExistsError)):
+            design.reserve(*args, operation, 'example')
+        (variant / 'README.md').write_text('[Open](index.html)\n## Structural Specification\nScreens')
+        candidate = operation / 'candidate.md'
+        content = change.read_text(encoding='utf8').replace('Checkpoint revision: 7', 'Checkpoint revision: 8')
+        content = content.replace('- Consolidation:', '- Prototype: 03-product/design/prototypes/chg-001/example/README.md (high, static, pending_review)\n- Consolidation:')
+        candidate.write_text(content.replace('docs/pbb/checkout-fast/PBB.md', '01-business/capabilities/checkout.md'), encoding='utf8')
+        with self.assertRaises(ValueError):
+            design.register(*args, candidate, design.snapshot(*args))
+        (variant / 'index.html').write_text('<main>Ready</main>')
+        token = design.snapshot(*args)
+        (variant / 'index.html').write_text('<main>Changed</main>')
+        with self.assertRaises(ValueError):
+            design.register(*args, candidate, token)
+        design.register(*args, candidate, design.snapshot(*args))
+        design.verify(*args[:2])
+        self.assertTrue((variant / 'index.html').exists())
+        self.assertIn('pending_review', change.read_text())
 
     def test_design_round_trip_conflict_and_recovery(self):
         import business_design as design
@@ -2469,6 +2719,86 @@ class UpstreamCheckpointTests(unittest.TestCase):
             'Prototyping': ('skipped', 'No UI change'), 'Synthesis': 'completed', 'Handoff': 'completed',
         }, extra_bullets=extra)
 
+    def test_handoff_preflight_checks_selection_and_prototype(self):
+        import handoff
+        prototype = '03-product/design/prototypes/chg-001/preview/README.md'
+        readme = self.root / prototype
+        readme.parent.mkdir(parents=True)
+        readme.write_text('[Play](index.html)', encoding='utf8')
+        up = {'prototype_detail': {'path': prototype}}
+        sections = {'TRACEABILITY': [f'- Prototype: `{prototype}`']}
+        with self.assertRaisesRegex(ValueError, 'index.html'):
+            handoff.verify_prototype(self.root, up, sections)
+        (readme.parent / 'index.html').write_text('<html></html>', encoding='utf8')
+        handoff.verify_prototype(self.root, up, sections)
+        with self.assertRaisesRegex(ValueError, 'broken link'):
+            handoff.verify_prototype(self.root, up, sections, self.root / 'PBB.md',
+                                     '[Prototype](03-product/design/prototypes/chg-001/README.md)')
+        sections['TRACEABILITY'] = ['- Prototype: `03-product/design/prototypes/chg-001/README.md`']
+        with self.assertRaisesRegex(ValueError, 'TRACEABILITY'):
+            handoff.verify_prototype(self.root, up, sections)
+
+        records = {'PBI01': {'Refinement state': 'ready_for_refinement'},
+                   'PBI02': {'Refinement state': 'needs_clarification'}}
+        up.update(pbb_id='checkout', selected_pbis='all')
+        with self.assertRaisesRegex(ValueError, 'PBI02'):
+            handoff.verify_selection(up, records)
+        up['selected_pbis'] = ['pbb:checkout:PBI01']
+        self.assertEqual(handoff.verify_selection(up, records), up['selected_pbis'])
+        up['selected_pbis'] = ['pbb:other:PBI01']
+        with self.assertRaisesRegex(ValueError, 'other'):
+            handoff.verify_selection(up, records)
+
+    def test_handoff_preflight_rejects_answered_next_action(self):
+        import handoff
+        sections = {'INTERVIEW': ['| Q05 | 09 | answered | Proceed? | Yes | decision:1 |'],
+                    'NEXT ACTION': ['Q05 - Obtain authorization']}
+        with self.assertRaisesRegex(ValueError, 'Q05'):
+            handoff.verify_interview(sections)
+        sections['NEXT ACTION'] = ['Review Q06']
+        handoff.verify_interview(sections)
+
+    def test_local_handoff_cli_validates_selected_package(self):
+        import handoff
+        self.checkout_domain()
+        package = self.root / '00-project-status/pbb/chg-001/checkout-fast'
+        package.mkdir(parents=True)
+        fixture = Path(__file__).parents[2] / 'pbb-design/tests/course.json'
+        import pbb_package
+        document = json.loads(fixture.read_text(encoding='utf8'))
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+            'Artifact availability': 'local_only',
+        }, extra_bullets=['- Selected PBIs: all', '- Handoff target: run-downstream']))
+        for state, code in [('ready_for_refinement', 0), ('needs_clarification', 2)]:
+            item = next(row for row in document['records'] if row['id'] == 'PBI01')
+            item['fields']['Refinement state'] = state
+            (package / 'PBB.md').write_text(pbb_package.render(document, False), encoding='utf8')
+            result = subprocess.run([sys.executable, '-B', handoff.__file__, self.root, change],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+            self.assertIn('pbb:checkout-fast:PBI01', result.stdout)
+
+    def test_local_handoff_freshness_requires_verified_scope(self):
+        self.checkout_domain()
+        baseline = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        for revision, sync, stale in ((baseline, 'local_only', False), ('provisional:test', 'local_only', True),
+                                      ('1234567890123456', 'local_only', True), (baseline, 'failed', True)):
+            with self.subTest(revision=revision, sync=sync):
+                checkpoint = self.checkpoint_block({
+                    'Mode': 'handoff', 'Current phase': 'handoff', 'Latest milestone': 'M09 (partial)',
+                    'Baseline revision': baseline, 'Last reconciled revision': revision,
+                    'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+                    'Artifact availability': 'local_only',
+                }, {'Handoff': 'awaiting_review'}, extra_bullets=[
+                    f'- Sync: {sync}', '- Selected PBIs: all', '- Handoff target: run-downstream',
+                    '- Handoff authorization: authorized (decision:test - local_only accepted)'])
+                self.write_upstream_change(checkpoint=checkpoint)
+                result = m.change_plan(self.root, 'change:chg-001')['reconciliation']
+                self.assertTrue(result['remote_provisional'])
+                self.assertEqual(stale, result['handoff_stale'])
+                self.assertEqual(stale, result['needs_reconciliation'])
+
     def test_partial_handoff_downstream_feedback_and_explicit_split(self):
         self.checkout_domain()
         bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
@@ -2548,13 +2878,23 @@ class UpstreamCheckpointTests(unittest.TestCase):
     def test_consumer_skills_declare_upstream_handoff_intake(self):
         skills_root = Path(__file__).parents[2]
         sr = (skills_root / 'scope-refinement/SKILL.md').read_text(encoding='utf-8')
-        rd = (skills_root / 'run-downstream/SKILL.md').read_text(encoding='utf-8')
+        downstream = skills_root / 'run-downstream'
+        entry = (downstream / 'SKILL.md').read_text(encoding='utf-8')
+        self.assertIn('(references/bootstrap.md)', entry)
+        self.assertIn('(references/execution.md#reconciliation)', entry)
+        intake = (downstream / 'references/bootstrap.md').read_text(encoding='utf-8')
+        self.assertLess(intake.index('`link`'), intake.index('[handoff eligibility]'))
+        self.assertLess(intake.index('`check`'), intake.index('[handoff eligibility]'))
+        execution = (downstream / 'references/execution.md').read_text(encoding='utf-8')
         for text_, required in (
             (sr, ('Upstream handoff intake', '--retrieve --change', 'handoff_stale', 'Selected PBIs', 'Deferred PBIs',
                   'never silently override', 'Do not edit `UPSTREAM CHECKPOINT`')),
-            (rd, ('Upstream handoff intake', 'PBB-Contract: 2', 'ready_for_refinement', 'handoff_stale',
-                  'Import **only** `Selected PBIs`', 'Origin change:<id>', 'Do not copy or mirror `UPSTREAM CHECKPOINT`',
-                  'E3b. Upstream delivery feedback')),
+            (intake, ('Upstream handoff intake', '--retrieve --change', 'PBB-Contract: 2',
+                      'ready_for_refinement', 'handoff_stale', 'Import only Selected PBIs',
+                      'Exclude Deferred PBIs', 'origin change ID and PBI IDs',
+                      'Do not copy or mirror `UPSTREAM CHECKPOINT`')),
+            (execution, ('## Reconciliation', '#sync-and-slice-continuity', 'separate sync authority',
+                         'docs/product/DECISIONS.md', 'COMPLETED', 'BLOCKED', 'FAILED', 'pending')),
         ):
             for needle in required:
                 self.assertIn(needle, text_)

@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import unquote, quote
 
 import memory_graph as graph
+import workspace_temp as temp
 from memory_graph import require, safe, slug
 
 PROTOTYPES = '03-product/design/prototypes'
@@ -55,7 +56,7 @@ def check_owner(records, change, package):
                 require((other.get('upstream') or {}).get('pbb_id') != package, f'Package already owned by {key}')
 
 
-def snapshot(root, change, package):
+def snapshot(root, change, package, *, reserved=None):
     backlog, prototypes = locations(change, package)
     records, _ = graph.compile_domain(root)
     require(change in records and not records[change]['archived'], 'Unknown or archived change')
@@ -72,6 +73,8 @@ def snapshot(root, change, package):
         paths.extend(sorted({source, backlog}))
     for path in paths:
         for name, data in sorted(files(safe(root, path)).items()):
+            if path == prototypes and reserved and name.startswith(reserved + '/'):
+                continue
             digest.update(f'{path}/{name}\0'.encode())
             digest.update(hashlib.sha256(data).digest())
     return digest.hexdigest()
@@ -168,7 +171,8 @@ def verify(root, change):
 
 
 def export(root, change, package, work):
-    require(not work.exists() and not work.is_relative_to(root), 'Use a fresh external destination')
+    temp.input_folder(root, change, work, 'package')
+    require(not work.exists(), 'Use a fresh destination')
     with graph.publication_lock(root):
         token = snapshot(root, change, package)
         up = graph.compile_domain(root)[0][change].get('upstream') or {}
@@ -190,35 +194,142 @@ def export(root, change, package, work):
         return token
 
 
-def publish(root, change, package, work, candidate, token):
-    require(work.is_dir() and not work.is_relative_to(root) and not root.is_relative_to(work),
-            'Use an external working package')
-    require(not candidate.resolve().is_relative_to(work), 'Keep the candidate outside the package')
+def prepare(root, change, package, variant, behavior, authorization):
+    require(behavior in ('static', 'scripted', 'functional'), 'Select prototype behavior')
+    if behavior == 'functional':
+        require(authorization and authorization.strip().lower() not in ('none', 'pending', 'unknown'),
+                'Provide explicit functional approval reference')
+    record = graph.compile_domain(root)[0].get(change)
+    require(record and record.get('upstream'), 'Missing upstream change')
+    up = record['upstream']
+    active = up.get('pbb_id', 'none')
+    if package is None:
+        package = active
+    require(package == active, f'Active PBB: {active}. Publish the requested PBB before reservation.')
+    verify(root, change)
+    operation = temp.create(root, change)
+    try:
+        target = reserve(root, change, package, operation, variant, behavior, authorization)
+    except (ValueError, OSError):
+        if [p.name for p in operation.iterdir()] == ['.owner']:
+            temp.cancel(root, change, operation)
+        raise
+    pbb = root / locations(change, package)[0] / 'PBB.md'
+    return dict(status='COMPLETED', work=str(operation), destination=str(target), package=package,
+                candidate=str(operation / 'candidate.md'), behavior=behavior,
+                readme=(target / 'README.md').relative_to(root).as_posix(),
+                backlink=Path(os.path.relpath(pbb, target)).as_posix() if package != 'none' else None,
+                next='finalize-prototype')
+
+
+def check_behavior(source, expected):
+    readme = source.get('README.md', b'').decode('utf8')
+    declarations = [line.strip() for line in readme.splitlines() if line.lower().startswith('behavior:')]
+    require(declarations == [f'Behavior: {expected}'],
+            f'Expected README line Behavior: {expected}')
+    if expected == 'static':
+        for name, data in source.items():
+            require(not name.lower().endswith(('.js', '.mjs', '.cjs')), 'Static prototype contains script')
+            if name.lower().endswith(('.html', '.htm', '.svg')):
+                require(not re.search(rb'<script\b|\son\w+\s*=|javascript\s*:', data, re.I),
+                        'Static prototype contains active behavior')
+
+
+def reserve(root, change, package, operation, variant, behavior=None, authorization=None):
+    require(slug(variant), 'Invalid variant')
+    operation = temp.owned(root, change, operation)
+    require(package == 'none' or slug(package), 'Invalid package')
+    target = safe(root, locations(change, package)[1] + '/' + variant)
+    with graph.publication_lock(root):
+        require(target.resolve() == target and not target.exists(), 'Variant already exists. Export for revision.')
+        verify(root, change)
+        record = graph.compile_domain(root)[0][change]
+        require(record['upstream'].get('pbb_id', 'none') == package, 'Package identity mismatch')
+        token = snapshot(root, change, package)
+        with (operation / 'reservation.json').open('x', encoding='utf8') as stream:
+            json.dump(dict(package=package, variant=variant, baseline=token, behavior=behavior, authorization=authorization), stream)
+        target.mkdir(parents=True)
+    return target
+
+
+def register(root, change, package, candidate, token):
+    operation = temp.input_folder(root, change, candidate, 'candidate.md')
+    require(operation, 'Expected managed reservation')
+    data = json.loads(safe(operation, 'reservation.json').read_text(encoding='utf8'))
+    require(isinstance(data, dict) and data.get('package') == package and slug(data.get('variant')),
+            'Invalid reservation')
+    return publish(root, change, package, None, candidate, token, reservation=data)
+
+
+def direct_output(root, change, package, reservation):
+    variant = reservation['variant']
+    require(snapshot(root, change, package, reserved=variant) == reservation.get('baseline'),
+            'Business Design changed since reservation')
+    backlog, prototypes = locations(change, package)
+    folder = safe(root, f'{prototypes}/{variant}')
+    readme = folder / 'README.md'
+    source = files(folder)
+    require(source.get('README.md') and source.get('index.html'), 'Missing README.md or index.html')
+    if reservation.get('behavior'):
+        check_behavior(source, reservation['behavior'])
+    text = source['README.md'].decode('utf8')
+    require(re.search(r'^## Structural Specification\s*\n\S', text, re.M), 'Missing structural specification')
+    output = {}
+    if package != 'none':
+        pbb = safe(root, backlog + '/PBB.md')
+        def linked(document, body, target):
+            for match in LINK.finditer(body):
+                link = unquote(re.split('[?#]', match['target'])[0])
+                if (document.parent / link).resolve() == target:
+                    return True
+            return False
+
+        require(linked(readme, text, pbb), 'Missing prototype backlink to PBB.md')
+        content = pbb.read_bytes()
+        if not linked(pbb, content.decode('utf8'), readme):
+            relative = Path(os.path.relpath(readme, pbb.parent)).as_posix()
+            output[pbb] = content + f'\n- [{variant}]({relative})\n'.encode()
+    return output, readme.relative_to(root).as_posix()
+
+
+def publish(root, change, package, work, candidate, token, *, reservation=None):
+    operation = temp.input_folder(root, change, candidate, 'candidate.md')
+    if not reservation:
+        require(temp.input_folder(root, change, work, 'package') == operation, 'Use the same operation')
+        require(work.is_dir() and not root.is_relative_to(work), 'Invalid working package')
+        require(not candidate.resolve().is_relative_to(work), 'Keep the candidate outside the package')
     with graph.publication_lock(root):
         current = snapshot(root, change, package)
         record = graph.compile_domain(root)[0][change]
         previous = record.get('upstream') or {}
-        source = files(work)
-        if package != 'none':
-            require('PBB.md' in source, 'Missing PBB.md')
-        for name in source:
-            if name.startswith('ui-prototype/'):
-                folder = '/'.join(name.split('/')[:2])
-                for required in ('README.md', 'index.html'):
-                    require(f'{folder}/{required}' in source, f'Missing {folder}/{required}')
-        mapping = package_map(root, change, package, work, source)
-        output = {target: transform(path, target, mapping) for path, target in mapping.items()}
+        if reservation:
+            require(current == token, 'Prototype changed after inspection')
+            output, locator = direct_output(root, change, package, reservation)
+            direct_files = files(safe(root, locations(change, package)[1]))
+            source, mapping = {}, {}
+        else:
+            source = files(work)
+            if package != 'none':
+                require('PBB.md' in source, 'Missing PBB.md')
+            for name in source:
+                if name.startswith('ui-prototype/'):
+                    folder = '/'.join(name.split('/')[:2])
+                    for required in ('README.md', 'index.html'):
+                        require(f'{folder}/{required}' in source, f'Missing {folder}/{required}')
+            mapping = package_map(root, change, package, work, source)
+            output = {target: transform(path, target, mapping) for path, target in mapping.items()}
         change_path = safe(root, record['path'])
         output[change_path] = graph.stamp_history(
             change_path.read_text(encoding='utf8'), candidate.read_bytes().decode('utf8')
         ).encode('utf8')
-        from initiative_memory import check_acceptance, read_pointer
+        from initiative_memory import check_acceptance, read_pointer, preserve_active_phase
         draft = output[change_path].decode('utf8').replace('\r\n', '\n')
         require(read_pointer(draft) ==
                 (record.get('initiative_head'), record.get('initiative_revision')),
                 'Preserve the initiative pointer in the change candidate')
         for target, data in output.items():
             if target.suffix.lower() == '.md':
+                require(b'.temp/' not in data.replace(b'\\', b'/'), 'Temporary reference in published document')
                 require(b'docs/pbb/' not in data.replace(b'\\', b'/'), f'Working package reference in {target}')
         original = {path: graph.index_bytes(path) for path in output}
         if current != token:
@@ -227,6 +338,14 @@ def publish(root, change, package, work, candidate, token):
             graph.publish_indexes(root)
             return current
         proposed = graph.read_record(root, change_path, content=draft).get('upstream') or {}
+        if reservation:
+            detail = proposed.get('prototype_detail') or {}
+            if reservation.get('behavior'):
+                require(detail.get('behavior') == reservation['behavior'], 'Behavior differs from reservation')
+            require(detail.get('path') == locator and detail.get('review_status') == 'pending_review',
+                    'Expected reserved prototype pending review')
+        if operation and (reservation or proposed.get('current_phase') == 'prototyping'):
+            preserve_active_phase(previous, proposed)
         check_acceptance(previous.get('phases', {}), proposed.get('phases', {}))
         if package != 'none' and previous.get('pbb_id') == package:
             backlog = locations(change, package)[0]
@@ -234,7 +353,7 @@ def publish(root, change, package, work, candidate, token):
                 require(not files(safe(root, backlog)), 'Migration destination already exists')
         if package != 'none' and previous.get('pbb_id') != package:
             require(not files(safe(root, locations(change, package)[0])), 'Package destination already exists')
-        require(files(work) == source and snapshot(root, change, package) == token, 'Inputs changed')
+        require((reservation or files(work) == source) and snapshot(root, change, package) == token, 'Inputs changed')
         before = {}
         try:
             for path, data in output.items():
@@ -245,7 +364,7 @@ def publish(root, change, package, work, candidate, token):
                 def unchanged():
                     require(graph.index_bytes(path) == old, f'Concurrent edit: {path}')
 
-                graph.atomic_write(path, data, unchanged)
+                graph.atomic_write(path, data, unchanged, root=root)
                 before[path] = old
             updated = graph.read_record(root, change_path)
             require(updated['id'] == change, 'Change identity mismatch')
@@ -264,6 +383,8 @@ def publish(root, change, package, work, candidate, token):
                     'Expected one checkpoint revision')
             verify(root, change)
             require(all(graph.index_bytes(path) == data for path, data in output.items()), 'Concurrent edit')
+            if reservation:
+                require(files(safe(root, locations(change, package)[1])) == direct_files, 'Prototype changed')
             graph.publish_indexes(root)
         except (OSError, ValueError, KeyboardInterrupt):
             for path, old in reversed(list(before.items())):
@@ -271,7 +392,7 @@ def publish(root, change, package, work, candidate, token):
                 if old is None:
                     path.unlink()
                 else:
-                    graph.atomic_write(path, old, lambda: None)
+                    graph.atomic_write(path, old, lambda: None, root=root)
             graph.publish_indexes(root)
             raise
         return snapshot(root, change, package)
@@ -279,31 +400,62 @@ def publish(root, change, package, work, candidate, token):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=['snapshot', 'export', 'publish', 'verify'])
+    parser.add_argument('operation', choices=['snapshot', 'export', 'publish', 'verify', 'reserve', 'register', 'prepare-prototype', 'finalize-prototype'])
     parser.add_argument('root', type=Path)
     parser.add_argument('change')
-    parser.add_argument('package')
+    parser.add_argument('package', nargs='?')
+    parser.add_argument('--behavior')
+    parser.add_argument('--authorization')
+    parser.add_argument('--variant')
     parser.add_argument('--work', type=Path)
     parser.add_argument('--candidate', type=Path)
     parser.add_argument('--expect')
     args = parser.parse_args()
     common = (args.root.resolve(), args.change, args.package)
     try:
+        if args.operation == 'prepare-prototype':
+            print(json.dumps(prepare(*common, args.variant, args.behavior, args.authorization)))
+            return 0
+        if args.operation == 'finalize-prototype':
+            require(args.work, 'Supply --work from prepare-prototype')
+            folder = temp.owned(common[0], args.change, args.work)
+            reservation = json.loads(safe(folder, 'reservation.json').read_text(encoding='utf8'))
+            require(isinstance(reservation, dict) and reservation.get('behavior'), 'Missing prepared behavior')
+            require(args.package in (None, reservation.get('package')), 'Reserved package differs')
+            common = (*common[:2], reservation['package'])
+            args.candidate = folder / 'candidate.md'
+            args.expect = snapshot(*common)
+            args.operation = 'register'
+        require(common[2], 'Supply package or none')
+        captured = None
+        if args.operation == 'reserve':
+            require(args.work and args.variant, 'Need --work and --variant')
+            target = reserve(*common, args.work, args.variant)
+            print(json.dumps(dict(status='COMPLETED', destination=str(target))))
+            return 0
         if args.operation in {'export', 'publish'}:
             require(args.work is not None, 'Missing --work')
-            work = args.work.resolve()
+            work = args.work.absolute()
         if args.operation == 'export':
             token = export(*common, work)
-        elif args.operation == 'publish':
+        elif args.operation in ('publish', 'register'):
             require(args.candidate and args.expect, 'Missing --candidate or --expect')
-            token = publish(*common, work, args.candidate, args.expect)
+            operation = temp.input_folder(common[0], args.change, args.candidate, 'candidate.md')
+            if args.operation == 'register':
+                require(operation, 'Missing managed operation')
+                captured = temp.capture(*common[:2], [args.candidate, operation / 'reservation.json'])
+                token = register(*common, args.candidate, args.expect)
+            else:
+                if operation:
+                    captured = temp.capture(*common[:2], [args.candidate, work])
+                token = publish(*common, work, args.candidate, args.expect)
         else:
             if args.operation == 'verify':
                 verify(common[0], args.change)
                 up = graph.compile_domain(common[0])[0][args.change].get('upstream') or {}
                 require(up.get('pbb_id', 'none') == args.package, 'Package identity mismatch')
             token = snapshot(*common)
-        print(json.dumps({'status': 'COMPLETED', 'fingerprint': token}))
+        print(json.dumps({'status': 'COMPLETED', 'fingerprint': token, **temp.finish(*common[:2], captured)}))
     except (ValueError, OSError) as error:
         print(json.dumps({'status': 'BLOCKED', 'reason': str(error)}))
         return 2

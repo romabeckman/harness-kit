@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,8 +23,22 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(result.returncode, code, result.stderr + result.stdout)
         return json.loads(result.stdout)
 
+    def test_incomplete_installation_blocks_before_creating_root(self):
+        scripts = self.root.parent / 'skills/business-memory/scripts'
+        shutil.copytree(SCRIPTS, scripts, ignore=shutil.ignore_patterns('__pycache__'))
+        for missing in ('local-memory', 'workspace_temp'):
+            with self.subTest(missing=missing):
+                if missing == 'workspace_temp':
+                    (scripts / 'workspace_temp.py').unlink()
+                result = self.invoke(str(scripts / 'setup_memory'), code=2)
+                self.assertEqual(result['status'], 'BLOCKED')
+                self.assertEqual(result['stage'], 'dependencies')
+                self.assertIn(missing, result['reason'])
+                self.assertFalse(self.root.exists())
+
     def test_empty_then_repeat(self):
         self.assertEqual(len(self.invoke()['created']), 4)
+        self.assertIn('/.temp/', (self.root / '.gitignore').read_text().splitlines())
         self.invoke('memory_graph', '--check')
         self.invoke('local_memory', '--check')
         files = {p: p.stat().st_mtime_ns for p in self.root.rglob('*') if p.is_file()}

@@ -17,6 +17,10 @@ Resolve locators against business-memory. Use the local exception below only whe
 
 ## Destination gate matrix
 
+Before offering a development selection and again at intake, verify the actual artifacts of the reviewed revision. Run `python <business-memory>/scripts/handoff.py <business-root> 00-project-status/changes/<id>.md` against the saved proposal before authorization and the current checkpoint before consumption. For a separately verified PBB checkout supply `--artifact-root <checkout>`. Exit 2 reports `BLOCKED` and the repair reason. Keep M09 pending, repair the source and repeat. Exit 0 with `structural_validation: PASSED` verifies local references and expands the proposed PBB selection. Report `blockers`. `handoff_eligible` covers machine checks for completed handoffs only. Evaluate the authorized local exception separately. The checker always reports `development_authorized: false` because it cannot validate the human decision or start development. Authorization, revision binding and applicable phase gates below remain required. For a draft selection, use the same checks on the proposed scope before saving it as authorized.
+
+For a rejected selection, report the affected IDs. Offer an explicitly approved subset of independent ready PBIs or return to refinement. Move excluded items to Deferred PBIs only after that decision. Rebind authorization to the revised selection. An approved local handoff requires evidence explicitly covering this workspace, scope and revision. A current local baseline may have `remote_provisional: true` while `handoff_stale: false`. Keep shared publication pending.
+
 Before M09 and again at consumption, resolve the human decision locator. Compare its approved change ID, target, selected PBIs (expand `all` at the approved revision), and reviewed artifact or semantic revision against the requested handoff. Record this binding in existing decision evidence. Checkpoint-only updates do not change the approved content. For legacy evidence recover the binding from verified history. If absent, revoked or materially changed, retain `M09 (partial)` and request only the missing authorization. A syntactically valid authorization field alone is insufficient. Apply this check to local exceptions too. Exempt `pause`.
 
 | `Handoff target` | Mandatory gate conditions | Lifecycle & consumer behavior |
@@ -30,17 +34,22 @@ Before M09 and again at consumption, resolve the human decision locator. Compare
 
 - **Never** declare implementation readiness or `Handoff: completed` while `Consolidation` is `conflict_blocked` or `failed`, `Sync` is `failed`, `Last reconciled revision` is `none`/`unreconciled`/`provisional`, any phase is `blocked` or `stale`, essential working artifacts are `local_only` or `unavailable`, or mandatory business rules remain unknown.
   - *Single-workspace / local-only exception:* For a linked PBB when VCS commit/push is disabled or unauthorized in a single-workspace environment, keep `Artifact: unpinned:...`, `Artifact availability: local_only`, and `Handoff: awaiting_review` (never claim `shared`). If the operator explicitly authorizes local-workspace handoff (`Handoff authorization: authorized (<decision> — local_only accepted)`), downstream consumers may accept the local package under that explicit authorization once baseline reconciliation passes (`drifted_records: []`, `added_scope_records: []`, `domain_claim_conflicts: []`, no `blocked`/`stale` phases).
-- **Never** treat handoff gate approval as automatic downstream execution: invoke `scope-refinement`, `run-downstream`, or implementation **only** if the operator explicitly asked to continue immediately into that downstream stage; otherwise emit the verified handoff packet and stop.
-- Route direct operator requests and partial starts through the [downstream intake policy](../../run-downstream/SKILL.md). A partial start leaves the upstream handoff incomplete.
+- An incomplete handoff does not confer authorization for integrated implementation. Apply the [downstream intake policy](../../run-downstream/references/bootstrap.md) when the operator separately invokes downstream.
 - Consumers read the selected scope and return delivery evidence through business-memory sync. Only business-memory publishes changes to the checkpoint.
 
 ## Consumer eligibility
 
 For formal intake request the exact change via `--retrieve --change change:<id>` and verify the selected revision through business-memory. Require the requested target, explicit authorization and completed handoff or the authorized local exception above. Require `handoff_stale: false`, empty drift, additions and domain conflicts, and verified persistent references. For local prototypes without a PBB, use prototype availability and explicit local authorization with `Artifact: none`. Report failed gates with the affected IDs. Apply the destination matrix to the selected scope.
 
+## Terminal handoff
+
+After saving a verified handoff, including an eligible authorized local handoff, emit the result and STOP the upstream execution. This exit takes precedence over phase transition, resume and autonomous continuation. NEVER invoke, delegate to or start a consumer or implementation in the same execution, even if the operator approved the target or requested end-to-end delivery.
+
+For a user-facing result, use [Explicit pause or completion](../templates/participant-messages.md#explicit-pause-or-completion). State that `run-upstream` has ended and report the verified change ID and handoff status. For target `run-downstream`, end with an explicit instruction in the operator's language, for example: `Para continuar, chame a skill run-downstream e informe change:<id>.` Substitute the verified change ID. End the turn without a follow-up question.
+
 ## Orchestrated handoff
 
-After successful verification return this JSON. Use arrays of strings and null for absent locators. The verified change supplies the objective, business evidence, obligations, risks and remaining gaps. Do NOT output conversational text.
+After successful verification return this JSON. Use arrays of strings and null for absent locators. The verified change supplies the objective, business evidence, obligations, risks and remaining gaps. The caller renders the user-facing result per [Terminal handoff](#terminal-handoff) and ends the execution. Do NOT output conversational text in the packet.
 
 ```json
 {"change_id":"change:<id>","change_path":"<path>","target":"pause|scope-refinement|run-downstream|direct-development","authorization":null,"selected_pbis":[],"deferred_pbis":[],"artifact":null,"prototype":null,"domain_ids":[],"gaps":[]}

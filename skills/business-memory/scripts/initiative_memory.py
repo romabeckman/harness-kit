@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 import memory_graph as graph
+import workspace_temp as temp
 from memory_graph import require, safe, text
 
 
@@ -171,8 +172,18 @@ def check_acceptance(previous, proposed, delta=None):
                 f'{name}: missing human acceptance and linked evidence. Use awaiting_review.')
 
 
+def preserve_active_phase(previous, proposed):
+    active = previous['current_phase']
+    if active != 'prototyping' and previous['phases'].get(active) in ('in_progress', 'awaiting_review'):
+        require(all(proposed.get(key) == previous.get(key) for key in
+                    ('current_phase', 'milestone', 'milestone_qualifier')),
+                'Preserve active phase and milestone for early prototype')
+
+
 def publish(root, change, candidate, delta, expect):
     validate(delta)
+    for artifact in delta.get('artifacts', []):
+        require('.temp/' not in str(artifact).replace(chr(92), '/'), 'Temporary artifact reference')
     with graph.publication_lock(root):
         record, token = state(root, change)
         require(not record['archived'], 'Archived change')
@@ -184,6 +195,8 @@ def publish(root, change, candidate, delta, expect):
         body = POINTER.sub('', candidate).rstrip()
         draft = graph.read_record(root, path, content=body)
         require(draft['id'] == change and draft.get('upstream'), 'Invalid checkpoint owner')
+        if delta['phase'] == '07':
+            preserve_active_phase(record['upstream'], draft['upstream'])
         check_acceptance(record['upstream']['phases'], draft['upstream']['phases'], delta)
         rev = draft['upstream']['checkpoint_revision']
         key = digest(encoded(dict(owner=change, revision=rev, previous=previous, delta=delta)))
@@ -198,25 +211,43 @@ def publish(root, change, candidate, delta, expect):
         partition = location(root, change, key)
         data = encoded(dict(owner=change, revision=rev, previous=head, delta=delta))
         if not partition.exists():
-            graph.atomic_write(partition, data, lambda: require(not partition.exists(), 'Partition changed'))
+            graph.atomic_write(partition, data, lambda: require(not partition.exists(), 'Partition changed'), root=root)
 
         def unchanged():
             require(state(root, change)[1] == token and path.read_bytes() == old, 'Concurrent edit')
             require(partition.read_bytes() == data, 'Damaged initiative partition')
 
-        graph.atomic_write(path, updated, unchanged)
+        graph.atomic_write(path, updated, unchanged, root=root)
         try:
             graph.publish_indexes(root)
             return retrieve(root, change)
         except (OSError, ValueError, KeyboardInterrupt):
-            graph.atomic_write(path, old, lambda: require(path.read_bytes() == updated, 'Concurrent edit'))
+            graph.atomic_write(path, old, lambda: require(path.read_bytes() == updated, 'Concurrent edit'), root=root)
             graph.publish_indexes(root)
             raise
 
 
+def create_bootstrap(root, change, prepared):
+    path = safe(root, f"00-project-status/changes/{change.split(':')[1]}.md")
+    with graph.publication_lock(root):
+        created = not path.exists()
+        if created:
+            graph.atomic_write(path, prepared.encode(), lambda: require(not path.exists(), 'Change exists'), root=root)
+        try:
+            require(path.read_text(encoding='utf8') == prepared, 'Existing change differs')
+            graph.publish_indexes(root)
+            require(path.read_text(encoding='utf8') == prepared, 'Bootstrap changed')
+        except (OSError, ValueError, KeyboardInterrupt):
+            if created and graph.index_bytes(path) == prepared.encode():
+                path.unlink()
+                graph.publish_indexes(root)
+            raise
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=['prepare-bootstrap','snapshot','retrieve','publish'])
+    parser.add_argument('operation', choices=['prepare-bootstrap','create-bootstrap','snapshot','retrieve','publish'])
     parser.add_argument('root', type=Path)
     parser.add_argument('change')
     parser.add_argument('--candidate', type=Path)
@@ -225,16 +256,32 @@ def main():
     args = parser.parse_args()
     root = args.root.resolve()
     try:
-        if args.operation == 'prepare-bootstrap':
-            require(args.candidate and not args.candidate.resolve().is_relative_to(root),
-                    'Supply --candidate outside business memory')
-            prepared = prepare_bootstrap(root, args.change, args.candidate.read_text(encoding='utf8'))
-            print(json.dumps(dict(status='COMPLETED', candidate=prepared)))
+        captured = None
+        if args.operation in ('prepare-bootstrap', 'create-bootstrap', 'publish'):
+            require(args.candidate, 'Missing --candidate')
+            work = temp.input_folder(root, args.change, args.candidate, 'candidate.md')
+            paths = [args.candidate]
+            if args.operation == 'publish':
+                require(args.delta and args.expect, 'Need --delta and --expect')
+                require(temp.input_folder(root, args.change, args.delta, 'delta.json') == work,
+                        'Use the same operation for both inputs')
+                paths.append(args.delta)
+            if work:
+                captured = temp.capture(root, args.change, paths)
+            candidate = args.candidate.read_text(encoding='utf8')
+        if args.operation in ('prepare-bootstrap', 'create-bootstrap'):
+            prepared = prepare_bootstrap(root, args.change, candidate)
+            if args.operation == 'prepare-bootstrap':
+                print(json.dumps(dict(status='COMPLETED', candidate=prepared)))
+                return 0
+            require(work, 'Use a managed candidate for creation')
+            path = create_bootstrap(root, args.change, prepared)
+            print(json.dumps(dict(status='COMPLETED', path=str(path), **temp.finish(root, args.change, captured))))
             return 0
         if args.operation == 'publish':
-            require(args.candidate and args.delta and args.expect, 'Need --candidate, --delta and --expect')
             delta = json.loads(args.delta.read_text(encoding='utf8'), object_pairs_hook=graph.no_duplicate_keys)
-            result = publish(root, args.change, args.candidate.read_text(encoding='utf8'), delta, args.expect)
+            result = publish(root, args.change, candidate, delta, args.expect)
+            result.update(temp.finish(root, args.change, captured))
         else:
             result = retrieve(root, args.change)
         if args.operation != 'retrieve':

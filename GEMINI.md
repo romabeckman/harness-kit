@@ -4,6 +4,9 @@ This document references the core skills and supporting documentation for the ha
 
 ## Core Skills
 
+### Help
+@./skills/help/SKILL.md
+
 ### Adversarial QA
 @./skills/adversarial-qa/SKILL.md
 
@@ -15,6 +18,7 @@ This document references the core skills and supporting documentation for the ha
 
 ### Run Upstream
 @./skills/run-upstream/SKILL.md
+@./skills/local-memory/SKILL.md
 
 ### Run Downstream
 @./skills/run-downstream/SKILL.md

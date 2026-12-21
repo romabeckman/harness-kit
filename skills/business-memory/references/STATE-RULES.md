@@ -83,7 +83,9 @@ When an existing feature, rule, or capability is revisited (e.g., modifying an o
 
 ## Change record
 
-For a new integrated initiative, draft the template below including `DELIVERY PROGRESS` and the [checkpoint](#upstream-checkpoint-and-milestones) with M00 and all phases pending. Before creation run `python scripts/initiative_memory.py prepare-bootstrap <business-root> change:<id> --candidate <external-draft.md>`. Use the returned Markdown in `{"status":"COMPLETED","candidate":"<Markdown>"}` for authorized creation only. On `{"status":"BLOCKED","reason":"<reason>"}` correct the draft before retrying. Do NOT output conversational text from the CLI. Use this operation only for initial setup.
+Before drafting a new integrated change, resolve its domain anchor through [scoped retrieval](../SKILL.md#process). Reuse a matching canonical record. If none exists and the supplied objective identifies a capability, create only that [planned capability](DOCUMENT-CONTRACT.md#area-specific-ownership-rules) under local bootstrap authority. Cite the initial request as evidence. NEVER infer approval or delivery. Publish and verify its indexes before linking the change via `evolves`. On retry reuse the verified anchor. If evidence or authority is insufficient, return the specific gap before creation.
+
+For a new integrated initiative, draft the template below including `DELIVERY PROGRESS` and the [checkpoint](#upstream-checkpoint-and-milestones) with M00 and all phases pending. Use a [managed operation](INITIATIVE-MEMORY.md#managed-operations). Run `python scripts/initiative_memory.py prepare-bootstrap <business-root> change:<id> --candidate <op>/candidate.md` for preflight. For authorized creation run `create-bootstrap` with the same arguments. It validates and writes the change, publishes indexes and cleans up the draft. On `{"status":"BLOCKED","reason":"<reason>"}` correct the draft before retrying. Do NOT output conversational text from the CLI. Use this operation only for initial setup.
 
 Path: `00-project-status/changes/<id>.md` — one canonical record per demand, never duplicate records for the same scope.
 
@@ -113,8 +115,15 @@ Last verified milestone, assessed revision/date, limitations, commitment/approva
 | --- | --- | --- | --- |
 | pbb:refund:PBI01 | project:payment-service | in_development | repository@revision:path#record |
 
+## INTERVIEW
+| ID | Phase | Status | Question | Answer or pending detail | Source |
+| --- | --- | --- | --- | --- | --- |
+| Q01 | 01 | answered | Who requests a refund? | The buyer. | decision:refund-requester |
+| Q02 | 01 | asked | Which payments qualify? | Awaiting finance review | - |
+| Q03 | 04 | planned | How should a refusal appear? | - | - |
+
 ## NEXT ACTION
-Concrete next activity or required decision, affected scope and owner if known.
+Q02 — Confirm payment eligibility with finance.
 
 ## BLOCKERS
 None observed in assessed scope, or list impediment, impact and next action.
@@ -126,6 +135,12 @@ Recoverable sources with revision and what each supports. Qualify unknowns.
 For new bootstrap, semantic and attachment events use `- TODAY [<role>]: <transition and rationale>` with canonical role or `unknown`. The scripts stamp the local execution date. Preserve existing dated entries and source dates in the description. Never include personal data or duplicate runtime logs.
 ````
 
+### Interview
+
+Use the example's `## INTERVIEW` table for integrated upstream changes. Legacy records remain valid. Store one row per distinct question in the participant's language. Keep stable change-local IDs across sessions and rewordings. Reserve retired IDs through history. Escape table delimiters and keep each row on one line. Use `planned`, `asked`, `partial` or `answered`. Record the permitted answer summary or missing detail and a recoverable source or decision ID when available. Apply [evidence privacy](DOCUMENT-CONTRACT.md#evidence-privacy). The [initiative history](INITIATIVE-MEMORY.md) retains the permitted original wording, answers and supersessions. Keep the table outside the checkpoint and reference the next actionable ID in `## NEXT ACTION` when applicable.
+
+### Other change sections
+
 - **Optional `## PROTOTYPE HISTORY` section:** Add when a `change` manages multiple prototype variants or any `retained`/`archived` prototype (existing changes without it remain valid). Use a 4-column table (`| Prototype | Lifecycle | Revision | Reason |`):
   - `Prototype`: repository-relative path ending in `/README.md` under `03-product/design/prototypes/`.
   - `Lifecycle`: `active` | `retained` | `archived` (independent from `review_status`).
@@ -135,6 +150,19 @@ For new bootstrap, semantic and attachment events use `- TODAY [<role>]: <transi
 
 - **Checkpointing rules:** `DELIVERY PROGRESS` is a checkpoint for independently verifiable slices, not a runtime ledger. Overall `validated`/`delivered` requires all required in-scope slices at that level or an explicit supported exclusion; never compute percentages without a meaningful denominator. For mixed slices, state the conservative aggregate and list exceptions. Update only on verified change/evidence. A `deferred` task never satisfies a dependency.
 - **Root status views:** `overview.md`, `roadmap.md`, `dependencies.md`, and `risks.md` are compact views of canonical records and priorities, never competing ledgers; link rather than copying full state, and report stale or partial coverage explicitly.
+
+## Downstream phase summary
+
+For `sync` with purpose `phase-summary`, require explicit authority to update the resolved, active change and verify the source change ID, reviewed revision, slice and affected projects against the supplied technical record. A grant can cover multiple phase summaries. If the record is archived, identity conflicts, the source cannot be verified, or the grant is missing, return `pending` with the reason. Do not reopen or create a change.
+
+Use optional `## DOWNSTREAM PHASE SUMMARY` in the change body. Existing changes without this section remain valid.
+
+| Slice | Phase | Status | Outcome | Technical reference | Next action |
+| --- | --- | --- | --- | --- | --- |
+
+Maintain one current row per stable downstream slice and phase (`00`–`03`). Update only the matching row for a material change. Use `completed`, `in_progress`, `paused` or `blocked` for the phase. Keep route recommendations, operator decisions, planned verification and observed results distinct in the outcome. Use short business-facing descriptions and qualified technical references. Keep earlier technical evidence in the project record. Never include credentials, raw logs or full specifications.
+
+Apply the existing [fingerprint checks](INDEX-RULES.md#cli-reference-scriptsmemory_graphpy) and whole-file budget before a write. Re-read and merge on drift, preserve other slices, and verify the saved row and indexes. Change only this section. Preserve metadata, upstream checkpoint, authorization, scope, evidence, delivery progress and archival state. A summary neither advances delivery lifecycle nor grants execution or delivery sync authority. Return the change locator, slice, phase and `saved`, `unchanged` or `pending` with reason. Apply [Sync and slice continuity](#sync-and-slice-continuity) separately to verified delivery results.
 
 ## Sync and slice continuity
 

@@ -932,7 +932,7 @@ def read_record(root, path, snapshot=None, *, content=None):
     return out
 
 
-def scan_domain(root, snapshot=None, *, skip_backlogs=False):
+def scan_domain(root, snapshot=None, *, skip_backlogs=False, deletion_journal=None):
     root = root.resolve()
     records = {}
     prototype_paths = set()
@@ -953,12 +953,17 @@ def scan_domain(root, snapshot=None, *, skip_backlogs=False):
     require('.graph.json' in digest_text and '00-project-status/overview.md' in digest_text,
             '.digest.md: must reference .graph.json and 00-project-status/overview.md')
     require(safe(root, '00-project-status/overview.md').is_file(), 'Missing status overview')
+    status = safe(root, '00-project-status')
+    require(all(path == deletion_journal for path in status.glob('.delete-*')),
+            'Recover interrupted change deletion before compiling the domain')
     for area in AREAS:
         p = safe(root, area)
         if not p.exists():
             continue
         require(p.is_dir(), f'Not a directory: {area}')
         for item in sorted(p.rglob('*')):
+            if deletion_journal in item.parents or item == deletion_journal:
+                continue
             if item.is_file():
                 require(item.name.lower() not in PROHIBITED_UPSTREAM_FILES,
                         f'Prohibited standalone upstream/canvas file in domain repository: {item.relative_to(root).as_posix()}')
@@ -966,6 +971,8 @@ def scan_domain(root, snapshot=None, *, skip_backlogs=False):
                 require(item.name.lower() != 'upstream',
                         f'Prohibited standalone upstream directory in domain repository: {item.relative_to(root).as_posix()}')
         for file in sorted(p.rglob('*.md')):
+            if deletion_journal in file.parents:
+                continue
             if skip_backlogs and any(file.is_relative_to(root / base) for base in (BACKLOG_ROOT, LEGACY_BACKLOG_ROOT)):
                 continue
             r = read_record(root, file, snapshot)
@@ -1002,8 +1009,9 @@ def scan_domain(root, snapshot=None, *, skip_backlogs=False):
     return records, result, find_orphan_prototypes(records, prototype_paths)
 
 
-def compile_domain(root, snapshot=None, *, skip_backlogs=False):
-    records, result, _ = scan_domain(root, snapshot, skip_backlogs=skip_backlogs)
+def compile_domain(root, snapshot=None, *, skip_backlogs=False, deletion_journal=None):
+    records, result, _ = scan_domain(root, snapshot, skip_backlogs=skip_backlogs,
+                                     deletion_journal=deletion_journal)
     return records, result
 
 
@@ -1162,9 +1170,16 @@ def publication_lock(root):
         os.close(fd)
 
 
-def atomic_write(path, data, verify):
+def atomic_write(path, data, verify, *, root=None):
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f'.{uuid4().hex}.tmp')
+    directory = path.parent
+    if root is None and path.name in ('.gitignore', '.local-memory.toml') and (directory / '00-project-status/overview.md').is_file():
+        root = directory.resolve()
+    if root is not None:
+        directory = safe(root, '.temp')
+        require(directory.resolve() == directory, 'Redirected scratch path')
+        directory.mkdir(mode=0o700, exist_ok=True)
+    temporary = directory / f'.{uuid4().hex}.tmp'
     try:
         with temporary.open('xb') as stream:
             if path.exists() and hasattr(os, 'fchmod'):
@@ -1176,6 +1191,12 @@ def atomic_write(path, data, verify):
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
+        if root is not None:
+            try:
+                directory.rmdir()
+            except OSError as exc:
+                if exc.errno not in (errno.ENOTEMPTY, errno.EEXIST, errno.ENOENT):
+                    raise
 
 
 def reconcile(root, write=False, prune=False, expectations=(), active_change=None):
@@ -1219,7 +1240,7 @@ def publish_indexes(root, prune=False, expectations=(), active_change=None):
         require(index_bytes(safe(root, rel)) == current[rel], f'Index changed during publication: {rel}')
 
     for rel, target in changes.items():
-        atomic_write(safe(root, rel), target, lambda: unchanged(rel))
+        atomic_write(safe(root, rel), target, lambda: unchanged(rel), root=root)
     if prune:
         for rel in stale:
             unchanged(rel)

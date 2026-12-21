@@ -9,8 +9,6 @@ import re
 import sys
 import tempfile
 
-from workspace import validate_workspace
-
 MODELS = Path(__file__).resolve().parent.parent / "models"
 BACKLOG = "BACKLOG.md"
 TASKS = "DEVELOPMENT-STATE.md"
@@ -243,9 +241,8 @@ def main():
     decision.add_argument("--rationale", required=True)
     decision.add_argument("--once", action="store_true", help="skip a matching decision already recorded")
     args = parser.parse_args()
+    product = args.project.resolve() / "docs" / "product"
     try:
-        state = validate_workspace(args.project, [])
-        product = Path(state["stateRoot"]) / "docs" / "product"
         if args.command == "init":
             result = init(product, (BACKLOG, TASKS, DECISIONS))
         elif args.command == "status":
@@ -291,7 +288,7 @@ def main():
                 result = {"recorded": True}
         print(json.dumps(result, indent=2))
         return 1 if result.get("errors") else 0
-    except (OSError, RuntimeError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"product: {exc}", file=sys.stderr)
         return 1
 

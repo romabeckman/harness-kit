@@ -475,27 +475,27 @@ def change_plan_from_compiled(records, graphs, change_id, requested_scopes=(), *
             or rec_rev.lower().startswith('provisional:')
             or up.get('sync') in {'local_only', 'failed'}
         )
+        # A local checkout can establish freshness independently of remote publication.
+        verified_local = (
+            up.get('sync') == 'local_only'
+            and bool(live_bfp)
+            and rec_rev == live_bfp
+        )
+        needs_reconciliation = bool(
+            scope_drifted or drifted_records or added_scope_records
+            or rec_rev.lower() in {'none', 'unreconciled'}
+            or (remote_provisional and not verified_local)
+        )
         reconciliation = {
             'scope_baseline_drifted': bool(scope_drifted or drifted_records or added_scope_records),
             'drifted_records': drifted_records,
             'added_scope_records': added_scope_records,
             'stale_phase_candidates': stale_candidates,
-            'handoff_stale': bool(
-                (up['phases']['handoff'] == 'completed' or up['milestone'] == 'M09')
-                and (
-                    scope_drifted
-                    or drifted_records
-                    or rec_rev.lower() in {'none', 'unreconciled'}
-                    or remote_provisional
-                )
+            'handoff_stale': needs_reconciliation and (
+                up['phases']['handoff'] == 'completed' or up['milestone'] == 'M09'
             ),
             'remote_provisional': remote_provisional,
-            'needs_reconciliation': bool(
-                scope_drifted
-                or drifted_records
-                or rec_rev.lower() in {'none', 'unreconciled'}
-                or remote_provisional
-            ),
+            'needs_reconciliation': needs_reconciliation,
         }
 
     chg_detail = {

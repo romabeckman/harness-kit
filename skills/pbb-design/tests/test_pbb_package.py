@@ -30,6 +30,12 @@ class Publication(unittest.TestCase):
         self.src.write_text(json.dumps(self.doc), encoding="utf8")
         return self.call("write", self.src, self.work, *args, blocked=blocked)
 
+    def test_validated_entry_exposes_readiness_for_handoff(self):
+        from runpy import run_path
+        self.write()
+        records = run_path(str(SCRIPT))['check_entry']((self.work / 'PBB.md').read_text(encoding='utf8'), False)
+        self.assertEqual(records['PBI01']['Refinement state'], 'ready_for_refinement')
+
     def test_provenance_checked_before_asset_staging(self):
         question = next(row for row in self.doc['records'] if row['id'] == 'Q01')
         question['fields']['Answered by'] = 'model'

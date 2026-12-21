@@ -55,13 +55,7 @@ Derive document links only from typed `memory.edges` to non-change records. Leav
 
 ### Local user cache
 
-Before using an existing cache or after editing preferences run `python scripts/local_memory.py <business-root> --check`. On `BLOCKED`, ignore cached values, retain the file and report the gap. Resolve permissions independently. Use checkout mappings only within separately authorized paths. Ignore unrelated keys. A cache cannot grant access, approve scope or select the active change.
-
-`<business-root>/.local-memory.toml` stores optional local actor preferences and project checkout mappings. Keep it outside version control and domain indexes. Do not store personal identifiers or credentials.
-
-1. After a successful orientation `--check`, run `python scripts/local_memory.py <business-root>` for authorized `setup`. The helper ensures the root ignore rule, creates a valid TOML cache with no profile when missing, and preserves an existing cache byte for byte. It returns `{"status":"COMPLETED","cache":"created|existing"}` or `{"status":"BLOCKED","reason":"<reason>"}` with exit code 2. Do NOT output conversational text from the helper. On failure preserve the verified orientation and report the cache gap.
-2. Apply only explicitly confirmed local preferences using the [actor role protocol](#local-actor-role). Verify the resulting file when applying a change. Empty actor preferences are valid. Retrieval and review are read-only. Autonomous setup may initialize an empty cache and never infers or writes a role or an opt-out.
-- Inspect the actual revision and record unavailable/stale references as gaps. Index generation checks pointer shape only, not external availability. A missing pointer does not invalidate local domain routing.
+Delegate cache setup and path mapping to [local-memory](../../local-memory/SKILL.md) after successful root orientation. Follow its [cache contract](../../local-memory/references/cache.md). Apply only confirmed preferences under the [actor role protocol](#local-actor-role). Retrieval and review are read-only. Report unavailable or stale project references as gaps. Index generation checks pointer shape only.
 
 ### Local actor role
 

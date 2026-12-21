@@ -26,6 +26,17 @@ Continue without a profile and remember this preference
 <Say how to mark a selected role as a remembered preference. Explain that authorized setup creates the local cache even if the participant skips the profile. State the next preparation action.>
 ```
 
+## Prototype behavior
+
+```text
+[Phase NN - <active phase>] <review goal and recommendation>
+1. Static — visual layout only, lowest effort.
+2. Scripted — navigation between prepared states, moderate effort.
+3. Functional — approved local logic, higher effort.
+Which behavior should we generate?
+Next — <variant and review scope>
+```
+
 ## Preparation entry
 
 ```text

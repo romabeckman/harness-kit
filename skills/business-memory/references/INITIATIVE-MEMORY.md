@@ -8,9 +8,17 @@ Use after bootstrap establishes an upstream checkpoint. The [phase contract](../
 
 For each new completion of 01–08 use one matching `COMPLETED` phase delta. Include a `decision` with the verified participant answer in `content.answer`, `content.accepted_phase` equal to the two-digit phase, and `authority: human` (also accepts `user` or `human-validated decision`). Link its ID through an evidence item's `affected_ids` and supply the source `locator`. Verify that the source explicitly accepts this phase and revision. A role or answer to an individual question cannot establish that acceptance. Without acceptance retain `awaiting_review`. Existing completions remain readable.
 
+## Managed operations
+
+For integrated writes (except new prototypes, which allocate their own operation), including M00, use `python scripts/workspace_temp.py create <business-root> change:<id>` from this skill. Use the returned absolute `work` directory as `<op>` for a single publication. It lives in Git-ignored `.temp/<change-id>/<operation-id>/`. Never create loose temporary files in a checkout or persist scratch locators as evidence. In read-only sessions skip creation and cleanup.
+
+- Use `<op>/candidate.md`, `<op>/delta.json` and `<op>/package/` as applicable. Keep any other generated inputs in this operation and remove only verified disposable inputs you created. Use separate operations for attachment and semantic writes.
+- Successful managed CLI publications remove unchanged consumed files and empty operation directories. On `cleanupPending` report the path and reason. Preserve uncertain files and unfinished operations. Never replay a successful write to clean up.
+- On resume run `workspace_temp.py inspect <business-root> change:<id>`. Use `recover <business-root> change:<id> --work <op>` for a known interrupted operation. Reconcile unpublished inputs with the current checkpoint and revision before retrying. For a verified receipt run `cleanup <business-root> change:<id> --work <op>` with cleanup authority. For your own abandoned operation containing only its owner marker run `cancel <business-root> change:<id> --work <op>`. Never sweep by age or delete another operation.
+
 ## CLI
 
-Use `scripts/initiative_memory.py <operation> <business-root> change:<id>`. Use paths outside the domain root for candidate and delta inputs. Resolve authority and write permissions first.
+Use `scripts/initiative_memory.py <operation> <business-root> change:<id>`. Use [managed operations](#managed-operations) for candidate and delta inputs. Resolve authority and write permissions first.
 
 1. **Resume.** Use `memory_graph.py <business-root> --retrieve --change change:<id>` for scoped routing, then `retrieve` for the selected initiative. The current change owns next action and progress. Interpret `records` as latest completed versions by (kind, ID), qualified by their authority. Inspect relevant history for open questions, partial work and superseded decisions. A missing referenced partition is a blocker. Do not fall back to packages.
 2. **Prepare.** Retain the read fingerprint or run `snapshot` before working. Reconcile baseline drift. Copy the current change verbatim into a candidate, retain its initiative pointer, update the checkpoint once, and increment its revision by one. Use complete replacement records for affected identities only. For completed decisions preserve the literal response in `content.answer`. Keep incomplete responses in partial history. Retire records explicitly in their content. Omission never deletes an ID. Keep stable IDs and reference endpoints across revisions. Do not write the checkpoint separately for this delta.
