@@ -10,11 +10,11 @@ For each new completion of 01–08 use one matching `COMPLETED` phase delta. Inc
 
 ## Managed operations
 
-For every integrated write, including M00, use `python scripts/workspace_temp.py create <business-root> change:<id>` from this skill. Use the returned absolute `work` directory as `<op>` for a single publication. It lives in Git-ignored `.temp/<change-id>/<operation-id>/`. Never create loose temporary files in a checkout or persist scratch locators as evidence. In read-only sessions skip creation and cleanup.
+For integrated writes (except new prototypes, which allocate their own operation), including M00, use `python scripts/workspace_temp.py create <business-root> change:<id>` from this skill. Use the returned absolute `work` directory as `<op>` for a single publication. It lives in Git-ignored `.temp/<change-id>/<operation-id>/`. Never create loose temporary files in a checkout or persist scratch locators as evidence. In read-only sessions skip creation and cleanup.
 
 - Use `<op>/candidate.md`, `<op>/delta.json` and `<op>/package/` as applicable. Keep any other generated inputs in this operation and remove only verified disposable inputs you created. Use separate operations for attachment and semantic writes.
 - Successful managed CLI publications remove unchanged consumed files and empty operation directories. On `cleanupPending` report the path and reason. Preserve uncertain files and unfinished operations. Never replay a successful write to clean up.
-- On resume run `workspace_temp.py inspect <business-root> change:<id>`. Use `recover <business-root> change:<id> --work <op>` for a known interrupted operation. Reconcile unpublished inputs with the current checkpoint and revision before retrying. For a verified receipt run `cleanup <business-root> change:<id> --work <op>` with cleanup authority. Never sweep by age or delete another operation.
+- On resume run `workspace_temp.py inspect <business-root> change:<id>`. Use `recover <business-root> change:<id> --work <op>` for a known interrupted operation. Reconcile unpublished inputs with the current checkpoint and revision before retrying. For a verified receipt run `cleanup <business-root> change:<id> --work <op>` with cleanup authority. For your own abandoned operation containing only its owner marker run `cancel <business-root> change:<id> --work <op>`. Never sweep by age or delete another operation.
 
 ## CLI
 

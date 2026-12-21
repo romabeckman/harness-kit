@@ -1748,6 +1748,43 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertFalse((self.root / '.temp').exists())
         self.assertEqual(im.retrieve(*args)['records'][0]['content']['answer'], '7 days')
 
+    def test_early_prototype_preserves_discovery(self):
+        import initiative_memory as im
+        previous = dict(current_phase='discovery', milestone='M01', phases={'discovery':'awaiting_review'})
+        im.preserve_active_phase(previous, dict(previous, prototype='pending_review'))
+        with self.assertRaisesRegex(ValueError, 'Preserve active phase'):
+            im.preserve_active_phase(previous, dict(previous, current_phase='prototyping', milestone='M07'))
+
+    def test_prototype_preparation_guards(self):
+        import business_design as design
+        import workspace_temp as temp
+        import handoff
+        self.checkout_domain()
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+        }))
+        args = self.root, 'change:chg-001'
+        with self.assertRaises(ValueError):
+            design.prepare(*args, 'missing', 'demo', 'static', None)
+        self.assertFalse((self.root / '.temp').exists())
+        with self.assertRaises(ValueError):
+            design.prepare(*args, 'none', 'demo', 'functional', None)
+        work = temp.create(*args)
+        temp.cancel(*args, work)
+        self.assertFalse(work.exists())
+        result = design.prepare(*args, 'none', 'demo', 'static', None)
+        with self.assertRaises(ValueError):
+            temp.cancel(*args, Path(result['work']))
+        folder = Path(result['destination'])
+        (folder / 'index.html').write_text('<script>alert(1)</script>')
+        (folder / 'README.md').write_text('Behavior: static\n## Structural Specification\nExample')
+        with self.assertRaisesRegex(ValueError, 'Static'):
+            design.check_behavior(design.files(folder), 'static')
+        packet = handoff.assess(self.root, m.read_record(self.root, change), [])
+        self.assertFalse(packet['handoff_eligible'])
+        self.assertFalse(packet['development_authorized'])
+        self.assertTrue(packet['blockers'])
+
     def test_owned_temp_cleanup_and_recovery(self):
         import workspace_temp as temp
         args = self.root, 'change:chg-001'
@@ -1782,6 +1819,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
                                      capture_output=True, text=True)
             self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
             self.assertNotIn('cleanupPending', json.loads(process.stdout))
+            return json.loads(process.stdout)
 
         operation = temp.create(*args[:2])
         package = operation / 'package'
@@ -1792,18 +1830,20 @@ class UpstreamCheckpointTests(unittest.TestCase):
         candidate.write_text(content.replace('Checkpoint revision: 7', 'Checkpoint revision: 8'), encoding='utf8')
         invoke('publish', '--work', package, '--candidate', candidate, '--expect', design.snapshot(*args))
         self.assertFalse(operation.exists())
-        operation = temp.create(*args[:2])
-        invoke('reserve', '--work', operation, '--variant', 'preview')
+        prepared = invoke('prepare-prototype', '--variant', 'preview', '--behavior', 'static')
+        operation = Path(prepared['work'])
         folder = self.root / '03-product/design/prototypes/chg-001/preview'
         pbb = self.root / '00-project-status/pbb/chg-001/checkout-fast/PBB.md'
         (folder / 'index.html').write_text('<main>Test</main>')
         link = Path(os.path.relpath(pbb, folder)).as_posix()
-        (folder / 'README.md').write_text(f'[PBB]({link})\n[View](index.html)\n## Structural Specification\nScreen')
+        self.assertEqual(prepared['backlink'], link)
+        self.assertEqual(Path(prepared['destination']), folder)
+        (folder / 'README.md').write_text(f'Behavior: static\n[PBB]({link})\n[View](index.html)\n## Structural Specification\nScreen')
         candidate = operation / 'candidate.md'
         content = change.read_text(encoding='utf8').replace('Checkpoint revision: 8', 'Checkpoint revision: 9')
         locator = folder.relative_to(self.root).as_posix() + '/README.md'
         candidate.write_text(content.replace('- Consolidation:', f'- Prototype: {locator} (high, static, pending_review)\n- Consolidation:'), encoding='utf8')
-        invoke('register', '--candidate', candidate, '--expect', design.snapshot(*args))
+        invoke('finalize-prototype', '--work', operation)
         self.assertFalse((self.root / '.temp').exists())
         self.assertIn(locator, pbb.read_text())
         self.assertIn(locator, (self.root / '00-project-status/.graph.json').read_text())

@@ -172,6 +172,14 @@ def check_acceptance(previous, proposed, delta=None):
                 f'{name}: missing human acceptance and linked evidence. Use awaiting_review.')
 
 
+def preserve_active_phase(previous, proposed):
+    active = previous['current_phase']
+    if active != 'prototyping' and previous['phases'].get(active) in ('in_progress', 'awaiting_review'):
+        require(all(proposed.get(key) == previous.get(key) for key in
+                    ('current_phase', 'milestone', 'milestone_qualifier')),
+                'Preserve active phase and milestone for early prototype')
+
+
 def publish(root, change, candidate, delta, expect):
     validate(delta)
     for artifact in delta.get('artifacts', []):
@@ -187,6 +195,8 @@ def publish(root, change, candidate, delta, expect):
         body = POINTER.sub('', candidate).rstrip()
         draft = graph.read_record(root, path, content=body)
         require(draft['id'] == change and draft.get('upstream'), 'Invalid checkpoint owner')
+        if delta['phase'] == '07':
+            preserve_active_phase(record['upstream'], draft['upstream'])
         check_acceptance(record['upstream']['phases'], draft['upstream']['phases'], delta)
         rev = draft['upstream']['checkpoint_revision']
         key = digest(encoded(dict(owner=change, revision=rev, previous=previous, delta=delta)))

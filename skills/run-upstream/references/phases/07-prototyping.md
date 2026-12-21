@@ -19,9 +19,10 @@ Apply the [phase contract](../phase-contract.md). Require a UI request, relevant
 
 ## Generate and review
 
-1. Use the [generator's fidelity and behavior contract](../../../ui-prototype/SKILL.md#generate-choose-visual-fidelity-and-behavior-separately). Select the simplest adequate combination. Require explicit functional authorization. Respect caller output restrictions before writing.
-2. Pass the goal, journey, evidence and visual source, approved vs. proposed behavior, omissions, settings, variant and authorized destination to `ui-prototype`. Use `invocation=Orchestrated` and inherited interaction mode with both specialists. Relay unresolved questions through the caller. Preserve partial results and propagate failures.
-3. Reuse the verified structural specification from the generator for that revision and scope. For outstanding visual discrepancies, request targeted comparison from the reader. Return discrepancies and affected criteria. Revise the same variant only on a material correction request. A conflicting business proposal needs a separate decision before changing accepted behavior.
+1. Honor an explicit behavior as a ceiling. If undecided in Interactive mode, use the [behavior choice](../../templates/participant-messages.md#prototype-behavior) before generation. For early integrated variants preserve the current phase, milestone and pending question in both attachment and semantic checkpoints. Record the variant for later review. Only apply M07 transitions when Phase 07 is active.
+2. Use the [generator's fidelity and behavior contract](../../../ui-prototype/SKILL.md#generate-choose-visual-fidelity-and-behavior-separately). Select the simplest adequate combination. Require explicit functional authorization. Respect caller output restrictions before writing.
+3. Pass the goal, journey, evidence and visual source, approved vs. proposed behavior, omissions, settings, variant and authorized destination to `ui-prototype`. Use `invocation=Orchestrated` and inherited interaction mode with both specialists. Relay unresolved questions through the caller. Preserve partial results and propagate failures.
+4. Reuse the verified structural specification from the generator for that revision and scope. For outstanding visual discrepancies, request targeted comparison from the reader. Return discrepancies and affected criteria. Revise the same variant only on a material correction request. A conflicting business proposal needs a separate decision before changing accepted behavior.
 
 ### Browser unavailable
 

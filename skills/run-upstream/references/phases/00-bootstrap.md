@@ -13,6 +13,8 @@ Resolve the destination, then the functional role. In Interactive mode use the [
 | Memory destination | Use the supplied destination, a verified root from the current context, or the active workspace if it has domain orientation. Check the [root orientation contract](../../../business-memory/references/DOCUMENT-CONTRACT.md#area-specific-ownership-rules) at those exact paths. | No destination is resolved. If several roots match, present the candidates. Offer the active workspace when empty apart from optional `.git` metadata. |
 | Functional role | A role, a skip or an opt-out is already resolved by the [actor protocol](../../../business-memory/references/INDEX-RULES.md#local-actor-role). | The role is unresolved and the actor protocol allows prompting. Use the role choices in the participant template. |
 
+Before ending preparation resolve the participant role separately from the automated writer. Forward a supplied session role even in delegated interviews. Persist only an explicitly remembered preference. Verify it after setup and report session-only, saved or anonymous status. Never replace a participant role with the writer identity.
+
 Never infer a domain root from an application service directory. Pass role and privacy choices to `business-memory`. Apply the same actor protocol if the participant asks to stop using a profile later.
 
 ## Readiness and preparation

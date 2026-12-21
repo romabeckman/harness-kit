@@ -132,9 +132,26 @@ def finish(root, change, captured):
         return {'cleanupPending': str(folder), 'cleanupReason': str(error)}
 
 
+def cancel(root, change, folder):
+    with graph.publication_lock(root):
+        folder = owned(root, change, folder)
+        require([p.name for p in folder.iterdir()] == ['.owner'], 'Preserve nonempty operation')
+        marker = folder / '.owner'
+        marker.unlink()
+        try:
+            folder.rmdir()
+        except OSError:
+            with marker.open('x', encoding='utf8') as stream:
+                stream.write(change + '/' + folder.name)
+            raise
+        for directory in (folder.parent, folder.parent.parent):
+            if not any(directory.iterdir()):
+                directory.rmdir()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=['create', 'inspect', 'recover', 'cleanup'])
+    parser.add_argument('operation', choices=['create', 'inspect', 'recover', 'cleanup', 'cancel'])
     parser.add_argument('root', type=Path)
     parser.add_argument('change')
     parser.add_argument('--work', type=Path)
@@ -150,7 +167,9 @@ def main():
         else:
             require(args.work, 'Supply --work')
             work = owned(root, args.change, args.work)
-            if args.operation == 'cleanup':
+            if args.operation == 'cancel':
+                cancel(root, args.change, work)
+            elif args.operation == 'cleanup':
                 cleanup(root, args.change, work)
             else:
                 result['files'] = sorted(p.name for p in work.iterdir())

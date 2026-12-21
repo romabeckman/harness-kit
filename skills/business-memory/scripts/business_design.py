@@ -194,7 +194,48 @@ def export(root, change, package, work):
         return token
 
 
-def reserve(root, change, package, operation, variant):
+def prepare(root, change, package, variant, behavior, authorization):
+    require(behavior in ('static', 'scripted', 'functional'), 'Select prototype behavior')
+    if behavior == 'functional':
+        require(authorization and authorization.strip().lower() not in ('none', 'pending', 'unknown'),
+                'Provide explicit functional approval reference')
+    record = graph.compile_domain(root)[0].get(change)
+    require(record and record.get('upstream'), 'Missing upstream change')
+    up = record['upstream']
+    active = up.get('pbb_id', 'none')
+    if package is None:
+        package = active
+    require(package == active, f'Active PBB: {active}. Publish the requested PBB before reservation.')
+    verify(root, change)
+    operation = temp.create(root, change)
+    try:
+        target = reserve(root, change, package, operation, variant, behavior, authorization)
+    except (ValueError, OSError):
+        if [p.name for p in operation.iterdir()] == ['.owner']:
+            temp.cancel(root, change, operation)
+        raise
+    pbb = root / locations(change, package)[0] / 'PBB.md'
+    return dict(status='COMPLETED', work=str(operation), destination=str(target), package=package,
+                candidate=str(operation / 'candidate.md'), behavior=behavior,
+                readme=(target / 'README.md').relative_to(root).as_posix(),
+                backlink=Path(os.path.relpath(pbb, target)).as_posix() if package != 'none' else None,
+                next='finalize-prototype')
+
+
+def check_behavior(source, expected):
+    readme = source.get('README.md', b'').decode('utf8')
+    declarations = [line.strip() for line in readme.splitlines() if line.lower().startswith('behavior:')]
+    require(declarations == [f'Behavior: {expected}'],
+            f'Expected README line Behavior: {expected}')
+    if expected == 'static':
+        for name, data in source.items():
+            require(not name.lower().endswith(('.js', '.mjs', '.cjs')), 'Static prototype contains script')
+            if name.lower().endswith(('.html', '.htm', '.svg')):
+                require(not re.search(rb'<script\b|\son\w+\s*=|javascript\s*:', data, re.I),
+                        'Static prototype contains active behavior')
+
+
+def reserve(root, change, package, operation, variant, behavior=None, authorization=None):
     require(slug(variant), 'Invalid variant')
     operation = temp.owned(root, change, operation)
     require(package == 'none' or slug(package), 'Invalid package')
@@ -206,7 +247,7 @@ def reserve(root, change, package, operation, variant):
         require(record['upstream'].get('pbb_id', 'none') == package, 'Package identity mismatch')
         token = snapshot(root, change, package)
         with (operation / 'reservation.json').open('x', encoding='utf8') as stream:
-            json.dump(dict(package=package, variant=variant, baseline=token), stream)
+            json.dump(dict(package=package, variant=variant, baseline=token, behavior=behavior, authorization=authorization), stream)
         target.mkdir(parents=True)
     return target
 
@@ -229,6 +270,8 @@ def direct_output(root, change, package, reservation):
     readme = folder / 'README.md'
     source = files(folder)
     require(source.get('README.md') and source.get('index.html'), 'Missing README.md or index.html')
+    if reservation.get('behavior'):
+        check_behavior(source, reservation['behavior'])
     text = source['README.md'].decode('utf8')
     require(re.search(r'^## Structural Specification\s*\n\S', text, re.M), 'Missing structural specification')
     output = {}
@@ -279,7 +322,7 @@ def publish(root, change, package, work, candidate, token, *, reservation=None):
         output[change_path] = graph.stamp_history(
             change_path.read_text(encoding='utf8'), candidate.read_bytes().decode('utf8')
         ).encode('utf8')
-        from initiative_memory import check_acceptance, read_pointer
+        from initiative_memory import check_acceptance, read_pointer, preserve_active_phase
         draft = output[change_path].decode('utf8').replace('\r\n', '\n')
         require(read_pointer(draft) ==
                 (record.get('initiative_head'), record.get('initiative_revision')),
@@ -297,8 +340,12 @@ def publish(root, change, package, work, candidate, token, *, reservation=None):
         proposed = graph.read_record(root, change_path, content=draft).get('upstream') or {}
         if reservation:
             detail = proposed.get('prototype_detail') or {}
+            if reservation.get('behavior'):
+                require(detail.get('behavior') == reservation['behavior'], 'Behavior differs from reservation')
             require(detail.get('path') == locator and detail.get('review_status') == 'pending_review',
                     'Expected reserved prototype pending review')
+        if operation and (reservation or proposed.get('current_phase') == 'prototyping'):
+            preserve_active_phase(previous, proposed)
         check_acceptance(previous.get('phases', {}), proposed.get('phases', {}))
         if package != 'none' and previous.get('pbb_id') == package:
             backlog = locations(change, package)[0]
@@ -353,10 +400,12 @@ def publish(root, change, package, work, candidate, token, *, reservation=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=['snapshot', 'export', 'publish', 'verify', 'reserve', 'register'])
+    parser.add_argument('operation', choices=['snapshot', 'export', 'publish', 'verify', 'reserve', 'register', 'prepare-prototype', 'finalize-prototype'])
     parser.add_argument('root', type=Path)
     parser.add_argument('change')
-    parser.add_argument('package')
+    parser.add_argument('package', nargs='?')
+    parser.add_argument('--behavior')
+    parser.add_argument('--authorization')
     parser.add_argument('--variant')
     parser.add_argument('--work', type=Path)
     parser.add_argument('--candidate', type=Path)
@@ -364,6 +413,20 @@ def main():
     args = parser.parse_args()
     common = (args.root.resolve(), args.change, args.package)
     try:
+        if args.operation == 'prepare-prototype':
+            print(json.dumps(prepare(*common, args.variant, args.behavior, args.authorization)))
+            return 0
+        if args.operation == 'finalize-prototype':
+            require(args.work, 'Supply --work from prepare-prototype')
+            folder = temp.owned(common[0], args.change, args.work)
+            reservation = json.loads(safe(folder, 'reservation.json').read_text(encoding='utf8'))
+            require(isinstance(reservation, dict) and reservation.get('behavior'), 'Missing prepared behavior')
+            require(args.package in (None, reservation.get('package')), 'Reserved package differs')
+            common = (*common[:2], reservation['package'])
+            args.candidate = folder / 'candidate.md'
+            args.expect = snapshot(*common)
+            args.operation = 'register'
+        require(common[2], 'Supply package or none')
         captured = None
         if args.operation == 'reserve':
             require(args.work and args.variant, 'Need --work and --variant')

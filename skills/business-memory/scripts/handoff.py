@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import sys
 
-from memory_graph import _validate_artifact_locator, markdown_structure, read_record, require
+from memory_graph import change_plan, _validate_artifact_locator, markdown_structure, read_record, require
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'pbb-design/scripts'))
 from pbb_package import check_entry, links
@@ -61,6 +61,31 @@ def verify_selection(upstream, records):
     return selected
 
 
+def assess(root, record, selected):
+    up = record['upstream']
+    plan = change_plan(root, record['id'])
+    reconciliation = plan['reconciliation']
+    blockers = []
+    target = up.get('handoff_target')
+    if target not in ('run-downstream', 'direct-development', 'scope-refinement'):
+        blockers.append('No active handoff target')
+    if target in ('run-downstream', 'none', None) and not selected:
+        blockers.append('No selected PBIs')
+    if up.get('handoff_authorization', 'none') in ('none', 'pending'):
+        blockers.append('Missing handoff authorization')
+    if up.get('prototype_detail', {}).get('review_status') in ('pending_review', 'changes_requested'):
+        blockers.append('Prototype pending review')
+    if reconciliation.get('needs_reconciliation') or reconciliation.get('handoff_stale') or plan['domain_claim_conflicts']:
+        blockers.append('Reconcile baseline and conflicts')
+    if record.get('blocked') or record.get('archived') or set(up['phases'].values()) & {'blocked', 'stale'}:
+        blockers.append('Blocked, stale or archived change')
+    if up['phases']['handoff'] != 'completed':
+        blockers.append('Incomplete handoff. Verify any local exception separately.')
+    return dict(status='COMPLETED', structural_validation='PASSED', selected_pbis=selected,
+                handoff_eligible=not blockers, development_authorized=False,
+                blockers=blockers, requires_decision_verification=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root', type=Path)
@@ -85,10 +110,11 @@ def main():
         verify_prototype(root, upstream, sections, entry, text)
         if entry:
             selected = verify_selection(upstream, check_entry(text, False))
-        print(json.dumps({'status': 'COMPLETED', 'selected_pbis': selected}))
+        print(json.dumps(assess(root, record, selected)))
         return 0
     except (ValueError, OSError, KeyError, RuntimeError) as error:
-        print(json.dumps({'status': 'BLOCKED', 'reason': str(error)}))
+        print(json.dumps(dict(status='BLOCKED', structural_validation='FAILED', reason=str(error),
+                              handoff_eligible=False, development_authorized=False, selected_pbis=[], blockers=[str(error)])))
         return 2
 
 

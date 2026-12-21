@@ -17,9 +17,9 @@ Use `scripts/business_design.py` from this skill. All commands take `<business-r
 
 ### New prototype in place
 
-1. Run `reserve <business-root> change:<id> <pbb-id> --work <op> --variant <slug>`. Use the returned `destination` exactly once. It is the final `03-product/design/prototypes/<change-id>/<slug>/` directory. Keep the reservation until registration. For existing variants use the revision procedure below.
-2. Generate HTML, dependencies and README with Structural Specification directly there. Include the local entry link and, for an active package, a relative backlink to its published PBB.md. Verify the files and take a fresh `snapshot` after generation. Use the fingerprint for this reviewed content only.
-3. Prepare the next attachment checkpoint in `<op>/candidate.md`. Preserve the initiative pointer, existing variants and unrelated phase state. Set the full principal README locator with `pending_review`. Run `register <business-root> change:<id> <pbb-id> --candidate <op>/candidate.md --expect <fingerprint>`. Registration checks the reserved baseline, adds the PBB link if needed and publishes indexes. Apply Verify below. On failure retain the files and reservation for reconciliation. Never overwrite an existing variant to retry.
+1. Run `prepare-prototype <business-root> change:<id> [<expected-pbb-id>] --variant <slug> --behavior <static|scripted|functional>`. For functional work verify explicit approval and add `--authorization <decision-locator>`. Pass the intended PBB ID when a package is required. If missing, publish it first. The command resolves the active package, creates the operation and reserves the final directory. Never create another operation for this step.
+2. Pass the returned `destination` unchanged to the generator. Require the exact README line `Behavior: <behavior>`, local HTML link, Structural Specification and a Markdown link to the returned `backlink` when present. Verify actual behavior against the chosen level. Static HTML must be script-free.
+3. At the returned `candidate` path prepare the next attachment checkpoint. Preserve the initiative pointer, existing variants and unrelated phase state. Use the returned `readme` with chosen fidelity, behavior and `pending_review`. Run `finalize-prototype <business-root> change:<id> --work <returned-work>`. It takes the current fingerprint and checks the reservation baseline, behavior declarations, references and indexes. Apply Verify below. Keep failed registrations for recovery. Use export for revisions.
 
 ### Package publication and prototype revisions
 
