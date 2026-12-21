@@ -159,12 +159,17 @@ Start with the relevant `.digest.md` and follow the route for the task.
 
 ---
 
-## 5. Dreaming & Experiential Learning (`project-dreaming` + `dream-evaluator`)
+## 5. Dreaming & Experiential Learning
 
-HarnessKit uses **"Dreaming"** in two distinct, complementary ways to keep long-term memory accurate and continuously improving without retraining model weights:
+HarnessKit uses Dreaming to consolidate project knowledge and learn from verified deliveries.
 
-1. **Dream-Inspired Consolidation (inside `project-memory`):** During Stage 4 of `project-memory`, a bounded consolidation pass reconciles overlapping claims, deduplicates redundant descriptions, preserves unresolved conflicts, and curates `.digest.md` so broadly useful invariants stay visible while feature details remain in their owning documents. It runs only when invoked (never as a background daemon).
-2. **Project Dreaming (`project-dreaming` & `dream-evaluator`):** Not every delivery observation belongs in permanent ADRs. After a verified TDD delivery (interactive or Autonomous Orchestrator Phase E or SDK `hrns run --dreaming`), `project-dreaming` reviews the episode's requirements, tests, code, and rework attempts to record falsifiable hypotheses in `docs/harness-history/learning/active/<id>.md`.
+1. **Dream: consolidate project memory.** In stages 4 and 5, `project-memory` reconciles claims and curates `docs/.digest.md`. Request consolidation when source changes invalidate documentation, claims conflict, or a recurring mistake warrants a durable reminder. Provide the project path, affected domain, evidence, and next task. The default budget is one grounding pass and one consolidation pass per selected domain. A no-change result is valid.
+
+   Reconcile duplicate claims and affected references. Preserve evidence, IDs, conditions, unresolved conflicts, and the distinction between requirements, observations, and hypotheses. Promote grounded knowledge useful across tasks into the digest. Keep feature details in their canonical documents.
+
+   Consolidation runs as part of a `project-memory` invocation. It follows the skill's project documentation scope. Report changed paths, digest changes, checks performed, and evidence gaps. Preserve equivalent content and dates, synchronize affected indexes, and distinguish partial evidence coverage from blocked validation.
+
+2. **Project Dreaming.** After a verified TDD delivery (interactive, Autonomous Orchestrator Phase E, or SDK `hrns run --dreaming`), `project-dreaming` reviews requirements, tests, code, and rework attempts to record falsifiable hypotheses in `docs/harness-history/learning/active/<id>.md`. The evaluation process below determines whether a hypothesis becomes durable guidance.
 
 ### How `dream-evaluator` Promotes Learning into Long-Term Memory
 

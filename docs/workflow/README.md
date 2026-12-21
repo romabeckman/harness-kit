@@ -41,7 +41,8 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 | `run-upstream` | Orchestrate collaborative, resumable upstream discovery, Lean Inception vision/MVP sequencing, PBB, and prototyping | Progressive updates in `business-memory` (`00-project-status/changes/<id>.md` `UPSTREAM CHECKPOINT` and `01`–`05`), published backlogs under `00-project-status/pbb/` and prototypes under `03-product/design/prototypes/`, and authorized handoffs |
 | `run-downstream` | Validate technical intake and workspace, choose a delivery route, and reconcile evidence | Confirmed route and delivery evidence |
 | `autonomous-orchestrator` | Execute the complete delivery route with persisted phases and review gates | Product state under `docs/product/` |
-| `local-memory` | Resolve and save authorized checkout links | Local `.local-memory.toml` files |
+| `local-memory` (internal) | Called by orchestrators and other skills to resolve and save authorized checkout links | Local `.local-memory.toml` files |
+| `troubleshooting` (internal) | Called by orchestrators and other skills to look up or record diagnostics for shared failures | Applicable checks and reusable diagnostic records |
 | `ui-prototype` | Try a feature before implementation, or analyze a supplied mockup | Static, scripted, or explicitly functional local prototype, or a structural frontend specification |
 | `read-ui-prototype` | Use the existing read-only entry point for supplied screens or frames | Semantic UI specification for `developer-frontend` |
 

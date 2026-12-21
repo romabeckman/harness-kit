@@ -1,50 +1,36 @@
 ---
 name: help
-description: Answer practical questions about installing HarnessKit, setting up project workflows, and choosing or invoking its skills. Use when the user needs guidance from the repository README or workflow guides; do not use to perform project work or diagnose application failures.
+description: Guide users through HarnessKit installation, workspace setup, workflow handoffs, and skill selection. Use for practical questions answered by the HarnessKit README or workflow guides. Route requests to execute work or diagnose failures to the appropriate workflow.
 ---
 
 # Help
 
-## Sources
+## Resolve the sources
 
-Use only these sources for HarnessKit guidance:
+Use the HarnessKit root containing this skill or an authorized HarnessKit checkout. Use only its root `README.md` and Markdown files under `docs/workflow/` as evidence. A consuming project's README and workflow files are outside this scope.
 
-1. Read the repository-root `README.md` and `docs/workflow/README.md`.
-2. Select the relevant workflow guide. Use this routing table before opening other guides.
+Read the relevant sections of the sources below. Use the workflow index to find additional guides within `docs/workflow/` only when needed. Missing optional guides do not block an answer supported by the available sources.
 
-| Question | Source |
+| Question | Start with |
 | --- | --- |
-| Plugin installation and quick commands | `README.md`, **Installation & Quick Commands** |
-| New or existing project setup, daily skill choice, and workflow invocation | `docs/workflow/PLAYBOOK-DAILY-USE.md` |
-| End-to-end upstream and downstream process | `docs/workflow/SDLC.md` |
-| Business Memory and Project Memory concepts | `docs/workflow/LONG-TERM-MEMORY.md` |
-| PBB, technical refinement, and short-term artifacts | `docs/workflow/SHORT-TERM-MEMORY.md` |
-| Harness optimization or Project Dreaming | `docs/workflow/META-HARNESS.md` or `docs/workflow/PROJECT-DREAMING.md` |
+| Install HarnessKit or find platform commands | [HarnessKit README](../../README.md), **Installation & Quick Commands** |
+| Choose a skill or identify who uses it | [Decision guide](../../docs/workflow/PLAYBOOK-DAILY-USE.md#decision-guide) and [workflow index](../../docs/workflow/README.md) |
+| Start with a new or existing project | [Project entry points](../../docs/workflow/PLAYBOOK-DAILY-USE.md#where-to-start-for-a-new-or-existing-project) |
+| Set up Project Memory, Business Memory, or a workspace with several repositories | [Project Memory setup](../../docs/workflow/PLAYBOOK-DAILY-USE.md#flow-1-initialize-project-memory-when-needed), [Business Memory setup](../../docs/workflow/PLAYBOOK-DAILY-USE.md#flow-2-initialize-business-memory-when-needed), and the [workspace example](../../docs/workflow/PLAYBOOK-DAILY-USE.md#work-from-the-product-workspace) when applicable |
+| Run discovery, hand off a change, or prepare delivery | [Upstream](../../docs/workflow/PLAYBOOK-DAILY-USE.md#flow-3-run-upstream) or [downstream](../../docs/workflow/PLAYBOOK-DAILY-USE.md#flow-4-run-downstream), then [Agentic SDLC](../../docs/workflow/SDLC.md) for details |
+| Implement directly or decide whether to refine scope first | [Direct TDD](../../docs/workflow/PLAYBOOK-DAILY-USE.md#flow-5-implement-directly-with-tdd) |
+| Understand memory, PBB, or technical specifications | [Long-Term Memory](../../docs/workflow/LONG-TERM-MEMORY.md) or [Short-Term Memory](../../docs/workflow/SHORT-TERM-MEMORY.md) |
+| Choose a review or runtime QA | [Review](../../docs/workflow/PLAYBOOK-DAILY-USE.md#flow-6-review) |
+| Improve a skill or review lessons from a delivery | [Meta-Harness](../../docs/workflow/META-HARNESS.md) or [Project Dreaming](../../docs/workflow/PROJECT-DREAMING.md) |
 
-3. Follow links to other files in `docs/workflow/` only when needed to answer the question.
-4. Do not read project-specific files, skill instructions, SDK documentation, or other repository documents as evidence for an answer. If the allowed sources do not answer the question, say what is missing and point to the most relevant listed guide or skill.
+## Answer
 
-## Answer questions
-
-1. Identify whether the question concerns installation, starting or configuring a project workflow, choosing a skill, or understanding a HarnessKit concept.
-2. Find the answer in the relevant source section. Use the README for installation commands and the workflow guides for practical usage and routing.
-3. Give direct, ordered steps. Keep exact command syntax intact and distinguish plugin slash commands from terminal commands such as `hrns`.
-4. State prerequisites and branches that affect the answer, such as a new project versus an existing project, or a project with missing versus usable project memory.
-5. Link to the supporting README or workflow guide and name its relevant heading. Do not claim a command or behavior that the allowed sources do not establish.
-6. Answer in the user's language. Explain unfamiliar HarnessKit terms briefly when they are needed.
-
-## Boundaries
-
-- This skill provides explanations and navigation. It does not install plugins, change project configuration, invoke other skills, or troubleshoot application/runtime failures.
-- For a request to perform work, identify the appropriate command or skill from the allowed sources and explain the next step.
-- Preserve uncertainty. If sources conflict or omit a detail, report that limitation rather than guessing.
+1. Give the documented recommendation for the user's situation. Include only prerequisites and decisions that affect the next action.
+2. For usage questions, show the documented command or invocation and the inputs the user needs. Distinguish plugin commands from terminal commands and user entry points from internal skills called by a workflow.
+3. For a request to execute work, explain the relevant entry point without executing commands, invoking skills, or changing files.
+4. When sources are unavailable, incomplete, or conflicting, state the gap. Give any supported guidance and point to the relevant guide by name. Links outside the allowed sources are referrals only.
+5. For any reported problem with HarnessKit itself, include [HarnessKit GitHub Issues](https://github.com/romabeckman/harness-kit/issues) as the place to report it.
 
 ## Output
 
-Use a concise response with these parts when they fit the question. Translate the labels to the user's language:
-
-- **Answer:** direct answer.
-- **Steps:** ordered actions or command(s), when applicable.
-- **Source:** relevant file and heading.
-
-Omit empty parts. Ask one focused follow-up question only when the missing detail changes the recommended route.
+Reply in the user's language. Use **Answer** for the recommendation, **Steps** for applicable actions, and **Sources** for links to the supporting sections. Translate labels and omit empty parts. Preserve command syntax. Ask one focused question when the missing detail determines the route and the documented alternatives do not resolve it.

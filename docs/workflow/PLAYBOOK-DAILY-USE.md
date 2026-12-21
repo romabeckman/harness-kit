@@ -1,21 +1,19 @@
 # HarnessKit: Daily Use Playbook
 
+## Contents
+
+- [Where to start for a new or existing project](#where-to-start-for-a-new-or-existing-project)
+- [Decision guide](#decision-guide)
+- [Flow 1: initialize project memory when needed](#flow-1-initialize-project-memory-when-needed)
+- [Flow 2: initialize Business Memory when needed](#flow-2-initialize-business-memory-when-needed)
+- [Flow 3: run upstream](#flow-3-run-upstream)
+- [Flow 4: run downstream](#flow-4-run-downstream)
+- [Flow 5: implement directly with TDD](#flow-5-implement-directly-with-tdd)
+- [Flow 6: review](#flow-6-review)
+- [Flow 7: optimize the harness](#flow-7-optimize-the-harness)
+- [Common mistakes](#common-mistakes)
+
 Practical routing guide for project skills and agents. Invoke only the smallest workflow that covers the task.
-
-> [!TIP]
-> Refinement in Flow 2 is optional. For clear, bounded changes, invoke `tdd-orchestrator` directly in Flow 3 and use existing project memory to guide development. For complex scenarios needing refinement, start with business refinement using `pbb-design`, then technical refinement using `scope-refinement`. The flow numbers organize this guide; they are not mandatory steps for every task.
-
-Commands below use the HarnessKit slash-command syntax. Supply the task context with the invocation. Exact execution rules remain in each skill's `SKILL.md`; agent names identify responsibility rather than additional mandatory invocations.
-
-For interactive use, enter these commands in your AI coding tool with the HarnessKit plugin installed. You can review results and clarify the next request between invocations. Commands beginning with `hrns` belong in a terminal and are covered by the separate [CLI playbook](../../sdk/docs/PLAYBOOK-DAILY-USE.md).
-
-## Before starting
-
-- Identify project path, domain, desired outcome, acceptance criteria, and constraints.
-- Route an explicitly supplied document path directly. Otherwise, use `docs/.digest.md` and `docs/.graph.json` for targeted orientation. Follow required related documents and only relevant optional routes; fall back to scoped file searches when routing is missing or stale.
-- Preserve user and repository rules. Skills do not override them.
-- Choose an agent whose ownership matches the work.
-- Define applicable checks before starting. Require executed evidence for implementation and runtime claims; distinguish documentation checks, inspected source, and unverified behavior.
 
 ## Where to start for a new or existing project
 
@@ -31,35 +29,40 @@ Do not invoke `business-memory` as a substitute for the upstream workflow. It is
 
 ## Decision guide
 
-| Need | Skill | Primary agent |
+Choose the smallest skill that covers the task. Invoke it with `/harness-kit:<skill-name>` and provide the context in the last column. Agent names in the [workflow index](README.md#agent-routing) describe specialist responsibilities.
+
+| Need | Skill | Provide |
 | --- | --- | --- |
-| Initialize project memory or complete a partial setup | `memory-setup` | main agent coordinates setup |
-| Retrieve or consolidate persistent business-domain memory | `business-memory` | main agent routes via `memory_graph.py` |
-| Update or consolidate durable docs | `project-memory` | `software-architect` |
-| Orchestrate collaborative upstream discovery, Lean Inception MVP, and handoff | `run-upstream` | main agent facilitates with `business-memory`, `pbb-design`, and `ui-prototype` |
-| Refine business problems, outcomes, personas, and backlog | `pbb-design` | main agent conducts business refinement |
-| Refine technical scope, domain models, or cross-domain dependencies | `scope-refinement` | `software-architect` |
-| Review a feature as a local prototype | `ui-prototype` | main agent creates a static, scripted, or explicitly functional artifact |
-| Convert a prototype into UI structure | `ui-prototype` or `read-ui-prototype` | specification targets `developer-frontend` |
-| Implement backend work | `tdd-orchestrator` | `developer-backend` |
-| Implement frontend work | `tdd-orchestrator` | `developer-frontend` |
-| Implement test-focused work | `tdd-orchestrator` | `developer-qa` |
-| Implement CI/CD or infrastructure work | `tdd-orchestrator` | `developer-devops` |
-| Diagnose an unknown failure | investigation workflow | `developer-debugging` |
-| Review systemic technical risk | `the-grumpy-tech-lead` | `harness-tech-lead` |
-| Probe edge cases and security | `adversarial-qa` | `harness-qa` |
-| Validate acceptance behavior against a running application | `qa-orchestrator` | main agent coordinates runtime QA |
-| Prepare technical delivery and choose a route | `run-downstream` | confirms scope, checkouts and route |
-| Run the complete backlog loop | `autonomous-orchestrator` | owns product state and delegates specialists |
-| Propose test-selection hypotheses from a delivery | `project-dreaming` | `software-architect` |
-| Evaluate a recorded hypothesis | `dream-evaluator` | `software-architect` |
-| Record a run | `harness-tracer` | `meta-harness-agent` |
-| Compare harness runs | `harness-evaluator` | `meta-harness-agent` |
-| Propose a skill improvement | `meta-harness` | `meta-harness-agent` |
+| Get help with installation, project setup, or skills | `help` | Your question and coding tool or project context |
+| Initialize or complete Project Memory | `memory-setup` | One project root and any scope constraints. See [Flow 1](#flow-1-initialize-project-memory-when-needed). |
+| Retrieve or maintain business knowledge | `business-memory` | Business Memory root, domain or change, and requested operation. See [Flow 2](#flow-2-initialize-business-memory-when-needed) for setup. |
+| Update technical project documentation | `project-memory` | Project root, affected feature or documents, and evidence. See [Flow 1](#flow-1-initialize-project-memory-when-needed). |
+| Discover a product or resume an initiative | `run-upstream` | Product goal, Business Memory path, and change ID when resuming. See [Flow 3](#flow-3-run-upstream). |
+| Build a business backlog | `pbb-design` | Problem, users, desired outcomes, and constraints. See [PBB working packages](SHORT-TERM-MEMORY.md#2-pbb-working-packages). |
+| Refine technical scope and test scenarios | `scope-refinement` | Project paths, selected scope, rules, and unresolved decisions. See [Technical Working Memory](SHORT-TERM-MEMORY.md#3-technical-working-memory-scope-refinement-ddd). |
+| Generate a prototype or analyze a supplied mockup | `ui-prototype` | Feature or screens, desired output, and preferred fidelity when generating |
+| Analyze or compare supplied screens in read-only mode | `read-ui-prototype` | Screens or reference, target flow, and known interactions |
+| Prepare delivery and choose a route | `run-downstream` | Change ID or independent scope, affected checkouts, and constraints. See [Flow 4](#flow-4-run-downstream). |
+| Execute the complete delivery loop | `autonomous-orchestrator` | Authorized scope and project paths. Choose the Complete route through `run-downstream` when using downstream delivery. See [Flow 4](#flow-4-run-downstream). |
+| Implement a clear backend, frontend, test, or infrastructure change | `tdd-orchestrator` | Project path, behavior, acceptance criteria, and constraints. See [Flow 5](#flow-5-implement-directly-with-tdd). |
+| Review technical and architectural risk | `the-grumpy-tech-lead` | Change or code to review and relevant constraints. See [Flow 6](#flow-6-review). |
+| Probe boundaries and security against specifications | `adversarial-qa` | Implementation and machine-readable specifications. See [Flow 6](#flow-6-review). |
+| Run acceptance scenarios against an application | `qa-orchestrator` | Target, acceptance criteria, execution restrictions, and authentication profile name if needed. See [runtime acceptance QA](#runtime-acceptance-qa). |
+| Derive test-selection hypotheses from a delivery | `project-dreaming` | Project, feature, and delivery evidence. See [episode review](#review-a-development-episode-between-tasks). |
+| Evaluate a recorded hypothesis | `dream-evaluator` | Project and hypothesis ID in a fresh session. See [episode review](#review-a-development-episode-between-tasks). |
+| Record a skill session | `harness-tracer` | Session and execution evidence. See [Flow 7](#flow-7-optimize-the-harness). |
+| Compare recorded harness runs | `harness-evaluator` | Project and trace history. See [Flow 7](#flow-7-optimize-the-harness). |
+| Propose an improvement to a skill | `meta-harness` | Project, trace evidence, and behavior to improve. See [Flow 7](#flow-7-optimize-the-harness). |
+
+> **Internal skill.** Orchestrators such as `run-downstream` and other skills call `local-memory` to resolve, validate, and save authorized links between Business Memory and local project checkouts. Provide the Business Memory root and project paths to the workflow you are running.
+
+> **Internal skill.** Orchestrators and other skills call `troubleshooting` to look up or record reusable diagnostics for shared failures. Report the symptom, affected component, and environment to the workflow you are running.
+
+For an unknown failure that needs root-cause investigation, use the `developer-debugging` specialist.
 
 ## Flow 1: initialize project memory when needed
 
-Use this flow when an existing software project needs its technical memory initialized or repaired. For an empty new product, skip this flow and start with `run-upstream` in Flow 2.0. For multiple independent service repositories, run `memory-setup` separately from each project root before starting the product-level upstream workflow.
+Use this flow when an existing software project needs its technical memory initialized or repaired. For an empty new product, skip this flow and start with `run-upstream` in Flow 3. For multiple independent service repositories, run `memory-setup` separately from each project root before starting the product-level upstream workflow.
 
 ![Project Memory layers and Dream memory consolidation process](../assets/project-memory-dream-banner.png)
 
@@ -101,108 +104,103 @@ Execution follows six stages: select scope, ground knowledge, update canonical d
 
 ### Dream: consolidate project memory
 
-Dream describes the consolidation and curation inside this workflow. After grounding, compare selected claims, reconcile true duplicates and affected references, retain unresolved conflicts, and promote only grounded knowledge useful across future tasks into the digest. Preserve evidence, IDs, conditions, and the distinction between requirements, observations, and hypotheses.
+Use `project-memory` to reconcile selected knowledge after changes or conflicts. Provide the project path, affected domain, and evidence. See [Dream: consolidate project memory](LONG-TERM-MEMORY.md#5-dreaming--experiential-learning) for when to request it, scope, and expected results.
 
-Request consolidation after source changes invalidate documentation, conflicting claims appear, or an observed recurring mistake warrants a durable reminder. Name the affected domain and next task. Do not request a full repository scan for every edit. The default budget is one grounding pass and one consolidation pass per selected domain; a no-change result is valid.
+## Flow 2: initialize Business Memory when needed
 
-Dream runs when the skill is invoked. It does not schedule background work or train model parameters. Graphs route to canonical documents; the digest provides compact orientation. Structural validation does not establish factual correctness or improved LLM accuracy.
+Keep Business Memory in a dedicated repository for the product or domain. Project Memory stays inside each software repository and is set up in [Flow 1](#flow-1-initialize-project-memory-when-needed).
 
-The skill may write `docs/adr/**`, `docs/feature/**`, `docs/README.md`, `docs/.digest.md`, `docs/.graph.json`, and targeted root `README.md` edits. It must not read or modify `docs/harness-history/` or manage specification/workflow folders.
-
-Expect changed paths, material corrections, digest promotions/demotions, checks actually run, and explicit gaps. Equivalent documents and dates stay unchanged; synchronize indexes only when affected. Report partial evidence coverage separately from blocked validation.
-
-## Flow 2: upstream discovery and technical refinement (optional)
-
-Use this flow for complex scenarios where business intent, domain boundaries, interacting rules, or technical decisions need refinement. Developers may skip this flow and invoke `tdd-orchestrator` directly when the requirement and acceptance criteria are clear enough for implementation guided by project memory.
-
-### 2.0 Collaborative upstream orchestration: Run Upstream (`run-upstream`)
+1. Choose the Business Memory repository and its local path. Reuse it if the domain already has one. For a new domain, prepare a dedicated checkout or local repository alongside the software projects.
+2. To initialize it separately, invoke `business-memory` with the `setup` operation, the domain, the repository path, and any existing business documents to consider. Review proposed restructuring when prompted.
+3. Once the Business Memory path is known, provide it to `run-upstream` in [Flow 3](#flow-3-run-upstream). If you start directly with integrated upstream discovery, its preparation step can initialize the authorized Business Memory location when needed.
 
 ```text
-/harness-kit:run-upstream
+/harness-kit:business-memory Set up Business Memory for the e-commerce domain in business-memory/. Use the existing product documents as context.
 ```
 
-For multi-session product discovery, Lean Inception vision/MVP sequencing, PBB, and prototyping backed by persistent [`business-memory`](LONG-TERM-MEMORY.md#2-business-memory-business-memory--upstream-domain-truth), start with `run-upstream`. This is the product-level entry point for both new and existing products. Its Bootstrap creates or connects the Business Memory initiative, then it orchestrates phases `00` (Bootstrap) through `09` (Handoff), persists resumable progress in `00-project-status/changes/<change-id>.md` (`## UPSTREAM CHECKPOINT`), delegates backlog construction to `pbb-design` and prototyping to `ui-prototype`, and records the handoff and its authorized destination. The operator explicitly starts the next workflow. See [SHORT-TERM-MEMORY.md](SHORT-TERM-MEMORY.md) for Business Design and Scope Refinement artifacts.
+See [Business Memory setup and repository layout](LONG-TERM-MEMORY.md#2-business-memory-business-memory--upstream-domain-truth).
 
-For an existing product with multiple independent services, initialize or reconcile Project Memory in each service first when its technical context is missing or stale. Then invoke `run-upstream` once for the product or initiative. When Project Memory is already usable, start `run-upstream` directly. `business-memory` is coordinated by `run-upstream`; invoke it directly only for a specific retrieve, setup, consolidation, or sync operation rather than to facilitate product discovery.
+### Work from the product workspace
 
-In an interactive interview, the phase appears at the start of each question or evidence request. For example, `[Phase 01 - Discovery] Can you share a recent example of when this problem occurred?`
+For a product with several repositories, open your coding agent in their common parent folder. In this e-commerce example, `ecommerce/` is the workspace. Business Memory is a separate checkout, and each application or service keeps its own Project Memory in its `docs/` folder.
 
-### 2.1 Business refinement: PBB Design
+```mermaid
+flowchart TB
+    workspace["ecommerce/ · Open your coding agent here"]
+    memory["business-memory/ · Product decisions"]
+
+    subgraph storefront["storefront/ · Web application"]
+        storefrontDocs["docs/ · Project Memory"]
+    end
+    subgraph catalog["catalog-api/ · Catalog service"]
+        catalogDocs["docs/ · Project Memory"]
+    end
+    subgraph orders["orders-api/ · Orders service"]
+        ordersDocs["docs/ · Project Memory"]
+    end
+
+    workspace --> memory
+    workspace --> storefront
+    workspace --> catalog
+    workspace --> orders
+```
+
+From `ecommerce/`, use `run-upstream` with `business-memory/` to plan guest checkout. After handoff, invoke `run-downstream` with the change ID and the two affected checkouts, `storefront/` and `orders-api/`. In the same workspace, use `tdd-orchestrator` with the path of a checkout for a bounded fix, or `business-memory` with the business checkout and topic for a lookup.
+
+If you open the agent inside a single checkout, give it read access to the Business Memory and sibling repositories it needs to consult. Provide their paths explicitly and grant write or execution access where the task requires it. See [cross-repository context and local links](LONG-TERM-MEMORY.md#4-progressive-disclosure--graph-routing).
+
+## Flow 3: run upstream
+
+Use `run-upstream` when a new initiative or a significant change needs shared decisions about the problem, desired outcomes, or scope. Start with the business or product participants who can explain the need and validate priorities. Bring software architects in when feasibility, dependencies, or technical constraints could change the scope. The same person can cover several roles, or a different team can take over at handoff.
 
 ```text
-/harness-kit:pbb-design
+/harness-kit:run-upstream Define guest checkout for the e-commerce product. Use business-memory/ and focus on reducing friction for first-time buyers.
 ```
 
-Provide the product or feature scope, business context, intended outcomes, and known constraints. The skill produces a Markdown backlog with `PBB-Contract: 2`, observable outcomes, commercial order, and evidence by Product Backlog Item (PBI).
+Provide the Business Memory path, the goal, known constraints, and the change ID if resuming. Start interactively when participants need to agree on decisions. Use [PBB Design](SHORT-TERM-MEMORY.md#2-pbb-working-packages) to detail a backlog or [prototyping](SHORT-TERM-MEMORY.md#backlog-package-and-linked-prototypes) to answer a concrete UX question. See the [upstream phases and facilitation guide](SDLC.md#2-upstream-orchestration-run-upstream) for the full workflow.
 
-At the end of discovery, the skill assesses prototypes when frontend scope is identified, a prototype is requested, or a prototype would answer a concrete discovery question. Generated prototypes live under the working package's `ui-prototype/` directory and are indexed in `PBB.md`. `run-upstream` imports the package and prototypes into Business Design. Frontend scope alone does not require generating one.
+**Where upstream ends.** At handoff, upstream records the selected scope, supporting evidence, open decisions, and authorized next step in the Business Memory change record. It reports the change ID and ends. If the next step is downstream, share that ID with the technology team so they can start [Flow 4](#flow-4-run-downstream) in a separate invocation. For other handoff targets, follow the next step reported by upstream.
 
-Use the traceability index to select PBIs and recover their sources and decisions before handing the scope to technical refinement. In interactive mode, the skill asks about decision-relevant gaps. Autonomous proposals remain provisional. Prior human answers, deferrals, and unknowns retain their original status.
+## Flow 4: run downstream
 
-### 2.2 Technical refinement: Scope Refinement
+Use `run-downstream` when a software architect, developers, or another member of the technology team is ready to turn a change into a delivery. Architects help resolve design and integration decisions. Developers and the rest of the technology team assess implementation, tests, and delivery constraints. Bring business or product participants back when an open decision changes the agreed scope or acceptance criteria.
 
 ```text
-/harness-kit:scope-refinement
+/harness-kit:run-downstream Deliver change:<id> from business-memory/ for storefront/ and orders-api/.
 ```
 
-Use the selected business scope and PBIs from the preceding step as input. Provide project paths, domain, business rules, constraints, and unresolved questions. Preserve the business intent and distinguish confirmed requirements from assumptions when deriving domain models, technical tasks, and test scenarios.
+Provide the change ID, Business Memory location, affected checkouts, and delivery constraints. For independent technical work, provide the authorized scope and affected checkouts directly. If a linked upstream handoff is incomplete, the operator decides whether to accept the disclosed risks and authorize a defined scope or return to upstream.
 
-Interactive mode collects inputs and performs the refinement interview and verification gates. Autonomous mode receives variables from the orchestrator and runs the interview using generated recommendations without human pauses. Inspect consequential assumptions in the resulting specifications before relying on them.
+Downstream validates the intake, compares the **Direct**, **Refined**, and **Complete** routes, and asks the operator to choose or delegate the choice. When technical design or test scenarios need clarification, follow the [technical refinement guide](SHORT-TERM-MEMORY.md#3-technical-working-memory-scope-refinement-ddd). Downstream ends by reporting delivery evidence and pending gaps, or the blocker and next action if the work cannot proceed. See [downstream orchestration](SDLC.md#3-downstream-orchestration-run-downstream) for route selection and reconciliation.
 
-Expected documents:
+## Flow 5: implement directly with TDD
+
+Use `tdd-orchestrator` directly for a bug fix or a feature with clear behavior and acceptance criteria. You can start it from the project checkout or name the target checkout from the product workspace. Both `run-upstream` and `run-downstream` can support larger initiatives, and this flow can reuse their decisions or specifications when available. Direct implementation requires neither workflow.
 
 ```text
-docs/specs/{domain}/
-├── 001-problem-space.md
-├── 002-context-map.md
-├── 003-*-tactical-design.md
-└── 004-*-test-scenarios.md
+/harness-kit:tdd-orchestrator In orders-api/, reject checkout requests with an empty cart. Return HTTP 400 and cover the behavior with a regression test.
 ```
 
-Once invoked, the skill runs its document phases sequentially. Before proceeding to Flow 3, confirm that tactical tasks and test scenarios cover the selected business outcomes and constraints. Optional use of this flow does not waive the specification inputs required by the autonomous backlog loop.
+### Refine complex scope when needed
 
-To review a feature before implementing it, describe what you want to learn and optionally choose low (wireframe), medium (styled), or high (polished) visual fidelity. If omitted, the skill asks before generating files. Low defaults to static; medium and high can use a scripted click-through for flow review. Ask explicitly if you want working behavior rather than fixed screens or simulated outcomes.
+Use `scope-refinement` when open decisions affect what to build or test. Examples include unclear ownership of a domain rule, a new integration contract, or unspecified behavior when a dependency fails. If the relevant Project Memories and acceptance criteria already settle these questions, invoke `tdd-orchestrator` directly, even for a complex change across several services. See [Technical Working Memory](SHORT-TERM-MEMORY.md#3-technical-working-memory-scope-refinement-ddd).
 
-```text
-/harness-kit:ui-prototype Generate a low-fidelity wireframe of a Game Boy–style Tetris screen showing the board, score, and controls.
-/harness-kit:ui-prototype Generate a medium-fidelity scripted checkout click-through showing a sample cart, shipping form, and fixed order confirmation.
-```
+When a change needs refinement across services, run `scope-refinement` from the product workspace with the paths of all affected checkouts. Refine the change as a whole to define each service's responsibilities, integration points, API or event contracts, and test scenarios within and across services. Pass that design and those scenarios to `tdd-orchestrator`.
 
-To turn supplied screens into a specification for `developer-frontend`, attach them and request reading:
+In the e-commerce workspace, a change to guest checkout can go straight to TDD when `storefront/`, `catalog-api/`, and `orders-api/` already have documented responsibilities and contracts, and the acceptance criteria specify the new behavior. If the team still needs to decide who owns price validation or what checkout does when the catalog is unavailable, refine those decisions first.
 
-```text
-/harness-kit:ui-prototype Read the attached checkout screens for frontend implementation. Identify missing information.
-```
+### How the TDD Orchestrator develops and uses memory
 
-If you provide both a feature description and a mockup without asking for a specific output, the skill asks whether to generate or read before producing anything. The existing `/harness-kit:read-ui-prototype` command remains read-only and continues to work for existing callers. Production implementation follows in Flow 3.
+`tdd-orchestrator` is the main development engine for direct work and for implementation inside downstream delivery. It coordinates writing and running tests, implementing production code, and verifying the result.
 
-## Flow 3: implement with TDD
+Project Memory steers implementation with each repository's architecture constraints, test commands, feature code, and existing tests. When several checkouts are involved, the orchestrator uses the relevant Project Memory in each one. This lets it reuse established decisions and get to implementation with less discovery. It starts with `docs/.digest.md` and `docs/.graph.json`, then follows the routes to the relevant feature, ADRs, and any applicable `## RED guidance`. The current task supplies the behavior to implement.
 
-```text
-/harness-kit:tdd-orchestrator
-```
+1. **RED** — Turn acceptance criteria or supplied test scenarios into executable tests. Verify that new tests fail for the expected reason.
+2. **GREEN** — Write the smallest production code change that makes the tests pass.
+3. **REFACTOR** — Improve the implementation while keeping the tests passing.
+4. **Validate** — Run the applicable regression checks and report the commands, results, and any gaps. If a test fails unexpectedly, route the diagnosis to `developer-debugging`.
 
-For direct interactive use, provide the project path, requirement, acceptance criteria, and constraints. Prior Flow 2 documents are not required for a clear, bounded task: the TDD workflow derives tests from the requirement.
-
-Use project memory to guide architecture, conventions, test commands, and implementation paths: start with `docs/.digest.md`, use the Project Memory Graph (`docs/.graph.json`) and the relevant feature's source and test routes, then consult owning ADRs and source files as needed. Check stale or conflicting guidance against current evidence. Memory guides implementation; the current requirement defines the requested behavior.
-
-Autonomous invocation requires the feature ID, domain, project paths, selected tasks, tactical design, and pre-specified test scenarios. Reuse existing specifications when they cover the task. Resolve material requirement gaps before implementation; use Flow 2 when the complexity warrants it.
-
-Execution contract:
-
-1. RED: derive tests from the requirement in interactive mode, or from pre-specified scenarios in autonomous mode. Prove new tests fail for the expected reason and verify any reused coverage.
-2. GREEN: implement the smallest code that passes.
-3. REFACTOR: improve structure while keeping tests green.
-4. Validate: run required targeted and regression checks.
-5. In interactive mode, review each worked project and feature with `project-dreaming` after final validation, then invoke `project-memory` when applicable. Evaluate recorded hypotheses in a separate operator session.
-
-If tests fail unexpectedly, route diagnosis to `developer-debugging`. That agent proves root cause and hands off; it does not implement the final fix.
-
-Autonomous TDD follows the caller's reporting contract and keeps console output minimal. The autonomous orchestrator supplies the `docs/specs/{domain}/TDD-OUTPUT.json` contract.
-
-Both modes consult the selected feature's `## RED guidance` before writing tests. Check applicability, current sources, and equivalent coverage. In autonomous mode the tactical design and existing scenario IDs still govern the work. The optional `orientation_use` field records decisions when observed.
-
-In the autonomous backlog loop, final project-memory synchronization belongs to the orchestrator's memory phase. Do not interpret a successful TDD output as proof that documentation or runtime acceptance checks are complete.
+After successful validation in interactive mode, the orchestrator reviews the delivery episode and requests Project Memory updates when applicable, so later tasks can find the verified behavior and relevant code or tests. In autonomous delivery, the caller owns the final memory update. See the [development cycle and memory integration](SDLC.md#development--quality-cycle).
 
 ### Review a development episode between tasks
 
@@ -231,103 +229,42 @@ Inspect the evaluation and outcome in the hypothesis record. Validated guidance 
 
 At release review, the project operator invokes `project-dreaming` with the owning project and release scope to [triage pending hypotheses and guidance](PROJECT-DREAMING.md#triage-at-release-review).
 
-## Flow 4: review
+## Flow 6: review
 
-Technical review:
+Choose the review that answers the open question about an implementation. Use technical review for architecture and maintainability, adversarial QA for behavior at the boundaries of the specification, and runtime QA for acceptance criteria that need evidence from a running application. A delivery can call for more than one review.
 
-```text
-/harness-kit:the-grumpy-tech-lead
-```
+| Review | Invoke | Provide and expect |
+| --- | --- | --- |
+| Technical review | `/harness-kit:the-grumpy-tech-lead` | Provide the change, affected checkouts, and architecture constraints. Expect findings on risks such as concurrency, data consistency, performance, or maintainability. |
+| Adversarial validation | `/harness-kit:adversarial-qa` | Provide the implementation and its machine-readable specifications. Expect a verdict with evidence about boundary conditions, error handling, and contract gaps. |
 
-Use for concrete systemic risks: security, scalability, concurrency, data consistency, performance, maintainability, and architecture.
-
-Adversarial validation:
-
-```text
-/harness-kit:adversarial-qa
-```
-
-Use against machine-readable specifications and implemented code. It tests boundaries, error handling, abuse cases, and demonstrated security weaknesses.
-
-Both autonomous reviewers return scores in `[0.00, 1.00]`. Default threshold is `0.70`. HIGH/CRITICAL vulnerabilities fail adversarial validation regardless of score.
-
-Read the configured thresholds from `docs/product/BOOTSTRAP-CONFIG.json` in the autonomous loop. A passing score does not replace required tests or clear unresolved findings by itself.
-
-Review agents report findings. Route fixes back through the responsible developer agent and TDD workflow.
+For the Complete delivery route, the autonomous orchestrator runs the review gates and uses the thresholds configured in `docs/product/BOOTSTRAP-CONFIG.json`. For fixes, take the findings and their evidence back to [Flow 5](#flow-5-implement-directly-with-tdd), or follow the retry route if the autonomous loop is managing delivery. See [quality gates](README.md#quality-gates) and the [complete delivery route](SDLC.md#complete-route-autonomous-orchestrator).
 
 ### Runtime acceptance QA
 
-```text
-/harness-kit:qa-orchestrator
-```
+Invoke `/harness-kit:qa-orchestrator` when acceptance criteria need to be checked through a supported interface of the running application. Provide the target, scope, acceptance criteria, execution limits, and the authentication profile name if needed. Review the proposed execution and confirm it before the run. Expect a verdict with observed evidence and coverage gaps. See the [daily QA playbook](../../sdk/docs/PLAYBOOK-DAILY-QA.md) for runner setup, execution, and reporting.
 
-Use when acceptance criteria need execution against a running application's supported interface. Provide the target, scope, acceptance criteria, authentication profile name when needed, and execution restrictions. Use TDD for unit-test work and the technical reviewer for static review.
+## Flow 7: optimize the harness
 
-The skill checks runner readiness, previews commands through its safety wrapper, and requires explicit confirmation before execution. Use the runner matching the controlling environment, such as `codex-cli` for Codex; do not silently switch providers. Keep credential values out of prompts and command arguments.
+Use this flow when evidence from completed sessions suggests a recurring problem in how a skill runs, such as repeatedly loading unnecessary context or missing a useful source. Start with the evidence you have and choose the next step.
 
-Use `hrns qa run` for a new execution, `hrns qa report --run <run-id>` to regenerate an existing run's report, and `hrns qa exploratory` to execute saved plans. Let the skill construct and confirm the exact command. Report runtime verdicts with evidence and coverage gaps.
+| Goal | Invoke | Provide and expect |
+| --- | --- | --- |
+| Record what happened in a session | `/harness-kit:harness-tracer` | Provide the skill, task, observed execution, and outcome. Expect a trace that can support later comparison. See [Record a trace](META-HARNESS.md#record-a-trace). |
+| Compare past runs | `/harness-kit:harness-evaluator` | Provide the project and its trace history. Expect scores and a comparison of skill chains on comparable work. See [Evaluate history](META-HARNESS.md#evaluate-history). |
+| Propose a change to a skill | `/harness-kit:meta-harness` | Provide the behavior to improve, at least three traces, and a current frontier. Expect a candidate and the evidence behind it. See [Propose an improvement](META-HARNESS.md#propose-an-improvement). |
 
-## Flow 5: downstream delivery
-
-```text
-/harness-kit:run-downstream
-```
-
-Supply the change ID or an independent technical scope, the affected checkouts and repository restrictions. Start this invocation separately after upstream handoff. When starting inside a checkout, Bootstrap looks for its Business Memory pointer and asks for missing roots. It can save confirmed links before reporting a pending handoff.
-
-Review the [route comparison](../../skills/run-downstream/templates/execution-selection.md). For a localized fix with existing tests, Direct may offer the fastest verification. Complete adds planning, backlog tracking and independent reviews, which can cost more than the extra assurance warrants. A small integration with unresolved design may benefit from Refined. An API change requiring coordinated frontend and backend acceptance may justify Complete.
-
-Choose an eligible option by name or number, or explicitly delegate the choice. You can select an eligible alternative even when the recommendation differs. On Complete, Autonomous Orchestrator owns product state. Use resume to preserve it, and authorize reset explicitly after reviewing the existing state. Authorize deployment and Business Memory sync separately.
-
-See [SDLC.md](SDLC.md).
-
-## Flow 6: optimize the harness
-
-Record a completed session:
-
-```text
-/harness-kit:harness-tracer
-```
-
-When invoked, `meta-harness-agent` routes to `harness-evaluator` at positive multiples of `5` traces unless an explicit meta-harness request takes priority. Trace count alone does not start a background evaluation.
-
-Manual evaluation:
-
-```text
-/harness-kit:harness-evaluator
-```
-
-Candidate proposal after at least `3` traces and a current frontier:
-
-```text
-/harness-kit:meta-harness
-```
-
-Never promote a candidate without explicit human approval. See [META-HARNESS.md](META-HARNESS.md).
+Evaluate a candidate against the baseline before asking for explicit human approval to promote it. See the [promotion rule](META-HARNESS.md#promotion-rule). For routing through `meta-harness-agent`, see [agent routing](META-HARNESS.md#agent-routing).
 
 ## Common mistakes
 
-| Mistake | Correct action |
+| Mistake | What to do |
 | --- | --- |
-| Running full scope refinement for every small change | Use Flow 3 directly when the requirement is clear and project memory provides sufficient guidance |
-| Starting implementation with material requirement gaps | Clarify the missing decisions; use Flow 2 for complex domain or scope questions |
-| Treating `developer-debugging` as a fix implementer | Use it for diagnosis; route handoff to developer or architect |
-| Inventing tests beyond approved autonomous scenarios | Update scope/specs first, then run TDD |
-| Claiming success without test output | Run the applicable test suite and report evidence |
-| Asking review agents to implement their findings | Route findings to responsible developer agent |
-| Letting `project-memory` touch harness history | Use tracer, evaluator, or meta-harness agent |
-| Treating Dream as automatic retraining or a full audit | Request bounded consolidation with named evidence and scope |
-| Treating valid graphs or fresh dates as verified knowledge | Inspect evidence and preserve unresolved or stale status |
-| Using adversarial review as proof of runtime acceptance | Run `qa-orchestrator` when acceptance behavior needs execution |
-| Assuming fifth trace always creates a candidate | Fifth trace routes evaluation; candidate search requires explicit request |
-| Applying a candidate immediately | Compare evidence and request human approval |
-
-## Completion checklist
-
-- [ ] Output matches approved scope and acceptance criteria.
-- [ ] RED failure reason and subsequent passing checks are recorded for TDD work; refactoring preserves those checks when performed.
-- [ ] Applicable regression and runtime acceptance checks pass, or unavailable checks and their impact are explicit.
-- [ ] Review findings are resolved or explicitly recorded.
-- [ ] Durable project memory reflects changed behavior or architecture.
-- [ ] Memory changes preserve grounding and uncertainty; unchanged content was not rewritten solely to refresh dates.
-- [ ] Harness trace records facts only when optimization evidence is desired.
+| Keeping Business Memory inside one service's `docs/` | Use a dedicated Business Memory repository for the product or domain. Keep technical knowledge in each service's Project Memory. See [Flow 1](#flow-1-initialize-project-memory-when-needed) and [Flow 2](#flow-2-initialize-business-memory-when-needed). |
+| Assuming upstream starts downstream automatically | Use the change ID reported at handoff to start `run-downstream` separately. If the handoff is incomplete, the operator can authorize a defined scope after reviewing the risks or return to upstream. See [Flow 3](#flow-3-run-upstream) and [Flow 4](#flow-4-run-downstream). |
+| Refining every change that touches several services | Start directly with TDD when Project Memory and the acceptance criteria already settle responsibilities, contracts, and expected behavior. Use `scope-refinement` when open decisions affect what to build or test. See [Flow 5](#flow-5-implement-directly-with-tdd). |
+| Coding while a decision that affects acceptance is still open | Take product decisions back to upstream and technical design decisions to `scope-refinement`. For autonomous work, update the approved scenarios before implementing behavior outside them. See [technical refinement](#refine-complex-scope-when-needed). |
+| Treating a diagnosis or review verdict as a fix | Give the findings and supporting evidence to the developer and use the TDD workflow to implement and verify the correction. See [Flow 5](#flow-5-implement-directly-with-tdd) and [Flow 6](#flow-6-review). |
+| Reporting completion without execution evidence | Record the test commands and results. When acceptance depends on behavior in a running application, use [runtime acceptance QA](#runtime-acceptance-qa). |
+| Treating a valid graph or a recent edit as proof that Project Memory is accurate | Verify material claims against current evidence and request bounded consolidation for the affected scope. See [Dreaming & Experiential Learning](LONG-TERM-MEMORY.md#5-dreaming--experiential-learning). |
+| Using Project Memory to maintain harness traces or promoting an unevaluated candidate | Use the [harness optimization flow](#flow-7-optimize-the-harness) for traces and candidate proposals. Compare the candidate against the baseline and get explicit human approval before promoting it. |
