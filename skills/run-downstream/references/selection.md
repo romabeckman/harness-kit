@@ -31,13 +31,13 @@ Present all three routes before a new execution decision. A recommendation, gene
 
 | Situation | Action |
 |---|---|
-| Analysis only | End with the assessment. Leave selection open unless explicitly supplied. |
+| Analysis only | Leave selection open unless explicitly supplied. Follow the [analysis handback](phase-records.md#analysis-handback) to prepare any authorized refinement and close without implementation. |
 | Operator names a route | Honor any eligible choice, including a non-recommended option. Explain its risk without asking again. If unavailable, explain the blocker and wait for a viable choice or repair. |
 | Resume of the same verified work without a requested change | Reuse the eligible recorded choice and summarize it. Reassess changed facts before reuse. |
 | Operator delegates selection or requests autonomous downstream delivery within a defined scope | Use the eligible recommendation within that grant. Report the basis. Keep executor-specific gates. |
 | Interactive default | Ask for one route by number or name and STOP. Resolve ambiguous replies before dispatch. |
 | Unattended without sufficient authority | Return `BLOCKED` with the comparison and missing decision. |
 
-Before delegation, record the selection in the existing authorized task or run record, or the session when no writable record exists. Use the decision line in the template. If session-only, include it in the handback for later resume. Keep route choices out of `.local-memory.toml`, architecture ADRs and upstream state. On a fresh session with no verifiable choice, recover the missing decision from the operator.
+Before delegation, record the selection in the existing authorized task or run record, or the session when no writable record exists. Use the decision line in the template and link it from the [phase record](phase-records.md). If session-only, include it in the handback for later resume. Keep route choices out of `.local-memory.toml`, architecture ADRs and upstream state. On a fresh session with no verifiable choice, recover the missing decision from the operator.
 
 If scope, evidence, risk, controls or feasibility materially change, hold affected work at the next point of control. Preserve completed work, recheck intake and affected decisions, explain the change and refresh the comparison. Obtain authority before switching routes unless the operator explicitly delegated that change. For incomplete upstream, apply the [operator decision](bootstrap.md#incomplete-upstream-decision).

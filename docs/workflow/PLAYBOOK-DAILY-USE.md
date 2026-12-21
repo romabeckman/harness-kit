@@ -173,9 +173,21 @@ Provide the change ID, Business Memory location, affected checkouts, and deliver
 
 Downstream validates the intake, compares the **Direct**, **Refined**, and **Complete** routes, and asks the operator to choose or delegate the choice. When technical design or test scenarios need clarification, follow the [technical refinement guide](SHORT-TERM-MEMORY.md#3-technical-working-memory-scope-refinement-ddd). Downstream ends by reporting delivery evidence and pending gaps, or the blocker and next action if the work cannot proceed. See [downstream orchestration](SDLC.md#3-downstream-orchestration-run-downstream) for route selection and reconciliation.
 
+### Review non-functional requirements before choosing a route
+
+During Analysis, downstream compares approved business constraints and shared contracts with each affected project's architecture, code, and tests. Review security, performance, reliability, and observability when they affect the change. For each applicable constraint, identify the existing policy or approved target, what is still open, and how the team can verify it. Bring unresolved product rules to the business owner and resolve structural decisions with the responsible technical owner before starting the affected work.
+
+For a new `GET` filter, check who can read the data, whether the filter preserves that access boundary, and which pagination and response time requirements already apply. If established patterns cover the change and the team knows how to verify it, choose **Direct** and pass those constraints to TDD. If the constraints are clear but their implementation needs design, **Refined** uses `scope-refinement` to turn them into technical tasks and test scenarios before TDD. Use **Complete** when coordinated delivery, material integration risk, or mandatory independent review calls for it. A performance target needs measured evidence under the agreed conditions.
+
 **Risk of skipping the handoff.** When upstream names `run-downstream` as the next step, invoke it with the reported change ID before implementing. Upstream records the selected scope and decisions in Business Memory. Downstream checks the handoff revision, reads the approved scope and shared contracts, and compares them with each project's technical context. Going straight to TDD can leave those decisions out of the implementation and Project Memory can remain out of date. A passing test suite can still reflect the previous scope.
 
-Downstream can record applicable project decisions and verify technical memory updates when authorized. Any sync of delivery results back to Business Memory requires separate authorization. Check the downstream closeout for pending memory updates. See [downstream intake and reconciliation](SDLC.md#3-downstream-orchestration-run-downstream).
+Downstream records each phase as it completes or pauses. With authorization, it adds a short summary and technical reference to the change. The technical record, specifications and Project Memory hold the details. For example, an architect can save the GET filter design and test scenarios during Analysis and hand them to a developer for a later session. To stop before implementation, request analysis with authorized refinement and specify where to save it. Delivery results still require separate sync authorization.
+
+```text
+/harness-kit:run-downstream Analyze change:<id> for catalog-api/. Refine only if needed and save the technical handoff in catalog-api/. Update the change with a brief phase summary and a link to the handoff. Stop before implementation.
+```
+
+To resume, give `run-downstream` the same change ID and the technical record path. It verifies scope, revisions and route authority before reusing the analysis. See [downstream intake and reconciliation](SDLC.md#3-downstream-orchestration-run-downstream).
 
 ## Flow 5: implement directly with TDD
 

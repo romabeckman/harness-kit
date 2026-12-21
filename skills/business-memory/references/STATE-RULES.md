@@ -151,6 +151,19 @@ Use the example's `## INTERVIEW` table for integrated upstream changes. Legacy r
 - **Checkpointing rules:** `DELIVERY PROGRESS` is a checkpoint for independently verifiable slices, not a runtime ledger. Overall `validated`/`delivered` requires all required in-scope slices at that level or an explicit supported exclusion; never compute percentages without a meaningful denominator. For mixed slices, state the conservative aggregate and list exceptions. Update only on verified change/evidence. A `deferred` task never satisfies a dependency.
 - **Root status views:** `overview.md`, `roadmap.md`, `dependencies.md`, and `risks.md` are compact views of canonical records and priorities, never competing ledgers; link rather than copying full state, and report stale or partial coverage explicitly.
 
+## Downstream phase summary
+
+For `sync` with purpose `phase-summary`, require explicit authority to update the resolved, active change and verify the source change ID, reviewed revision, slice and affected projects against the supplied technical record. A grant can cover multiple phase summaries. If the record is archived, identity conflicts, the source cannot be verified, or the grant is missing, return `pending` with the reason. Do not reopen or create a change.
+
+Use optional `## DOWNSTREAM PHASE SUMMARY` in the change body. Existing changes without this section remain valid.
+
+| Slice | Phase | Status | Outcome | Technical reference | Next action |
+| --- | --- | --- | --- | --- | --- |
+
+Maintain one current row per stable downstream slice and phase (`00`–`03`). Update only the matching row for a material change. Use `completed`, `in_progress`, `paused` or `blocked` for the phase. Keep route recommendations, operator decisions, planned verification and observed results distinct in the outcome. Use short business-facing descriptions and qualified technical references. Keep earlier technical evidence in the project record. Never include credentials, raw logs or full specifications.
+
+Apply the existing [fingerprint checks](INDEX-RULES.md#cli-reference-scriptsmemory_graphpy) and whole-file budget before a write. Re-read and merge on drift, preserve other slices, and verify the saved row and indexes. Change only this section. Preserve metadata, upstream checkpoint, authorization, scope, evidence, delivery progress and archival state. A summary neither advances delivery lifecycle nor grants execution or delivery sync authority. Return the change locator, slice, phase and `saved`, `unchanged` or `pending` with reason. Apply [Sync and slice continuity](#sync-and-slice-continuity) separately to verified delivery results.
+
 ## Sync and slice continuity
 
 1. Resolve the authorized change and source project. Verify each affected slice against downstream evidence with its project ID, revision or qualified local locator, and observed validation or delivery result. Apply the [lifecycle evidence requirements](#lifecycle). Record the environment and scope for deployment evidence, including `[SIMULATED_DEPLOY]` for verified simulated delivery.

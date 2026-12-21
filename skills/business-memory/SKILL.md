@@ -29,7 +29,7 @@ Default to `retrieve` for information requests and targeted `consolidate` for ex
 | `setup` | Write (confirm restructuring interactively) | Initialize missing root orientation and [local user cache](references/INDEX-RULES.md#local-user-cache). Reuse existing structure and records. Load [DOCUMENT-CONTRACT](references/DOCUMENT-CONTRACT.md), [INDEX-RULES](references/INDEX-RULES.md). |
 | `retrieve` | Read-only | Return scoped upstream context, active/archived changes, or impact packet. Load [INDEX-RULES](references/INDEX-RULES.md), [ONTOLOGY-RULES](references/ONTOLOGY-RULES.md) (for `knowledge`). |
 | `consolidate` | Write (authorized) | Import requested working packages and promote durable knowledge to `01`–`05`, evolve capabilities/rules/UX baselines in place, curate superseded/rejected prototypes, and auto-archive completed changes. Load [DOCUMENT-CONTRACT](references/DOCUMENT-CONTRACT.md), [CONSOLIDATION-RULES](references/CONSOLIDATION-RULES.md), [STATE-RULES](references/STATE-RULES.md), [ONTOLOGY-RULES](references/ONTOLOGY-RULES.md). |
-| `sync` | Write (authorized) | Reconcile verified slice progress and evaluate archival separately. Follow [Sync and slice continuity](references/STATE-RULES.md#sync-and-slice-continuity) and [INDEX-RULES](references/INDEX-RULES.md). |
+| `sync` | Write (authorized) | Publish an authorized [downstream phase summary](references/STATE-RULES.md#downstream-phase-summary) or reconcile verified slice progress and evaluate archival separately. For verified results follow [Sync and slice continuity](references/STATE-RULES.md#sync-and-slice-continuity) and [INDEX-RULES](references/INDEX-RULES.md). |
 | `archive` | Write (authorized) | Archive terminal changes passing Archival Gate and Prototype Archival Gate, remove authorized Git-pinned prototypes, or reopen an archived change/prototype when revisited. Load [STATE-RULES](references/STATE-RULES.md), [CONSOLIDATION-RULES](references/CONSOLIDATION-RULES.md). |
 | `review` | Read-only | Audit structural and semantic compliance (including orphaned/unretained prototypes); recommend non-destructive repairs. Load [DOCUMENT-CONTRACT](references/DOCUMENT-CONTRACT.md), [INDEX-RULES](references/INDEX-RULES.md), [STATE-RULES](references/STATE-RULES.md), [ONTOLOGY-RULES](references/ONTOLOGY-RULES.md). Run `memory_graph.py <root> --coverage` to verify persisted graph reachability and index size. |
 
@@ -49,6 +49,8 @@ Before writing any Markdown, apply [WRITING RULES](references/DOCUMENT-CONTRACT.
 3. **Fail closed:** If nothing valid fits, leave prior file unchanged and report projected size, excess, and blocker. Recheck written files before completion.
 
 ## Process
+
+For `sync` requests limited to a downstream phase summary, run only the [phase-summary procedure](references/STATE-RULES.md#downstream-phase-summary) and return its receipt.
 
 For `setup`, inventory the resolved root read-only. Confirm unapproved restructuring interactively. For cache-only setup start at step 6. Otherwise run the [orientation procedure](references/DOCUMENT-CONTRACT.md#setup-procedure) and go directly to step 8.
 

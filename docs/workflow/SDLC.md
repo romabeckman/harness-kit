@@ -69,6 +69,8 @@ Invoke `/harness-kit:run-downstream` with the change ID or change file for linke
 5. Compare Direct, Refined and Complete for each independent delivery. Explain the benefits, risks, relative cost and any missing prerequisites. In interactive mode, wait for the operator's choice unless they already chose an eligible route or delegated selection. Preserve the decision with its scope and evidence. On resume, recheck eligibility and reuse a verified choice. Revisit material changes before switching routes.
 6. Reconcile results against acceptance criteria and report any pending evidence. Business Memory sync and deployment each require their own authorization.
 
+At each phase boundary, [record the result and next action](../../skills/run-downstream/references/phase-records.md). A separately authorized phase summary on the change links to the technical record. A Refined delivery prepares or verifies its specifications in Analysis and may pause there for another operator to resume. Execution uses the accepted specifications, and Reconciliation compares observed results with the plan.
+
 Downstream reports progress through Preparation, Analysis, Execution and Reconciliation. For decisions, it explains the recommended option and its consequences. For blocked work, it identifies the affected scope and the next recovery step. See [participant messages](../../skills/run-downstream/templates/participant-messages.md) and [workflow responsibilities](../../skills/shared/workflow-boundaries.md).
 
 ### Complete route: Autonomous Orchestrator

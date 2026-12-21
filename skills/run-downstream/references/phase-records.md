@@ -1,0 +1,37 @@
+# Downstream phase records
+
+## Record a phase
+
+Before advancing, pausing or ending a phase, and after each execution slice returns, save or update the verified result and next action. Reuse the current authorized task or run record if it can be reopened across sessions. Otherwise, with write authority, use `docs/product/downstream/<slice-id>.md` under the validated technical state root. Allocate one stable filesystem-safe slice ID per verified scope and reuse it from the record on resume. Never write into the Business Memory tree from a technical workflow.
+
+Record the slice ID, change ID and reviewed revision or independent scope reference, and verified project roots once. Keep the latest outcome for each phase and retain material supersessions or evidence already referenced. Reopen the record after saving. Use this Markdown shape:
+
+```markdown
+# Downstream: <slice-id>
+- Scope: <change ID and reviewed revision, selected PBIs or independent scope>
+- Projects: <resolved project identities and paths>
+
+| Phase | Status | Outcome and evidence | Next action |
+| --- | --- | --- | --- |
+| 00 Preparation | <status> | <handoff, workspace and authority checks; gaps> | <action> |
+| 01 Analysis | <status> | <decisions, non-functional constraints, verification, refinement and route references; gaps> | <action> |
+| 02 Execution | <status> | <returned slices or tasks, changed artifacts, test/review evidence, blockers> | <action> |
+| 03 Reconciliation | <status> | <acceptance result, memory, sync and deployment disposition> | <action> |
+```
+
+Use `completed`, `in_progress`, `paused` or `blocked`. Omit unstarted phases. Reuse executor and Project Memory records as evidence. Keep architectural decisions in Project Memory, tactical design and scenarios in their specifications, and implementation evidence with the executor. A phase record describes what occurred and links to those sources.
+
+If writing is unavailable or the request is read-only, return the same record in the handback and state that it was not saved. Preserve all unsaved fields and the next action. Never claim a resumable saved record where none exists.
+
+For a verified linked change, request [Business Memory phase-summary sync](../../business-memory/references/STATE-RULES.md#downstream-phase-summary) at the same boundary only under separate authority. Pass a short outcome and technical reference, without copying the technical record. If authority or persistence is missing, retain the summary in the handback or technical record and report synchronization pending. Never use a phase summary as approval or as evidence of a delivered slice.
+
+## Analysis handback
+
+1. Record applicable architecture decisions, non-functional requirements, planned verification, unanswered questions and the [route decision line](../templates/execution-selection.md). Keep a recommendation distinct from an authorized choice.
+2. For selected **Refined**, or when the operator explicitly requests and authorizes refinement as part of analysis, run [`scope-refinement`](../../scope-refinement/SKILL.md) before closing Analysis. Supply `${scope}`, `${projectPaths}`, `${domain}` and `${rules}`, including accepted constraints, applicable business rules, acceptance criteria and unresolved tactical questions. Preserve provisional answers. Do not delegate during read-only analysis. Selecting a route alone does not grant new write authority.
+3. Verify the returned design, ordered tasks and test scenarios against the reviewed scope, project revisions, applicable rules and acceptance criteria. Record qualified references to the matching 003/004 files, task IDs and unresolved conflicts. Reuse a matching current set on repeat or resume. Hold affected work in Analysis when a required artifact or decision is missing. For **Complete**, pass existing refinement as planning evidence to the autonomous orchestrator, which retains its planning and verification gates.
+4. Save the phase record and report its path, selected or recommended route, refinement status, blockers and next invocation. If the request is analysis only or implementation authority is missing, stop here. Otherwise use the recorded eligible choice and [dispatch](execution.md#02-dispatch).
+
+## Resume
+
+Resolve the saved technical record from the operator's reference or the verified change record. If the retrieval packet omits the phase summary, read that section only from the resolved change file. Revalidate the change, accepted scope, reviewed revision, project paths, current evidence, selected route and authority before resuming. Compare the reviewed scope and artifact revisions. A change file revision that differs only because a phase summary was saved does not invalidate the recorded scope. If an input changed materially, return affected work to the earliest affected phase. Preserve independent valid work. If prior route authorization cannot be verified, obtain a new choice before dispatch. A change summary is a locator and progress report, not an authorization or replacement for the technical record.
