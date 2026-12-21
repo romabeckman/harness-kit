@@ -83,7 +83,7 @@ When an existing feature, rule, or capability is revisited (e.g., modifying an o
 
 ## Change record
 
-For a new integrated initiative, draft the template below including `DELIVERY PROGRESS` and the [checkpoint](#upstream-checkpoint-and-milestones) with M00 and all phases pending. Before creation run `python scripts/initiative_memory.py prepare-bootstrap <business-root> change:<id> --candidate <external-draft.md>`. Use the returned Markdown in `{"status":"COMPLETED","candidate":"<Markdown>"}` for authorized creation only. On `{"status":"BLOCKED","reason":"<reason>"}` correct the draft before retrying. Do NOT output conversational text from the CLI. Use this operation only for initial setup.
+For a new integrated initiative, draft the template below including `DELIVERY PROGRESS` and the [checkpoint](#upstream-checkpoint-and-milestones) with M00 and all phases pending. Use a [managed operation](INITIATIVE-MEMORY.md#managed-operations). Run `python scripts/initiative_memory.py prepare-bootstrap <business-root> change:<id> --candidate <op>/candidate.md` for preflight. For authorized creation run `create-bootstrap` with the same arguments. It validates and writes the change, publishes indexes and cleans up the draft. On `{"status":"BLOCKED","reason":"<reason>"}` correct the draft before retrying. Do NOT output conversational text from the CLI. Use this operation only for initial setup.
 
 Path: `00-project-status/changes/<id>.md` — one canonical record per demand, never duplicate records for the same scope.
 

@@ -1162,9 +1162,16 @@ def publication_lock(root):
         os.close(fd)
 
 
-def atomic_write(path, data, verify):
+def atomic_write(path, data, verify, *, root=None):
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f'.{uuid4().hex}.tmp')
+    directory = path.parent
+    if root is None and path.name in ('.gitignore', '.local-memory.toml') and (directory / '00-project-status/overview.md').is_file():
+        root = directory.resolve()
+    if root is not None:
+        directory = safe(root, '.temp')
+        require(directory.resolve() == directory, 'Redirected scratch path')
+        directory.mkdir(mode=0o700, exist_ok=True)
+    temporary = directory / f'.{uuid4().hex}.tmp'
     try:
         with temporary.open('xb') as stream:
             if path.exists() and hasattr(os, 'fchmod'):
@@ -1176,6 +1183,12 @@ def atomic_write(path, data, verify):
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
+        if root is not None:
+            try:
+                directory.rmdir()
+            except OSError as exc:
+                if exc.errno not in (errno.ENOTEMPTY, errno.EEXIST, errno.ENOENT):
+                    raise
 
 
 def reconcile(root, write=False, prune=False, expectations=(), active_change=None):
@@ -1219,7 +1232,7 @@ def publish_indexes(root, prune=False, expectations=(), active_change=None):
         require(index_bytes(safe(root, rel)) == current[rel], f'Index changed during publication: {rel}')
 
     for rel, target in changes.items():
-        atomic_write(safe(root, rel), target, lambda: unchanged(rel))
+        atomic_write(safe(root, rel), target, lambda: unchanged(rel), root=root)
     if prune:
         for rel in stale:
             unchanged(rel)

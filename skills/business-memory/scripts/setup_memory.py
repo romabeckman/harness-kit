@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 from local_memory import initialize
+from workspace_temp import protect
 from memory_graph import publication_lock, publish_indexes, reconcile, require, safe
 
 
@@ -67,6 +68,7 @@ def main():
             result['indexes'], _ = publish_indexes(root)
             missing, obsolete = reconcile(root)
             require(not missing and not obsolete, f'Index check failed: {missing=}, {obsolete=}')
+            protect(root)
         result['stage'] = 'cache'
         result['cache'] = initialize(root)
         initialize(root, check=True)

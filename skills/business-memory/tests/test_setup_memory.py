@@ -24,6 +24,7 @@ class SetupTests(unittest.TestCase):
 
     def test_empty_then_repeat(self):
         self.assertEqual(len(self.invoke()['created']), 4)
+        self.assertIn('/.temp/', (self.root / '.gitignore').read_text().splitlines())
         self.invoke('memory_graph', '--check')
         self.invoke('local_memory', '--check')
         files = {p: p.stat().st_mtime_ns for p in self.root.rglob('*') if p.is_file()}
