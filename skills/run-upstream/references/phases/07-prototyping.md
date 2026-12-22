@@ -26,11 +26,14 @@ Apply the [phase contract](../phase-contract.md). Require a UI request, relevant
 
 ### Browser unavailable
 
-On first presentation or resume, supply the verified HTML entry and its README, the specific interactions to evaluate and the revision. Keep `pending_review` until the participant explicitly evaluates that revision. In Autonomous mode include this review request as the next action for the next interactive session. A structural check or permission to run development cannot count as visual approval.
+On first presentation or resume, check for explicit human review of the current revision and scope first. A participant who viewed and approved the layout satisfies visual review. Record `reviewed` and proceed to the checkpoint without requesting another approval, screenshot or browser retry. If browser access alone previously blocked verification, finish the [file checks](../../../ui-prototype/SKILL.md#generate-choose-visual-fidelity-and-behavior-separately) on the same revision and clear that blocker. Layout approval covers only the reviewed scope.
+
+For outstanding corrections preserve `changes_requested`. For an unreviewed revision keep `pending_review` and follow the steps below. A structural check or permission to run development cannot count as visual approval.
 
 - In Interactive mode, after verifying the published entry in integrated mode or the standalone entry in isolated mode, use the [decision or approval template](../../templates/participant-messages.md#decision-or-approval) to share its exact path and identify the revision under review. Name the journeys or states to check. Ask the participant to open that revision and either approve it or report corrections. If the participant cannot open it, record the unresolved review dependency.
-- Record the participant's observations as human evidence and bind any approval to the reviewed revision. Keep automated visual inspection marked unavailable. If the artifact changes, request review of the new revision. In Autonomous mode, record the evidence gap and next action without prompting.
-- Apply the publication and checkpoint gates below. Participant approval can satisfy stakeholder review for that revision. Require the structural specification and verified published locators before completing M07. While either is missing, keep the phase blocked and retain the approval for reuse when verifying the same revision.
+- Record the participant's observations as human evidence for that revision. If review is outstanding in Autonomous mode, record the next action without prompting.
+
+Require the structural specification and verified published locators before completing M07. While either is missing, keep the phase blocked and retain the approval for reuse when verifying the same revision.
 
 ## Result
 
