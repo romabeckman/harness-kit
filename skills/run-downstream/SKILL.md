@@ -14,4 +14,4 @@ Load references at the step that uses them. At dispatch, load only the verified 
 
 Use the [participant messages](templates/participant-messages.md) for every transition and material decision. Report observed progress. Wait for the operator before expanding the authorized scope, destinations or execution policy.
 
-Apply [phase records](references/phase-records.md) before advancing, pausing or ending each phase and after each returned execution slice. Never use a cached path as authority. Use `local-memory` for separately authorized cache updates. Route authorized change summaries and delivery sync through `business-memory`.
+Apply [phase records](references/phase-records.md) before advancing, pausing or ending each phase and after each returned execution slice. Never use a cached path as authority. Use `local-memory` for separately authorized cache updates. Route authorized strategic architecture consolidation, change summaries and delivery sync through `business-memory`.

@@ -51,7 +51,9 @@ After saving a verified handoff, including an eligible authorized local handoff,
 
 Use [Explicit pause or completion](../templates/participant-messages.md#explicit-pause-or-completion). State that `run-upstream` has ended. Report the verified change ID, handoff status, prepared scope and remaining limits. For downstream intake, show `/harness-kit:run-downstream change:<id>` with the verified ID and explain that intake checks readiness and helps choose the technical route.
 
-In Interactive mode, append one optional transition question in the operator's language: `Deseja iniciar o run-downstream agora ou deixar para depois?` Then STOP. Apply this invitation also when closing with incomplete intake, identifying the pending checks. Skip the invitation for an explicit pause, a standalone destination, a settled transition choice or Autonomous mode.
+On integrated resume, treat a saved `scope-refinement` or `direct-development` target as historical evidence. Preserve the recorded target, authorization and limits. At closure, offer `run-downstream` intake even for partial M09. Never recommend the saved standalone command based on history alone.
+
+In Interactive mode, append one optional transition question in the operator's language: `Deseja iniciar o run-downstream agora ou deixar para depois?` Then STOP. Apply this invitation also when closing with incomplete intake, identifying the pending checks. Skip the invitation for an explicit pause, an explicit standalone request in the current invocation, a settled transition choice or Autonomous mode.
 
 The answer never affects upstream completion. On acceptance start a separate `run-downstream` execution in the next turn with the verified change ID and existing restrictions. Deferral or silence leaves the saved result available for later. Handoff approval alone never starts downstream. Accepting intake grants neither risk acceptance nor implementation authority.
 

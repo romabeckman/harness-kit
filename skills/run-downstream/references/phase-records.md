@@ -19,11 +19,19 @@ Record the slice ID, change ID and reviewed revision or independent scope refere
 | 03 Reconciliation | <status> | <acceptance result, memory, sync and deployment disposition> | <action> |
 ```
 
-Use `completed`, `in_progress`, `paused` or `blocked`. Omit unstarted phases. Reuse executor and Project Memory records as evidence. Keep architectural decisions in Project Memory, tactical design and scenarios in their specifications, and implementation evidence with the executor. A phase record describes what occurred and links to those sources.
+Use `completed`, `in_progress`, `paused` or `blocked`. Omit unstarted phases. Reuse executor and Project Memory records as evidence. Keep project-specific architectural decisions in Project Memory, tactical design and scenarios in their specifications, and implementation evidence with the executor. A phase record describes what occurred and links to those sources.
 
 If writing is unavailable or the request is read-only, return the same record in the handback and state that it was not saved. Preserve all unsaved fields and the next action. Never claim a resumable saved record where none exists.
 
 For a verified linked change, request [Business Memory phase-summary sync](../../business-memory/references/STATE-RULES.md#downstream-phase-summary) at the same boundary only under separate authority. Pass a short outcome and technical reference, without copying the technical record. If authority or persistence is missing, retain the summary in the handback or technical record and report synchronization pending. Never use a phase summary as approval or as evidence of a delivered slice.
+
+## Strategic architecture
+
+At Analysis, after each execution slice and during Reconciliation, check new or revised decisions against [area 04 ownership](../../business-memory/references/DOCUMENT-CONTRACT.md#layout-and-ownership). Revisit pending items on resume. Skip consolidation for project-only changes or unchanged evidence already consolidated.
+
+For a verified Business Memory destination and explicit authority covering the affected records, request targeted [business-memory `consolidate`](../../business-memory/SKILL.md) in `04-architecture/`. Phase-summary and delivery sync permissions alone do not authorize consolidation. Pass the strategic impact, affected systems and consumers, scope or change ID, and project-qualified ADR or contract references. Distinguish proposed, approved and observed behavior. Reconcile implementation differences against the same canonical record.
+
+Record the returned disposition and verified record reference in the phase outcome. Link it from any authorized change summary. If the destination, authority, evidence or verification is missing, or consolidation conflicts, report `pending` with the reason and next action in the phase record or handback. Preserve independent work.
 
 ## Analysis handback
 

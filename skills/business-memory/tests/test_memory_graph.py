@@ -1557,6 +1557,16 @@ class UpstreamCheckpointTests(unittest.TestCase):
                 resolved = (doc.parent / target).resolve()
                 self.assertTrue(resolved.is_file(), f'{rel}: broken relative link -> {target}')
 
+    def test_resumed_upstream_handoff_routes_to_downstream_intake(self):
+        path = Path(__file__).parents[2] / 'run-upstream/references/handoff-contract.md'
+        contract = path.read_text(encoding='utf-8')
+        terminal = contract.split('## Terminal handoff', 1)[1]
+        self.assertIn('never transfer an existing authorization across targets', contract)
+        self.assertIn('saved `scope-refinement` or `direct-development` target as historical evidence', terminal)
+        self.assertIn('offer `run-downstream` intake even for partial M09', terminal)
+        self.assertIn('an explicit standalone request in the current invocation', terminal)
+        self.assertNotIn('an explicit pause, a standalone destination', terminal)
+
     def test_orchestrator_routing_and_gate_order(self):
         skills = Path(__file__).parents[2]
         def ordered(path, *markers):
