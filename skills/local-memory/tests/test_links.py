@@ -103,6 +103,29 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(Path(self.run_command('check', project)[1]['projects']['project:web']), project)
         self.assertEqual(Path(self.run_command('check', business)[1]['projects']['project:web']), project)
 
+    def test_workspace_root_can_be_linked_to_its_direct_child_memory(self):
+        workspace = self.business.parent / 'goboxcontainers'
+        business = workspace / 'memory'
+        business.mkdir(parents=True)
+        (business / '.digest.md').touch()
+        (business / '00-project-status').mkdir()
+        (business / '00-project-status/overview.md').touch()
+
+        self.assertEqual(self.run_command('setup', workspace, '--business-root', business)[0], 0)
+        code, payload = self.run_command('link', workspace, '--business-root', business,
+                                         '--project-id', 'project:goboxcontainers')
+        self.assertEqual(code, 0, payload)
+        self.assertEqual(payload['projectId'], 'project:goboxcontainers')
+        self.assertEqual(Path(payload['projects']['project:goboxcontainers']), workspace)
+        self.assertFalse((business / '.local-memory.toml').exists())
+
+        code, checked = self.run_command('check', workspace)
+        self.assertEqual(code, 0, checked)
+        self.assertEqual(checked['projectId'], 'project:goboxcontainers')
+        self.assertEqual(Path(self.run_command('check', business)[1]['projects']['project:goboxcontainers']), workspace)
+        self.assertEqual(self.run_command('link', workspace, '--business-root', business,
+                                          '--project-id', 'project:goboxcontainers')[1]['changedFiles'], [])
+
     def test_discovers_backend_from_frontend_in_separate_git_checkouts(self):
         backend = self.project.with_name('api')
         backend.mkdir()

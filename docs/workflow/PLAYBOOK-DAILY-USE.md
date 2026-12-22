@@ -124,6 +124,8 @@ See [Business Memory setup and repository layout](LONG-TERM-MEMORY.md#2-business
 
 For a product with several repositories, open your coding agent in their common parent folder. In this e-commerce example, `ecommerce/` is the workspace. Business Memory is a separate checkout, and each application or service keeps its own Project Memory in its `docs/` folder.
 
+Keep Business Memory and independent service checkouts as sibling directories under the workspace. The entry-root `.local-memory.toml` maps the Business Memory path; link each service checkout separately. If the workspace root itself is the project being linked, Business Memory may be its direct-child directory and both mappings stay in the same cache.
+
 ```mermaid
 flowchart TB
     workspace["ecommerce/ · Open your coding agent here"]

@@ -7,7 +7,7 @@ Use Python 3.11+ and run `python <local-memory>/scripts/local_memory.py <operati
 | `resolve` | Entry root | Read a local pointer or the Business Memory project mappings. A pointer can be returned before the caller authorizes access to its destination. |
 | `check` | Entry root | From a workspace entry root, verify `[business-memory].path` and Business Memory orientation. From a service project, verify orientation and the reverse mapping. From Business Memory, inspect the local map. Validate each selected checkout separately before use. |
 | `setup` | Entry root, optional `--business-root <root>` | Initialize the ignored cache, preserving saved preferences. When `--business-root` is supplied, require a direct child Business Memory root and set `[business-memory].path` in the entry-root cache. |
-| `link` | Project root, `--business-root <root> --project-id project:<id>` | Save both directions. Use `--replace` after confirming a moved checkout or a moved Business Memory whose old location is absent. Resolve other project-side conflicts before linking. |
+| `link` | Project root, `--business-root <root> --project-id project:<id>` | Save both directions. The project root may be the workspace entry root when Business Memory is its direct child. A project root nested inside Business Memory is invalid. Use `--replace` after confirming a moved checkout or a moved Business Memory whose old location is absent. Resolve other project-side conflicts before linking. |
 
 The CLI emits one JSON object. Do NOT output conversational text. `COMPLETED` is exit 0 with `businessRoot`, `projectId`, `projects` and `changedFiles` for resolution and linking. Setup reports `cache` and `changedFiles`; setup with `--business-root` also reports `businessRoot` and `businessMemoryPath`. `MISSING` is exit 0 with `reason` and `changedFiles`. `BLOCKED` is exit 2 with `reason` and `changedFiles`. A failed link may leave a partial write. Verify both sides and retry the authorized link to complete the missing side.
 
@@ -19,6 +19,22 @@ path = "memory"
 ```
 
 Resolve `path` relative to the entry root. Business Memory setup writes this mapping in the directory where the user starts Codex, Copilot, or Claude. The Business Memory directory is a direct child of that root. Keep the cache and its Git ignore rule in the entry root, never in the Business Memory directory for this layout.
+
+When the entry root is also the project root being linked, keep both directions in this same file:
+
+```toml
+[business-memory]
+path = "memory"
+
+[business_memory]
+path = "memory"
+
+[project]
+id = "project:goboxcontainers"
+
+[projects."project:goboxcontainers"]
+path = "."
+```
 
 Service project `.local-memory.toml`:
 

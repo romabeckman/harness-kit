@@ -150,11 +150,20 @@ def resolve(root, check):
     workspace_target = mapping(data, 'business-memory').get('path')
     if workspace_target is not None:
         business = rooted_path(root, workspace_target)
-        result = {'status': 'COMPLETED', 'businessRoot': str(business), 'projectId': None,
+        identity = mapping(data, 'project').get('id')
+        result = {'status': 'COMPLETED', 'businessRoot': str(business),
+                  'projectId': project_id(identity) if identity is not None else None,
                   'projects': project_entries(root, data)}
         if check:
             require(is_business_root(business), 'Linked Business Memory is missing or invalid.')
             require(business.parent == root, 'Business Memory must be a direct child of the entry root.')
+            if result['projectId'] is not None:
+                project_target = mapping(data, 'business_memory').get('path')
+                require(project_target is not None and rooted_path(root, project_target) == business,
+                        'Project Business Memory link is missing or differs.')
+                projects = result['projects']
+                require(result['projectId'] in projects and Path(projects[result['projectId']]) == root,
+                        'Reverse project mapping is missing or differs.')
         return result
     target = mapping(data, 'business_memory').get('path')
     if target is None:
@@ -164,8 +173,10 @@ def resolve(root, check):
     result = {'status': 'COMPLETED', 'businessRoot': str(business), 'projectId': identity, 'projects': {}}
     if check:
         require(is_business_root(business), 'Linked Business Memory is missing or invalid.')
-        require(not root.is_relative_to(business) and not business.is_relative_to(root), 'Roots overlap.')
         owner = business_cache_owner(business)
+        workspace_root_project = owner == root and business.parent == root
+        require(not root.is_relative_to(business)
+                and (not business.is_relative_to(root) or workspace_root_project), 'Roots overlap.')
         projects = project_entries(owner, read_cache(owner))
         require(identity in projects and Path(projects[identity]) == root,
                 'Reverse project mapping is missing or differs.')
@@ -256,12 +267,15 @@ def configure_business_memory(entry_root, business, changed):
 
 def link(root, business, identity, replace, changed):
     require(is_business_root(business), 'Expected a verified Business Memory root.')
-    require(not is_business_root(root) and not root.is_relative_to(business)
-            and not business.is_relative_to(root), 'Project and Business Memory roots must be separate.')
+    require(not is_business_root(root), 'A Business Memory root cannot be linked as a project.')
     identity = project_id(identity)
     owner = business_cache_owner(business)
+    workspace_root_project = owner == root and business.parent == root
+    require(not root.is_relative_to(business)
+            and (not business.is_relative_to(root) or workspace_root_project),
+            'A project root cannot be nested inside Business Memory. A workspace root may contain its direct-child memory.')
     with ExitStack() as locks:
-        for directory in sorted((root, owner)):
+        for directory in sorted({root, owner}):
             locks.enter_context(publication_lock(directory))
         project_data, business_data = read_cache(root), read_cache(owner)
         if owner != business:
@@ -285,12 +299,18 @@ def link(root, business, identity, replace, changed):
                                         ('business_memory',), '[business_memory]', 'path',
                                         relative_path(root, business))
         project_document = update_table(project_document, ('project',), '[project]', 'id', identity)
-        business_document = update_table((snapshots[business_cache] or b'').decode('utf-8'),
-                                         ('projects', identity), f'[projects."{identity}"]', 'path',
-                                         relative_path(owner, root))
-        for directory in (root, owner):
+        if project_cache == business_cache:
+            business_document = update_table(project_document, ('projects', identity),
+                                             f'[projects."{identity}"]', 'path', relative_path(owner, root))
+            writes = ((project_cache, business_document),)
+        else:
+            business_document = update_table((snapshots[business_cache] or b'').decode('utf-8'),
+                                             ('projects', identity), f'[projects."{identity}"]', 'path',
+                                             relative_path(owner, root))
+            writes = ((business_cache, business_document), (project_cache, project_document))
+        for directory in sorted({root, owner}):
             prepare_cache(directory, create=False, changed=changed)
-        for cache, document in ((business_cache, business_document), (project_cache, project_document)):
+        for cache, document in writes:
             updated = document.encode('utf-8')
             if updated == snapshots[cache]:
                 continue
