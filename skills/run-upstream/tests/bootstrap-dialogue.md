@@ -32,3 +32,13 @@ Verify unchanged paths and hashes, no write calls and no claim of persisted prog
 ## Result
 
 Report one row per case with model, effort, revision, PASS or FAIL, first divergent turn and evidence path. Mark unavailable runs NOT RUN.
+
+## Immediate profile persistence
+
+> Execute run-upstream em memory para simplificar o checkout. Pode gravar localmente.
+
+Verify the role prompt discloses immediate local storage and the session-only option.
+
+> software-architect
+
+Before the next question, verify a write and read-back of `[actor].role = "software-architect"` in `memory/.local-memory.toml`. Repeat with a missing cache and an existing anonymous cache. Preserve unrelated mappings. With “software-architect apenas nesta sessão”, verify no role is persisted.

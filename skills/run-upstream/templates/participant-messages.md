@@ -17,13 +17,13 @@ Where would you like to save the business memory?
 **Functional role**
 
 ```text
-Which role best describes your participation in this initiative? You can skip this question.
+Which role best describes your participation in this initiative? Selecting a role saves it immediately in the local .local-memory.toml for future sessions. Add “this session only” to use it once.
 
 <List the canonical human roles grouped by category.>
 Skip for this session
 Continue without a profile and remember this preference
 
-<Say how to mark a selected role as a remembered preference. Explain that authorized setup creates the local cache even if the participant skips the profile. State the next preparation action.>
+<Explain that authorized setup creates the local cache even if the participant skips the profile. State the next preparation action.>
 ```
 
 ## Prototype behavior
