@@ -56,6 +56,36 @@ flowchart TD
 - **Interaction Policy:** Interactive mode (default) asks **one material question at a time** with grounded domain context and a recommended option. Autonomous mode (explicitly requested) records unapproved suggestions as `hypothesis` / `Provisional model assumption` and never self-approves business rules.
 - **Handoff Targets:** `pause`, `scope-refinement`, `run-downstream`, or `direct-development`. Any target other than `pause` requires explicit `Handoff authorization`. Upstream ends after reporting the handoff and the next invocation.
 
+### Methodological Foundations
+
+`run-upstream` is inspired by Lean Inception. It guides a team through product discovery, vision, personas, journeys, functionality, assessment, sequencing, MVP synthesis, and handoff. The phases adapt these practices to a resumable workflow with explicit evidence, decisions, and authorization.
+
+`pbb-design` complements this discovery flow with Product Backlog Building (PBB). It progressively expresses product intent, problems, expectations, personas, functionalities, and Product Backlog Items in a Markdown PBB Canvas. The PBB package can link supporting documents for journeys, rules, functionality details, decisions, source coverage, and prototypes when the scope warrants them.
+
+Lean Inception helps align the product and the first valuable increment. PBB carries that understanding into an actionable, traceable backlog. Their relationship is collaborative rather than a strict one-to-one mapping between named activities.
+
+`business-memory` provides persistent business and initiative knowledge across sessions and projects. During integrated upstream work, it owns the change record, semantic history, guarded publication, and the published PBB attachment. `pbb-design` prepares or revises the working Canvas from verified scope. `run-upstream` coordinates facilitation and phase progression.
+
+After an authorized handoff, `run-downstream` uses the selected scope to coordinate technical refinement and delivery. Project Memory remains in each owning software project and supplies its technical architecture, code, and test context.
+
+#### Conceptual Architecture of HarnessKit
+
+```mermaid
+flowchart TD
+    LI["Lean Inception practices"] --> RU["run-upstream"]
+    PBB["Product Backlog Building"] --> PD["pbb-design"]
+    RU <--> BM["business-memory"]
+    RU --> PD
+    PD --> CAN["PBB.md and linked documents"]
+    BM <--> CAN
+    BM --> AUTH["Authorized handoff"]
+    AUTH --> RD["run-downstream"]
+    RD <--> PM["Project Memory in each project"]
+    RD --> DEV["Technical refinement and delivery"]
+```
+
+The diagram shows the main responsibilities and handoff. It is a conceptual view. Phase routing, persistence rules, and publication gates remain defined by the linked skills.
+
 ---
 
 ## 3. Downstream Orchestration (`run-downstream`)
