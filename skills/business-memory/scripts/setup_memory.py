@@ -26,7 +26,7 @@ Start with [project status](00-project-status/overview.md) for current domain co
 """,
     '.digest.md': """# Business memory
 
-Read .local-memory.toml when present for local preferences only.
+Read the entry root's .local-memory.toml for local preferences when its [business-memory].path points here.
 Start at 00-project-status/overview.md for status.
 Use .graph.json to select a scope graph and follow project links when relevant.
 """,
@@ -44,15 +44,21 @@ Use the root index to locate initiative records and their verified checkpoints.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root', type=Path)
+    parser.add_argument('--entry-root', type=Path, required=True,
+                        help='Existing workspace directory that contains the Business Memory root.')
     args = parser.parse_args()
     result = {'created': [], 'indexes': [], 'stage': 'dependencies'}
     try:
         from memory_graph import publication_lock, publish_indexes, reconcile, require, safe
         from workspace_temp import protect
-        from local_memory import initialize
+        from local_memory import configure_business_memory, initialize
 
         result['stage'] = 'orientation'
         root = args.root.resolve()
+        entry_root = args.entry_root.resolve(strict=True)
+        require(entry_root.is_dir(), 'The entry root must be an existing directory.')
+        require(root.parent == entry_root,
+                'Business Memory must be a direct child of the entry root.')
         root.mkdir(exist_ok=True)
         with publication_lock(root):
             paths = {name: safe(root, name) for name in ORIENTATION}
@@ -71,8 +77,13 @@ def main():
             require(not missing and not obsolete, f'Index check failed: {missing=}, {obsolete=}')
             protect(root)
         result['stage'] = 'cache'
-        result['cache'] = initialize(root)
-        initialize(root, check=True)
+        cache_changes = []
+        result['cacheRoot'] = str(entry_root)
+        result['cacheFiles'] = cache_changes
+        result['cache'] = initialize(entry_root, changed=cache_changes)
+        result['businessMemoryPath'] = configure_business_memory(entry_root, root, cache_changes)
+        initialize(entry_root, check=True)
+        result['cacheFiles'] = list(dict.fromkeys(cache_changes))
     except (ImportError, OSError, ValueError, subprocess.CalledProcessError) as error:
         print(json.dumps(dict(result, status='BLOCKED', reason=str(error))))
         return 2

@@ -129,9 +129,9 @@ Material gaps only; omit if none.
 
 ### Setup procedure
 
-1. For authorized setup run `python scripts/setup_memory.py <business-root>` from the skill directory. Use a verified dedicated destination with an existing parent. NEVER handcraft the initial files. The helper creates missing Markdown, publishes and checks indexes, then initializes and verifies the local cache.
+1. For authorized setup run `python scripts/setup_memory.py <business-root> --entry-root <execution-root>` from the skill directory. Use an existing execution root and a verified Business Memory directory directly inside it. NEVER handcraft the initial files. The helper creates missing Markdown, publishes and checks indexes, then initializes `.local-memory.toml` in the execution root with `[business-memory].path` pointing to the Business Memory directory.
 2. Read one JSON object. Do NOT output conversational text from the helper.
-   - Exit 0: `{"status":"COMPLETED","stage":"cache","created":["<path>"],"indexes":["<path>"],"cache":"created|existing"}`. Arrays may be empty. Apply confirmed preferences via the [actor protocol](INDEX-RULES.md#local-actor-role). Add known domain context to newly created navigation documents when available and revalidate edits via the [CLI](INDEX-RULES.md#cli-reference-scriptsmemory_graphpy).
+   - Exit 0: `{"status":"COMPLETED","stage":"cache","created":["<path>"],"indexes":["<path>"],"cache":"created|existing","businessMemoryPath":"<relative-path>","cacheRoot":"<execution-root>","cacheFiles":["<path>"]}`. Arrays may be empty. Apply confirmed preferences via the [actor protocol](INDEX-RULES.md#local-actor-role). Add known domain context to newly created navigation documents when available and revalidate edits via the [CLI](INDEX-RULES.md#cli-reference-scriptsmemory_graphpy).
    - Exit 2: `{"status":"BLOCKED","stage":"dependencies|orientation|indexes|cache","created":["<path>"],"indexes":["<path>"],"reason":"<error>"}`. The optional `cache` field reports initialization if final verification failed. For `dependencies`, report the missing component and restore the matching skill installation before retrying. No root writes have started.
 3. On a formatting error introduced by this execution, verify the file is unchanged since the write. Correct only that error under existing authority and retry once before reporting a blocker. For a cache failure retry only the [cache procedure](INDEX-RULES.md#local-user-cache) after correction. Preserve pre-existing or concurrently changed content. Report unresolved errors with the affected path and required action. NEVER prune during setup.
 
@@ -182,7 +182,7 @@ Track **functional roles** instead of personal identities so domain memory stays
 | System & Fallback | `ai-agent`, `unknown` |
 
 - **REQUIRED:** Use `roles` (array of unique canonical slugs) in `memory` JSON when mapping which profiles acted on a `project`, `change`, or domain record, and `[<role>]` (or `unknown` when omitted) in `## HISTORY` / `## EVIDENCE` attributions.
-- **PROHIBITED:** Store personal names, email addresses, phone numbers, or user IDs in `roles`, `## HISTORY`, or `## EVIDENCE`, or read `git config user.name` / `user.email` as attribution. Resolve an optional default role from `.local-memory.toml` if present; otherwise use `unknown`.
+- **PROHIBITED:** Store personal names, email addresses, phone numbers, or user IDs in `roles`, `## HISTORY`, or `## EVIDENCE`, or read `git config user.name` / `user.email` as attribution. Resolve an optional default role from the execution root's `.local-memory.toml` when its `[business-memory].path` points to this root; otherwise use `unknown`.
 
 ## WRITING RULES
 

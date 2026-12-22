@@ -1784,6 +1784,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
         draft = self.write_upstream_change(
             checkpoint=checkpoint, history='- M00: initial scope.',
             edges=[{'target': 'capability:checkout', 'relation': 'evolves'}])
+        entry_root = self.root
         self.root = self.root / 'memory'
 
         def run(script, *args):
@@ -1791,7 +1792,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-        run('setup_memory.py', self.root)
+        run('setup_memory.py', self.root, '--entry-root', entry_root)
         args = self.root, 'change:chg-001'
         candidate = temp.create(*args) / 'candidate.md'
         candidate.write_bytes(draft.read_bytes())
@@ -1815,7 +1816,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
             run('initiative_memory.py', operation, *args, '--candidate', candidate)
         self.assertFalse(candidate.parent.exists())
         verified = saved.read_bytes()
-        run('setup_memory.py', self.root)
+        run('setup_memory.py', self.root, '--entry-root', entry_root)
         self.assertEqual(saved.read_bytes(), verified)
         self.assertEqual(m.read_record(self.root, saved)['upstream']['milestone'], 'M00')
         self.assertEqual(m.reconcile(self.root), ([], []))
