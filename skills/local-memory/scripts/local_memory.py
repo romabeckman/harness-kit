@@ -265,11 +265,23 @@ def configure_business_memory(entry_root, business, changed):
         return expected
 
 
-def link(root, business, identity, replace, changed):
+def link(root, business, identity, replace, changed, entry_root=None):
     require(is_business_root(business), 'Expected a verified Business Memory root.')
     require(not is_business_root(root), 'A Business Memory root cannot be linked as a project.')
     identity = project_id(identity)
-    owner = business_cache_owner(business)
+    if entry_root is not None:
+        require(entry_root.is_dir(), 'The entry root must be an existing directory.')
+        require(root == entry_root or root.is_relative_to(entry_root),
+                'The project checkout must be inside the selected entry root.')
+        require(business.parent == entry_root,
+                'Business Memory must be a direct child of the selected entry root.')
+        entry_data = read_cache(entry_root)
+        entry_target = mapping(entry_data, 'business-memory').get('path')
+        require(entry_target is not None and rooted_path(entry_root, entry_target) == business,
+                'The entry root does not map this Business Memory root.')
+        owner = entry_root
+    else:
+        owner = business_cache_owner(business)
     workspace_root_project = owner == root and business.parent == root
     require(not root.is_relative_to(business)
             and (not business.is_relative_to(root) or workspace_root_project),
@@ -330,6 +342,7 @@ def main():
     parser.add_argument('operation', choices=('resolve', 'check', 'setup', 'link'))
     parser.add_argument('root', type=Path)
     parser.add_argument('--business-root', type=Path)
+    parser.add_argument('--entry-root', type=Path)
     parser.add_argument('--project-id')
     parser.add_argument('--replace', action='store_true')
     args = parser.parse_args()
@@ -339,7 +352,9 @@ def main():
         require(root.is_dir(), 'Expected an existing directory.')
         if args.operation == 'link':
             require(args.business_root is not None, 'Business Memory root is required.')
-            payload = link(root, args.business_root.resolve(strict=True), args.project_id, args.replace, changed)
+            entry_root = args.entry_root.resolve(strict=True) if args.entry_root is not None else None
+            payload = link(root, args.business_root.resolve(strict=True), args.project_id, args.replace,
+                           changed, entry_root)
         elif args.operation == 'setup':
             payload = {'status': 'COMPLETED', 'cache': initialize(root, changed=changed)}
             if args.business_root is not None:
