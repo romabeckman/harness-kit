@@ -4,6 +4,8 @@
 
 ## Interactive turn routing
 
+During an existing functionality review, show affected relationships as a compact table (`Persona | Problem | Functionality | Benefit`) when comparing scope, overlaps or gaps. Use the highest-impact discrepancy for the existing decision prompt. Never infer group agreement from an individual answer or add a confirmation round.
+
 The orchestrator owns the next interaction. Resolve specialist questions against verified decisions first. Derive missing guidance from the current result, open gaps, phase gate and applicable `## NEXT ACTION`. A null `question` or `next_action`, a search result or a successful save never ends the session by itself.
 
 Select the first matching participant template. When waiting for input, ask exactly one actionable question or make one request, explain what follows and STOP. Never repeat a settled question.

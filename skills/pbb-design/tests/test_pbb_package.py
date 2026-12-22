@@ -30,6 +30,25 @@ class Publication(unittest.TestCase):
         self.src.write_text(json.dumps(self.doc), encoding="utf8")
         return self.call("write", self.src, self.work, *args, blocked=blocked)
 
+    def test_persona_must_belong_to_functionality(self):
+        rows = {r["id"]: r for r in self.doc["records"]}
+        self.doc["records"].append(dict(rows["PE01"], id="PE02", title="Instructor"))
+        rows["PBI01"]["fields"]["Persona"] = "PE02"
+        self.assertIn("PBI01: PE02", self.write(blocked=True)["gaps"][0])
+        rows["FN01"]["fields"]["Personas"].append("PE02")
+        self.write()
+
+    def test_benefit_reference_must_match_parent(self):
+        rows = {r["id"]: r for r in self.doc["records"]}
+        self.doc["records"].append(dict(rows["FN01"], id="FN02"))
+        fields = rows["PBI01"]["fields"]
+        for target in ("FN99", "FN02"):
+            with self.subTest(target=target):
+                fields["Benefit"] = target
+                self.assertIn("PBI01: Benefit", self.write(blocked=True)["gaps"][0])
+        fields["Benefit"] = "Compare levels without opening each course."
+        self.write()
+
     def test_validated_entry_exposes_readiness_for_handoff(self):
         from runpy import run_path
         self.write()
