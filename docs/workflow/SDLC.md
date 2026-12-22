@@ -54,7 +54,7 @@ flowchart TD
 
 - **Single Source of State:** Phase progress is recorded in `## UPSTREAM CHECKPOINT` inside `<business-root>/00-project-status/changes/<change-id>.md` using optimistic concurrency (`memory_graph.py --write --expect <id>=<fingerprint>`).
 - **Interaction Policy:** Interactive mode (default) asks **one material question at a time** with grounded domain context and a recommended option. Autonomous mode (explicitly requested) records unapproved suggestions as `hypothesis` / `Provisional model assumption` and never self-approves business rules.
-- **Handoff Targets:** `pause`, `scope-refinement`, `run-downstream`, or `direct-development`. Any target other than `pause` requires explicit `Handoff authorization`. Upstream ends after reporting the handoff and the next invocation.
+- **Handoff:** Phase 09 closes upstream and prepares the selected scope for `run-downstream`. In interactive sessions, the operator can start downstream separately now or later. Downstream evaluates readiness and helps select a delivery route. See the [handoff contract](../../skills/run-upstream/references/handoff-contract.md#destination-gate-matrix) for authorization and standalone targets.
 
 ### Methodological Foundations
 

@@ -17,6 +17,7 @@ Select the first matching participant template. When waiting for input, ask exac
 | Session entry needs a destination or optional role | Initial questions. Follow the entry order and use the pre-phase format. |
 | A decision, review or authorization can be made with the evidence available | Decision or approval. Ask for the highest-impact decision, including required handoff authorization. |
 | Required evidence cannot be obtained within the authorized scope and is needed for the next action | Evidence request. Identify the smallest missing input. Use this when the evidence is a prerequisite to deciding. |
+| Phase 09 closing for downstream intake | Apply [terminal handoff](handoff-contract.md#terminal-handoff), including the optional transition question. |
 | Final deliverable complete or participant explicitly limited the work to the completed scope | Explicit pause or completion. Do not reopen completed work. |
 | Phase gate passed and another phase is applicable | Phase completion and transition. Offer the next eligible phase and await the participant's choice before starting it. Skip the prompt for an already authorized transition and continue in the same turn. |
 | Resuming an initiative | Session resume. Reuse the verified next action. If already authorized, continue without asking for permission again. |
