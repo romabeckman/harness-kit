@@ -161,6 +161,16 @@ For linked initiatives needing macro/platform architecture discovery, `business-
 - **Consolidation & archival:** Before archiving the owning change, promote durable approved decisions, shared contracts, bounded contexts and topology to living `04-architecture/` records (`consolidate`) and mark the attachment `consolidated` with links to those canonical owners. Keep the attachment path stable and read-only after archival (matching `00-project-status/pbb/<change-id>/`); reopen the owning change before revising it.
 - **Independent scope:** Without an owning `change:<id>`, no `00-project-status/architecture/` attachment is created in Business Memory.
 
+## Testing attachment lifecycle
+
+For linked initiatives entering `03 Testing`, `business-memory` owns the change-scoped working attachment at `00-project-status/testing/<change-id>/TEST-PLAN.md` (no `memory` JSON block; excluded from `.graph.json`). Neither `run-upstream` nor `run-downstream` writes this file directly.
+
+- **Status lifecycle:** `draft` → `approved` → `executed` → `completed` (or `superseded`).
+- **Contents:** Origin `change:<id>` and reviewed revision, target/surface overview (no secrets), preconditions/out-of-scope limits, and the scenario table (`ID` `TC01…` | `Surface` | `Priority` | `Scenario (Given/When/Expected)` | `Source` | `Status` `PENDING|PASS|FAIL|BLOCKED|SKIPPED` | `Evidence`). Keep evidence concise and portable; never store raw logs, HTTP dumps, credentials or binary screenshots.
+- **Link to the change:** Reference `00-project-status/testing/<change-id>/TEST-PLAN.md` from `## DOWNSTREAM PHASE SUMMARY` (`03 Testing`, under explicit `phase-summary` sync authority). On verified completion, summarize accepted validation evidence in `## DELIVERY PROGRESS` / `## EVIDENCE` via `delivery sync`.
+- **Promotion & archival:** Validated durable scenarios **must not** stay locked in an archived change: under `business-memory consolidate` authority, promote them *in place* into living `03-product/testing/<scope>.md` (`Active` / `Superseded`, indexed by the Scope Graph). Keep `00-project-status/testing/<change-id>/TEST-PLAN.md` (including its `## Run history` of `FAIL → fix → PASS` rounds) stable and read-only after archival; reopen the owning change before revising it.
+- **Independent scope:** Without an owning `change:<id>`, no `00-project-status/testing/` attachment is created in Business Memory.
+
 ## Downstream phase summary
 
 For `sync` with purpose `phase-summary`, require explicit authority to update the resolved, active change and verify the source change ID, reviewed revision, slice and affected projects against the supplied technical record. A grant can cover multiple phase summaries. If the record is archived, identity conflicts, the source cannot be verified, or the grant is missing, return `pending` with the reason. Do not reopen or create a change.
@@ -170,7 +180,7 @@ Use optional `## DOWNSTREAM PHASE SUMMARY` in the change body. Existing changes 
 | Slice | Phase | Status | Outcome | Technical reference | Next action |
 | --- | --- | --- | --- | --- | --- |
 
-Maintain one current row per stable downstream slice and phase (`00`–`03`). Update only the matching row for a material change. Use `completed`, `in_progress`, `paused` or `blocked` for the phase. Keep route recommendations, operator decisions, planned verification and observed results distinct in the outcome. Use short business-facing descriptions and qualified technical references. Keep earlier technical evidence in the project record. Never include credentials, raw logs or full specifications.
+Maintain one current row per stable downstream slice and phase (`00`–`04`). Update only the matching row for a material change. Use `completed`, `in_progress`, `paused` or `blocked` for the phase. Keep route recommendations, operator decisions, planned verification and observed results distinct in the outcome. Use short business-facing descriptions and qualified technical references. Keep earlier technical evidence in the project record. Never include credentials, raw logs or full specifications.
 
 Apply the existing [fingerprint checks](INDEX-RULES.md#cli-reference-scriptsmemory_graphpy) and whole-file budget before a write. Re-read and merge on drift, preserve other slices, and verify the saved row and indexes. Change only this section. Preserve metadata, upstream checkpoint, authorization, scope, evidence, delivery progress and archival state. A summary neither advances delivery lifecycle nor grants execution or delivery sync authority. Return the change locator, slice, phase and `saved`, `unchanged` or `pending` with reason. Apply [Sync and slice continuity](#sync-and-slice-continuity) separately to verified delivery results.
 

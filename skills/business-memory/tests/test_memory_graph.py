@@ -3393,5 +3393,48 @@ class UpstreamCheckpointTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'architecture attachments cannot own memory records'):
             m.read_record(self.root, arch)
 
+    def test_testing_attachment_is_non_canonical_and_rejects_memory_block(self):
+        self.checkout_domain()
+        plan = self.root / '00-project-status/testing/chg-001/TEST-PLAN.md'
+        plan.parent.mkdir(parents=True, exist_ok=True)
+        plan.write_text(
+            '# Test Plan — chg-001\n\n- Origin change: change:chg-001\n- Status: draft\n\n'
+            '## Scenarios\n| ID | Surface | Priority | Scenario | Source | Status | Evidence |\n'
+            '| --- | --- | --- | --- | --- | --- | --- |\n'
+            '| TC01 | API | high | Checkout rejects invalid card | pbb:checkout:PBI01 | PENDING | - |\n',
+            encoding='utf-8',
+        )
+        m.reconcile(self.root, write=True)
+        records, graphs, _ = m.scan_domain(self.root)
+        self.assertNotIn('00-project-status/testing/chg-001/TEST-PLAN.md',
+                         [r['path'] for r in records.values()])
+        self.assertNotIn('testing/chg-001', json.dumps(graphs))
+
+        plan.write_text(
+            '# Invalid Test Plan\n\n```memory\n'
+            + json.dumps({'id': 'test:chg-001', 'type': 'specification', 'scopes': ['checkout']})
+            + '\n```\n',
+            encoding='utf-8',
+        )
+        with self.assertRaisesRegex(ValueError, 'testing attachments cannot own memory records'):
+            m.read_record(self.root, plan)
+
+    def test_living_product_testing_record_indexes_in_scope_graph(self):
+        self.checkout_domain()
+        suite = self.root / '03-product/testing/checkout.md'
+        suite.parent.mkdir(parents=True, exist_ok=True)
+        suite.write_text(
+            '# Checkout Acceptance Scenarios\n\n```memory\n'
+            + json.dumps({'id': 'test-suite:checkout', 'type': 'specification', 'scopes': ['checkout']})
+            + '\n```\n\n## PURPOSE\nLiving acceptance and regression scenarios for checkout.\n\n'
+            '## KNOWLEDGE\n- **TC01** `[Active]`: Should reject expired card at checkout.\n\n'
+            '## EVIDENCE\n- Verified via 00-project-status/testing/chg-001/TEST-PLAN.md.\n',
+            encoding='utf-8',
+        )
+        m.reconcile(self.root, write=True)
+        _, graphs, _ = m.scan_domain(self.root)
+        scope_ids = {n['ref'] for n in graphs['02-processes/checkout/.graph.json']['nodes']}
+        self.assertIn('test-suite:checkout', scope_ids)
+
 
 if __name__ == '__main__': unittest.main()

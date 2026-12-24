@@ -19,6 +19,7 @@ ecommerce/
 │   ├── risks.md
 │   ├── pbb/<change-id>/<pbb-id>/
 │   ├── architecture/<change-id>/
+│   ├── testing/<change-id>/
 │   ├── changes/
 │   │   └── archived/
 │   └── projects/
@@ -40,6 +41,7 @@ ecommerce/
 │   ├── product-briefs/
 │   ├── requirements/
 │   ├── user-journeys/
+│   ├── testing/
 │   └── design/
 │       ├── DESIGN.md
 │       ├── EXPERIENCE.md
@@ -86,6 +88,8 @@ Use `<business-repository>/06-troubleshooting/` for [troubleshooting](../../trou
   - Link the package entry from its owning change via `Artifact`. Keep UI prototypes in the change-owned prototype directory below and link them from the package. Resolve both types of attachment relative to the business root, or at their pinned business-memory revision.
   - **PROHIBITED:** Create dedicated upstream state folders or files (`docs/upstream/`, `workspaces/upstream/`, `UPSTREAM-STATE.json`, `UPSTREAM.md`, `MVP-CANVAS.md`) in any repository.
 - **Change architecture attachments (`00-project-status/architecture/<change-id>/`):** Store initiative-scoped macro architecture working documents (`ARCHITECTURE.md` and optional supporting diagrams) as attachments **without** a top-level `memory` JSON block so they stay out of `.graph.json` and never pollute live `04-architecture/`. Only `business-memory` creates, updates, consolidates, or retires these attachments on behalf of downstream technical discovery. Inherit the owning change lifecycle; keep paths stable and read-only during archival after promoting durable knowledge into `04-architecture/` (and project-local `docs/adr/` via `project-memory`).
+- **Living product test scenarios (`03-product/testing/<scope>.md`):** Store validated, durable acceptance and regression scenarios as canonical records (`memory` JSON block, `scopes: ["<scope>"]`, `## PURPOSE` / `## KNOWLEDGE` / `## EVIDENCE`) — automatically indexed by the existing Scope Graph. These scenarios **never** archive with a `change`; they evolve *in place* (`Active` / `Superseded`) as product behavior changes. Never store raw logs, HTTP dumps, credentials or binary screenshots here.
+- **Change testing attachments (`00-project-status/testing/<change-id>/`):** Store initiative-scoped runtime QA plans and concise results (`TEST-PLAN.md`) as attachments **without** a top-level `memory` JSON block so they stay out of `.graph.json`. Only `business-memory` creates, updates or retires these attachments on behalf of downstream `03 Testing`. Never store raw logs, HTTP dumps, credentials or binary screenshots here — record concise status and portable evidence summaries/locators only. Inherit the owning change lifecycle; keep paths stable and read-only after archival.
 - **UX baselines & change prototypes (`03-product/design/`):** Promote reusable UI design and validated `read-ui-prototype` screen/interaction specs to `DESIGN.md`, `EXPERIENCE.md`, and attachments only when authority, visual fidelity (`low`, `medium`, `high`), behavior level (`static`, `scripted`, `functional`), provisional elements, and intentional omissions are explicit. Keep `DESIGN.md` and `EXPERIENCE.md` as lean cross-product hubs (`scopes: []`); when either nears the `20,000` LF char limit or holds scope-specific UX rules, split into `03-product/design/DESIGN-<scope>.md` / `03-product/design/EXPERIENCE-<scope>.md` (`<scope>` in `lowercase-kebab-case`, `scopes: ["<scope>"]`, linked from the hub) — restrict this `UPPERCASE-<scope>.md` naming to the `DESIGN` / `EXPERIENCE` hubs only, while keeping cross-scope tokens/components/patterns in canonical records under `03-product/design/design-system/` (with a top-level `memory` JSON block and explicit `routing`). If a single `DESIGN-<scope>.md` or `EXPERIENCE-<scope>.md` nears `20,000` LF chars, split further under `03-product/design/<scope>/`. Initiative-scoped prototypes persisted by `run-upstream` live under `03-product/design/prototypes/<change-id>/<slug>/` as attachments without a top-level `memory` JSON fence (so they stay out of `.graph.json`), linked from the owning `change:<id>` record via `.../README.md` with explicit non-production status, `fidelity`, `behavior`, and `review_status`. Prototype retention `lifecycle` (`active` | `retained` | `archived`) is orthogonal to `review_status`; Git stores archived history (never create `prototypes/archived/`), and archival/removal rules live in [STATE-RULES](STATE-RULES.md#prototype-archival-gate-and-removal-triggers). Keep attachments next to their owning Markdown, link them there, and never treat attachments as independent authority.
 - **On-demand subdirectories & scaling:** The layout tree above is the canonical top-level reference, not a rigid depth limit.
   - Create subdirectories on demand under `01`–`05` (and `00-project-status/projects/`) to accommodate growing complexity or split records approaching `20,000` LF chars. Use `lowercase-kebab-case`, group by domain/responsibility (never by date, sprint, or person), and never pre-create empty folders.
@@ -96,7 +100,7 @@ Use `<business-repository>/06-troubleshooting/` for [troubleshooting](../../trou
 
 ## Canonical record format (v1)
 
-- **REQUIRED:** Every Markdown file under areas `00`–`05` is canonical and contains **exactly one fenced `memory` JSON block directly after the H1**, except attachment Markdown under `00-project-status/pbb/`, `00-project-status/architecture/`, or `03-product/design/{wireframes,mockups,prototypes,design-system,backlogs}/`.
+- **REQUIRED:** Every Markdown file under areas `00`–`05` is canonical and contains **exactly one fenced `memory` JSON block directly after the H1**, except attachment Markdown under `00-project-status/pbb/`, `00-project-status/architecture/`, `00-project-status/testing/`, or `03-product/design/{wireframes,mockups,prototypes,design-system,backlogs}/`.
 - **PROHIBITED:** Mix YAML frontmatter into canonical domain records (`business-memory` uses fenced `memory` JSON for deterministic stdlib parsing; `project-memory` uses YAML frontmatter).
 - **Attachments vs. design canon:** Link an attachment from its canonical owner without a top-level `memory` fence so it stays out of indexes; any file in those subdirectories that declares a `memory` block is canonical and must satisfy the full contract. `DESIGN.md` and `EXPERIENCE.md` remain canonical. Navigation documents directly at the domain root require no metadata.
 - **Required H2 sections (`01`–`05`):** `## PURPOSE`, `## KNOWLEDGE`, and `## EVIDENCE` (`## OPEN QUESTIONS` and `## REFERENCES` are optional when inapplicable), including canonical `03-product/design/{DESIGN,EXPERIENCE}.md`. `change` and `project` records under `00-project-status/` follow [state rules](STATE-RULES.md). Keep language consistent with the domain.

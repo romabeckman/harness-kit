@@ -65,6 +65,7 @@ EVIDENCE_LOCATOR = re.compile(r'(?:(?:repo|scope|decision|unpinned|pbb|source):|
 TABLE_DELIMITER = re.compile(r':?-{3,}:?\Z')
 BACKLOG_ROOT = '00-project-status/pbb'
 ARCHITECTURE_WORK_ROOT = '00-project-status/architecture'
+TESTING_WORK_ROOT = '00-project-status/testing'
 LEGACY_BACKLOG_ROOT = '03-product/design/backlogs'
 ASSET_DIRS = {'wireframes', 'mockups', 'prototypes', 'design-system', 'backlogs'}
 MARKDOWN_LIMIT = 20_000
@@ -835,6 +836,9 @@ def read_record(root, path, snapshot=None, *, content=None):
         return None
     if rel.startswith(ARCHITECTURE_WORK_ROOT + '/'):
         require(not memory_count, f'{rel}: architecture attachments cannot own memory records')
+        return None
+    if rel.startswith(TESTING_WORK_ROOT + '/'):
+        require(not memory_count, f'{rel}: testing attachments cannot own memory records')
         return None
     if len(parts) >= 4 and parts[:2] == ('03-product', 'design') and parts[2] in ASSET_DIRS and not memory_count:
         return None

@@ -18,6 +18,8 @@ Follow [TDD completion](../../tdd-orchestrator/SKILL.md) for `app` paths and obs
 
 Apply the [Review and QA gates](review.md) per changed service or project (`the-grumpy-tech-lead` **Code Review** + `adversarial-qa` in interactive Markdown mode, individual `0.70` threshold; `CRITICAL`/`HIGH`/crash block by default unless explicitly overridden by the operator with recorded risk acceptance). Mandatory for complex, multi-project, `infra/platform`, contract/API/schema, security-sensitive or high-rollback changes; optional for simple, localized `Direct` changes.
 
+When `02 Execution` closes, save the phase record (and request `phase-summary` sync via `business-memory` when linked and authorized) and ask the operator once: **start `03 Testing` now, or stop here so another person/session can resume directly at `03 Testing`?** Wait for the answer.
+
 ## Reconciliation
 
 1. Compare actual tests, reviews and implementation evidence against each acceptance criterion. For an integrated feature, require evidence across projects and the shared integration. Keep missing results pending. Preserve revision and project identity per result.

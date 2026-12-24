@@ -22,9 +22,11 @@ flowchart TD
     S -->|Refined app| R["Pre-dev scope-refinement (003/004 + UX)"]
     R --> D["Interactive TDD per project"]
     S -->|Direct app fast-path| D
-    V --> Q["Review & QA (mandatory for complex/critical/infra)"]
+    V --> Q["Review & QA (per service, 0.70 individual)"]
     D --> Q
-    Q --> E["03 Reconciliation (04-architecture/ & docs/adr/)"]
+    Q --> T["03 Testing (Stage A: TEST-PLAN.md via business-memory → Stage B: Sub-agents)"]
+    T -->|Bug / fail| D
+    T --> E["04 Reconciliation (04-architecture/ & docs/adr/)"]
 ```
 
 ## 2. Upstream Orchestration (`run-upstream`)
@@ -178,11 +180,31 @@ See the [Business Memory index contract](../../skills/business-memory/references
 
 ---
 
-## 6. Human Control, Recovery & Safety Properties
+## 6. Human-in-the-Loop, Control & Recovery
+
+### Human-in-the-Loop (HITL) Model
+
+Harness Kit treats **AI as proposer and executor, and the human as decision owner**. No workflow silently approves business rules, promotes drafts into living memory, starts the next phase, runs destructive/mutating runtime tests, or hides unresolved risk behind a `PASS`.
+
+Each phase follows a symmetric **Definition of Ready → Execution → Closing Handoff** cycle, pausing for explicit human confirmation at every boundary:
+
+| Boundary | What the human decides / approves | Audit record |
+| --- | --- | --- |
+| **`run-upstream` (`M00`–`M09`)** | Business rules, scope (`Selected` vs. `Deferred` PBIs), UX prototype review, and explicit handoff authorization to `run-downstream`. | `## UPSTREAM CHECKPOINT`, `## INTERVIEW`, `00-project-status/pbb/` |
+| **`01 Analysis` (Technical Discovery)** | Focus choice (`Architecture & Platform`, `App & Integrations`, or `Both`), macro decisions (`TDxx`), Exit Gate approval, optional `business-memory consolidate` into `04-architecture/`, path choice (`Refined` vs. `Direct`), and starting `02 Execution` now or pausing. | `00-project-status/architecture/<change-id>/ARCHITECTURE.md` (or local) |
+| **`02 Execution` (Spec, Dev & Code Review)** | Development authority, optional pre-dev `scope-refinement` (`003`/`004` + UX), remediation of `Needs Fix` / `BLOCKED` findings (AI fixes, manual fix, or explicit risk acceptance), and starting `03 Testing` now or pausing. | `docs/product/downstream/<slice-id>.md`, `DECISIONS.md` |
+| **`03 Testing` (Stage A & B)** | Approval of `TEST-PLAN.md` (`TC01…`), permission to start servers / hit targets / run mutating checks, handling failed `TCxx` (fix via TDD/DevOps, manual fix, or explicit risk acceptance), optional `business-memory consolidate` into `03-product/testing/<scope>.md`, and starting `04 Reconciliation` now or pausing. | `00-project-status/testing/<change-id>/TEST-PLAN.md` (`## Run history`) |
+| **`04 Reconciliation` & Memory** | Final `delivery sync`, pending consolidations (`04-architecture/`, `03-product/testing/`), `project-memory` updates, deployment, and archival. | `changes/<id>.md` (`## DELIVERY PROGRESS`, `## EVIDENCE`), `DECISIONS.md` |
+
+- **Sovereign Risk Acceptance:** The human may always override a blocking Review or Testing finding after seeing its exact location, trigger, impact and suggested fix. The workflow records it explicitly as **`Proceeded with accepted risk`** (never disguised as `PASS`).
+- **No Silent Loops:** Finding defects or gaps returns control to the human with targeted options instead of entering unattended rework loops.
+- **Cross-Session Handoffs:** Every closing handoff saves state so a different role or person (product, architect, developer, QA) can resume in a new session without repeating settled decisions.
+
+### Control, Recovery & Safety Properties
 
 - **Emergency Brake (`Ctrl+C`):** Interrupt any drifting autonomous run immediately.
 - **Hot-Interception:** Pause, edit `BACKLOG.md` or `BOOTSTRAP-CONFIG.json`, and `resume` from the persisted `currentPhase` and `activeFeatureId`.
-- **State-Before-Delegation:** On the complete route, `autonomous-orchestrator` persists state before delegation.
+- **State-Before-Delegation:** On the standalone `autonomous-orchestrator`, state is persisted before delegation.
 - **Evidence-Bound Gates:** Review verdicts (`TL.json`, `QA.json`) must match the active feature and domain; deployment never runs without explicit repository and user authorization.
 
 ---

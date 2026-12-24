@@ -57,6 +57,7 @@ Use an integer for a published revision and strings for populated locators, fing
 | `scope-refinement` 003 tactical design | `project-memory` after implementation evidence; shared strategic concepts/contracts in domain memory marked proposed when unapproved |
 | `scope-refinement` 004 test scenarios | Validation references only (not proof of execution); technical scenarios stay in working/project memory |
 | `00-project-status/architecture/<change-id>/ARCHITECTURE.md` | Living `04-architecture/` (`system-landscape/`, `contracts/{apis,events,data}/`, `decisions/`, `bounded-contexts/`) once approved and grounded; single-service decisions go to `project-memory` (`docs/adr/`). Keep working attachment read-only and marked `consolidated` with links to canonical owners. |
+| `00-project-status/testing/<change-id>/TEST-PLAN.md` | Validated durable acceptance/regression scenarios → living `03-product/testing/<scope>.md` (`Active` / `Superseded`, never archived, indexed by Scope Graph); validation summary and qualified evidence → `00-project-status/changes/<id>.md` (`## DELIVERY PROGRESS` / `## EVIDENCE`). Raw logs/dumps/screenshots stay outside Business Memory. Keep attachment read-only after archival. |
 | `project-memory` / runtime artifacts | Verified project relationships, implemented capability slices, state, and durable lessons; cite as `project_memory` evidence, never copy technical ontology or logs |
 
 ## One reconciliation pass
