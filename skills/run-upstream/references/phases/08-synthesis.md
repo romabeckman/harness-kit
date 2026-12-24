@@ -10,3 +10,5 @@ Apply the [phase contract](../phase-contract.md). Require identified claims, dec
 ## Result
 
 Return `review` content with `scope`, `coverage`, `findings`, `decisions` and `impact`. Include `synthesis` with the seven dimensions when requested. Complete when findings identify severity, evidence, affected records and next action, and uncovered obligations remain visible. Never infer approval from structural completeness.
+
+When transitioning to `09 — Handoff`, offer ONLY `pause` (close/complete upstream and pause here) or `run-downstream` per [destination gate matrix](../handoff-contract.md#destination-gate-matrix). NEVER offer `direct-development` or `scope-refinement`.

@@ -2004,7 +2004,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
             package = work / 'checkout-fast'
             variant = package / 'ui-prototype/main'
             variant.mkdir(parents=True)
-            (variant / 'README.md').write_text('[Backlog](../../PBB.md)', encoding='utf8')
+            (variant / 'README.md').write_text('[Backlog](../../PBB.md)\n## Structural Specification\nScreen', encoding='utf8')
             (variant / 'index.html').write_text('<main>Test</main>', encoding='utf8')
             (package / 'PBB.md').write_text('# Checkout\nPBB-Contract: 2\n[Review](ui-prototype/main/README.md#screen)', encoding='utf8')
             candidate = work / 'candidate.md'
@@ -2031,7 +2031,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
             package.rename(work / 'discarded')
             design.export(*args, package)
             self.assertEqual((work / 'discarded/PBB.md').read_bytes(), (package / 'PBB.md').read_bytes())
-            self.assertEqual('[Backlog](../../PBB.md)', (variant / 'README.md').read_text(encoding='utf8'))
+            self.assertEqual('[Backlog](../../PBB.md)\n## Structural Specification\nScreen', (variant / 'README.md').read_text(encoding='utf8'))
             token = design.snapshot(*args)
             (self.root / '03-product/design/prototypes/chg-001/main/index.html').unlink()
             with self.assertRaisesRegex(ValueError, 'changed'):
@@ -2049,7 +2049,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
             work = Path(folder) / 'work'
             variant = work / 'ui-prototype/example'
             variant.mkdir(parents=True)
-            (variant / 'README.md').write_text('[Open](index.html)', encoding='utf8')
+            (variant / 'README.md').write_text('[Open](index.html)\n## Structural Specification\nScreen', encoding='utf8')
             (variant / 'index.html').write_text('<img src="logo.png">', encoding='utf8')
             candidate = work.parent / 'draft.md'
             content = change.read_text(encoding='utf8').replace('Checkpoint revision: 7', 'Checkpoint revision: 8')
@@ -2070,6 +2070,35 @@ class UpstreamCheckpointTests(unittest.TestCase):
             target = work.parent / 'copy'
             design.export(*args, target)
             self.assertEqual(b'asset', (target / 'ui-prototype/example/logo.png').read_bytes())
+
+    def test_design_rejects_prototype_without_structural_specification(self):
+        import business_design as design
+        self.checkout_domain()
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+        }))
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder) / 'work'
+            variant = work / 'ui-prototype/layout'
+            variant.mkdir(parents=True)
+            (variant / 'README.md').write_text('# Summary only\n[Open](index.html)\n', encoding='utf8')
+            (variant / 'index.html').write_text('<main>Layout</main>', encoding='utf8')
+            candidate = work.parent / 'draft.md'
+            content = change.read_text(encoding='utf8').replace('Checkpoint revision: 7', 'Checkpoint revision: 8')
+            content = content.replace('- Consolidation:', '- Prototype: 03-product/design/prototypes/chg-001/layout/README.md (medium, static, pending_review)\n- Consolidation:')
+            candidate.write_text(content.replace('docs/pbb/checkout-fast/PBB.md', '01-business/capabilities/checkout.md'), encoding='utf8')
+            args = (self.root, 'change:chg-001', 'none')
+            with self.assertRaisesRegex(ValueError, 'Missing structural specification'):
+                design.publish(*args, work, candidate, design.snapshot(*args))
+            (variant / 'README.md').write_text(
+                '# Layout\n[Open](index.html)\n## Structural Specification\n### Visual Specification\n',
+                encoding='utf8',
+            )
+            design.publish(*args, work, candidate, design.snapshot(*args))
+            published_readme = self.root / '03-product/design/prototypes/chg-001/layout/README.md'
+            published_readme.write_text('# Summary only\n[Open](index.html)\n', encoding='utf8')
+            with self.assertRaisesRegex(ValueError, 'Missing structural specification'):
+                design.verify(self.root, 'change:chg-001')
 
     def test_design_cli_scoped_check_rejects_legacy_but_retrieval_allows_migration(self):
         self.checkout_domain()
