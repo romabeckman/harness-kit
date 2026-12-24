@@ -58,7 +58,7 @@ Before writing any Markdown, apply [WRITING RULES](references/DOCUMENT-CONTRACT.
 
 ## Process
 
-For `sync` requests limited to a downstream phase summary, run only the [phase-summary procedure](references/STATE-RULES.md#downstream-phase-summary) and return its receipt.
+For `sync` requests limited to a downstream phase summary, run only the [phase-summary procedure](references/STATE-RULES.md#downstream-phase-summary) and return its receipt. For authorized downstream attachment requests (`00-project-status/architecture/<change-id>/ARCHITECTURE.md` or `00-project-status/testing/<change-id>/TEST-PLAN.md`), apply [architecture attachment lifecycle](references/STATE-RULES.md#architecture-attachment-lifecycle) or [testing attachment lifecycle](references/STATE-RULES.md#testing-attachment-lifecycle) directly without displaying the standalone menu (verify `--check` after writing).
 
 For `setup`, inventory the resolved root read-only. Confirm unapproved restructuring interactively. For cache-only setup start at step 6. Otherwise run the [orientation procedure](references/DOCUMENT-CONTRACT.md#setup-procedure) and go directly to step 8.
 
@@ -94,10 +94,10 @@ Audit the selected scope without writing files:
 
 Return an operation-specific summary without implying implementation authorization:
 - **`setup`:** Created/existing root orientation paths, proposed layout and gaps, `--check` result, entry-root cache status and path mapping, pending structural confirmations.
-- **`retrieve`:** Structured upstream packet reusable by `run-upstream`, `pbb-design`, `ui-prototype`, `scope-refinement`, or `cto`:
+- **`retrieve`:** Structured upstream packet reusable by `run-upstream`, `run-downstream`, `pbb-design`, `ui-prototype`, `scope-refinement`, or `cto`:
   1. *Guardrails & operational baseline:* product vision and `Is / Is Not / Does / Does Not` boundaries, `baseline_fingerprint`, living capability state (operational vs. planned slices), canonical IDs/paths/fingerprints, applicable rules, decisions, and contracts.
-  2. *Continuity queue:* current roadmap wave, `pending` and `in_progress` changes with `upstream` summaries, concurrent overlap (`shared_scopes`, `shared_targets`), next actions/blockers, relevant `archived` changes for consultation or reopening.
-  3. *UX & prototype baseline* (when UI/journey applies): `03-product/design/` references, fidelity/behavior baselines, provisional markers.
+  2. *Continuity queue:* current roadmap wave, `pending` and `in_progress` changes with `upstream` summaries, active `ARCHITECTURE.md` / `TEST-PLAN.md` attachment locators (when present), concurrent overlap (`shared_scopes`, `shared_targets`), next actions/blockers, relevant `archived` changes for consultation or reopening.
+  3. *UX & living test baselines* (when UI/journey or acceptance testing applies): `03-product/design/` references, fidelity/behavior baselines, provisional markers, and living `03-product/testing/<scope>.md` acceptance/regression scenarios.
   4. *Uncertainty routing & project references:* Business, UX, and Technical uncertainties, `project:*` federation pointers and revisions, evidence gaps.
 - **`consolidate`:** Changed paths, dispositions (reused, created, updated, superseded, conflicted), evidence-backed state updates, auto-archived/reopened change IDs, local project-link status (`linked`, `not_authorized`, or `blocked`) with reason and risk when registering or reconciling a project, `--write`/`--check` results, remaining gaps.
 - **`sync`:** Assessed change/project IDs, reconciled states and slice checkpoints, auto-archived change IDs, checked source revisions, blockers, unavailable sources, index check results.
