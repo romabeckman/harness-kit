@@ -392,6 +392,7 @@ describe('PromptHelpers', () => {
       expect(resultAuto.strictRules).toContain('- Produce only 003–004 artifacts by default.')
       expect(resultAuto.strictRules).toContain('- Produce 001–002 artifacts when <project_paths> contains 2+ projects, or when the scope identifies 3+ distinct integration points spanning 2+ modules and 2+ architectural layers; count each API, database, queue/topic, third-party service, or process boundary as one integration point.')
       expect(resultAuto.expectedOutputs).toContain('- `/specs/hello_world_cli/001-problem-space.md` Strategic Design: Domain Events, Subdomains, Ubiquitous Language (Focused ONLY on the target feature; maximum 5000 characters)')
+      expect(resultAuto.expectedOutputs).toContain('- `/specs/hello_world_cli/002-context-map.md` Bounded Contexts, Context Map, transport contracts, and distributed workflows')
       const resultUndef = buildComplexityRules(undefined, files)
       expect(resultUndef.strictRules[0]).toContain('Evaluate complexity from requirement clarity')
     })

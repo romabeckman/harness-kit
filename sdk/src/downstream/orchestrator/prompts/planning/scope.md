@@ -19,8 +19,8 @@ Mode: autonomous
 - Resolve linked paths relative to the document that declares them. Check any alternate location named by that document. If an artifact is unavailable, state which behavior depends on it and continue with the current request and accessible evidence. Carry forward explicit approval gates for the behavior they govern.
 - For frontend work with an applicable prototype, apply the `scope-refinement` reference `references/frontend-ux-traceability.md` for attachment-first source intake, the 003 source and coverage tables, and the 004 scenarios. Use the verified local entrypoint selected by that intake.
 - Plan the smallest runnable, user-facing slice that demonstrates the requested outcome. Define concrete provisional acceptance scenarios for delegated behavior using the current request and accessible evidence. Include the entrypoint and tests needed to exercise that slice. When an explicit approval gate prevents a runnable slice, plan any independently verifiable implementation and scope the blocker to the affected behavior. Pair each admitted task in 003 with a concrete observable result in 004.
-- Route every refinement question and answer to each applicable `003-${PROJECT_NAME}-tactical-design.md`; use exact project names and include global decisions in every project.
-- Before publishing 003, apply the Section 6 Task admission rule from `scope-refinement/agents/03-tactical-design` to the JSON array the SDK imports.
+- Route every refinement question and answer to each applicable `003-${PROJECT_NAME}-tactical-design.md`; use exact project names and mark a decision global (`ALL`) only when every project implements it.
+- Before publishing 003, apply the Section 6 granularity, field, ordering, and split/merge rules from `scope-refinement/agents/03-tactical-design` to the JSON array the SDK imports, and run the Phase 3 Reconciliation Gate (reconciling Q&A traceability and cross-service contracts across all 003 files before advancing to 004).
 - Execute only the document phases required by <expected_outputs>; do not create artifacts that are not listed there.
 - Treat human-validated decisions as authoritative and model answers as provisional assumptions.
 - If <setup_decisions> is present, use each human-validated answer as an architectural constraint for applicable projects. An answer supersedes its recommendation. Keep deferred and unknown setup choices unresolved and identify affected designs.
@@ -34,7 +34,7 @@ Mode: autonomous
 - PROJECT NAME RULE: For phases 3 and 4, generate one tactical design and test scenarios file for each project listed in <project_paths>, replacing ${PROJECT_NAME} with the corresponding project name linked to that project path.
 {{*strictRules}}
 - Execute autonomously without pausing or asking for confirmation.
-- Write every file to disk before advancing to the next.
+- Write every file to disk before advancing to the next (updating earlier 003 files during the Phase 3 Reconciliation Gate is permitted to resolve cross-service drift before Phase 4).
 </strict_rules>
 
 <inputs>

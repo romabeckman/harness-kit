@@ -53,9 +53,9 @@ read all `related_docs.must_read`, evaluate applicable
 
 Then load accumulated domain context:
 ```
-READ docs/specs/${domain}/001-problem-space.md       → Ubiquitous Language (when present)
-READ docs/specs/${domain}/002-context-map.md         → integration boundaries (when present)
-READ docs/specs/${domain}/003-*-tactical-design.md   → source of truth for all scenarios
+READ ${specRoot}/docs/specs/${domain}/001-problem-space.md       → Ubiquitous Language (when present)
+READ ${specRoot}/docs/specs/${domain}/002-context-map.md         → integration boundaries & distributed workflows (when present)
+READ ${specRoot}/docs/specs/${domain}/003-*-tactical-design.md   → source of truth for all scenarios
      (load the file corresponding to each project being analyzed)
      → treat its Refinement Questions and Answers as requirements for that project
 ```
@@ -177,7 +177,7 @@ For each Use Case in the project's Tactical Design:
 
 <subsection id="2.3" name="External Integrations">
 
-> Only for integrations mapped in `002-context-map.md` for this project. Mark N/A if none.
+> Only for sync/async integrations mapped in `002-context-map.md` and Section 4 of `003-*-tactical-design.md` for this project. Mark N/A if none.
 
 For each external integration:
 - [ ] Should return expected result on successful integration call
@@ -260,7 +260,8 @@ For EACH project in ${projectPaths}:
     Extract ${PROJECT_NAME} from last folder of the project path
     e.g. /home/user/projects/my-service → my-service
 
-    Save to: docs/specs/${domain}/004-${PROJECT_NAME}-test-scenarios.md
+    Save to: ${specRoot}/docs/specs/${domain}/004-${PROJECT_NAME}-test-scenarios.md
+    (If ${specRoot} is not supplied, default to the first project in ${projectPaths}.)
 ```
 
 **Confirm ALL saved paths.**

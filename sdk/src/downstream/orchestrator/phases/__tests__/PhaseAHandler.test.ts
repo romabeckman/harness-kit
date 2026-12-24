@@ -169,7 +169,7 @@ describe('PlanningHandler', () => {
             expect(invokedPrompt).toContain('Produce 001–002 artifacts when <project_paths> contains 2+ projects, or when the scope identifies 3+ distinct integration points spanning 2+ modules and 2+ architectural layers');
         });
 
-        it('limits only 001 and 002 output documents to INLINE_THRESHOLD characters', async () => {
+        it('limits only 001 output document to INLINE_THRESHOLD characters so 002 can hold multi-service contracts and sagas', async () => {
             mockContext.checkSpecFilesPresent = vi.fn().mockReturnValue(false);
             mockContext.extractTasksFromTacticalDesign = vi.fn().mockReturnValue([
                 { taskId: 'T001', description: 'Task', file: 'project' },
@@ -185,9 +185,19 @@ describe('PlanningHandler', () => {
             const testScenariosLine = outputLines.find((line) => line.includes('004-${PROJECT_NAME}-test-scenarios.md'));
 
             expect(problemSpaceLine).toContain('maximum 5000 characters');
-            expect(contextMapLine).toContain('maximum 5000 characters');
+            expect(contextMapLine).not.toContain('maximum 5000 characters');
+            expect(contextMapLine).toContain('transport contracts');
             expect(tacticalDesignLine).not.toContain('maximum 5000 characters');
             expect(testScenariosLine).not.toContain('maximum 5000 characters');
+        });
+
+        it('includes Phase 3 Reconciliation Gate guidance and avoids stale Task admission rule label', async () => {
+            await handler.handle(Phase.PLANNING, mockContext);
+
+            const invokedPrompt = mockContext.invokeAgent.mock.calls[0][0].prompt as string;
+            expect(invokedPrompt).toContain('Phase 3 Reconciliation Gate');
+            expect(invokedPrompt).not.toContain('Task admission rule');
+            expect(invokedPrompt).toContain('only when every project implements it');
         });
 
         it('reloads latest scope from SCOPE.md via fsm.loadScope', async () => {
