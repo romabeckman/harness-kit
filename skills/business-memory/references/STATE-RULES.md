@@ -40,9 +40,13 @@ Scope Graphs classify every scoped `change` into three continuity buckets while 
 
 Archive automatically during `consolidate` or `sync`, or run `archive` explicitly, **only when all three conditions hold**:
 
-1. Terminal `delivered` or `cancelled` state is backed by recoverable evidence and `blocked` is `false`.
-2. Every durable business rule, capability slice, process flow, approved UX baseline, and shared contract from the change is promoted into `01`–`05`, and affected living capabilities reflect operational status.
+1. Terminal `delivered` or `cancelled` state is backed by recoverable evidence, `blocked` is `false`, and every `DELIVERY PROGRESS` slice row is terminal (`delivered` or `cancelled`).
+2. Every durable business rule, capability slice, process flow, approved UX baseline (`03-product/design/DESIGN.md` / `EXPERIENCE.md`, syncing `review_status: reviewed` in reviewed prototype `README.md` files), and shared contract from the change is promoted into `01`–`05`, and directly linked living records (such as `01-business/strategy/vision.md`, living capabilities, and rules) reflect operational status and any scope exclusions.
 3. Any unimplemented or split PBI/work slice has been moved to a separate `pending`/`in_progress` change or given a supported exclusion — never bury pending work inside an archived file.
+
+**Pre-archival consistency closeout (REQUIRED before moving to `archived/`):**
+- Update `## CURRENT STATE`, `## NEXT ACTION` (e.g., `None — archived as delivered.`), `## EVIDENCE`, and `## DOWNSTREAM PHASE SUMMARY` so no stale pre-archival text (`waived`, `deferred`, unresolved platform/scope, or active `run-downstream` next action) contradicts the terminal state.
+- Check local `.local-memory.toml` project mappings against `00-project-status/projects/` (`memory_graph.py --coverage` flags `UNREGISTERED_LOCAL_PROJECT` and `PROTOTYPE_REVIEW_STATUS_MISMATCH`); propose creating any missing canonical `project:<id>` record and linking it in `change.projects`, or explicitly report federation as unlinked.
 
 ### Prototype Archival Gate and removal triggers
 

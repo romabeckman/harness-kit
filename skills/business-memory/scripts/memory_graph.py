@@ -221,8 +221,6 @@ def require_qualified_evidence(sections):
 
 
 def validate_delivery_progress(state, lines):
-    if state in ARCHIVED_STATES:
-        return
     rows = []
     for line in lines:
         stripped = line.strip()
@@ -233,11 +231,18 @@ def validate_delivery_progress(state, lines):
         return
     data_rows = [r for r in rows[1:] if not all(TABLE_DELIMITER.fullmatch(c) for c in r if c)]
     slice_states = [r[2].strip('`').strip().lower() for r in data_rows if len(r) >= 3 and r[2].strip()]
-    if slice_states:
+    if not slice_states:
+        return
+    if state in ARCHIVED_STATES:
         require(
-            not all(s in ARCHIVED_STATES for s in slice_states),
-            f'active/reopened change (state={state}) cannot have all DELIVERY PROGRESS slices in delivered/cancelled state',
+            all(s in ARCHIVED_STATES for s in slice_states),
+            f'archived change cannot retain non-terminal DELIVERY PROGRESS slices (state={state})',
         )
+        return
+    require(
+        not all(s in ARCHIVED_STATES for s in slice_states),
+        f'active/reopened change (state={state}) cannot have all DELIVERY PROGRESS slices in delivered/cancelled state',
+    )
 
 
 def validate_prototype_history(sections):

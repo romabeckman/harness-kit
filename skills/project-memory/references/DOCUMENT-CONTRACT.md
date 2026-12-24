@@ -17,7 +17,7 @@ Read before any canonical edit, including consolidation or digest demotion. Read
 
 - REQUIRED: Only `ARCHITECTURE.md` and `TESTS.md` are mandatory ADRs. Follow the [architecture catalog](ARCHITECTURE-RULES.md#document-catalog) for when to create additional ADRs, including a suggested ADR for an evidence-backed rule or decision within authorized scope. Compact existing ADRs before proposing a size-driven split beyond that scope.
 - REQUIRED: Keep specialized ADRs linked to architecture. Subfolders are allowed inside `docs/adr/`, `docs/feature/`, and `docs/business/`; do not introduce other documentation trees through this skill.
-- REQUIRED: `docs/business/intent.md` is the only mandatory business document; apply the business reference to create other business documents when justified.
+- REQUIRED: `docs/business/intent.md` is the only mandatory business document; apply the business reference to create other business documents when justified. External Business Memory does not waive this baseline — summarize the owning project's local purpose and scope boundary and reference canonical Business Memory IDs via `business_refs`.
 - REQUIRED: Apply the whole-file limits in [TOTAL CONTEXT BUDGET](../SKILL.md#total-context-budget) to each generated or updated Markdown file.
 
 ## Metadata and routing

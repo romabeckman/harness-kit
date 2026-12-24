@@ -731,6 +731,44 @@ class GraphTests(unittest.TestCase):
         p.write_text(p.read_text(encoding='utf-8').replace(table, reopened_table), encoding='utf-8')
         m.build(self.root)
 
+    def test_archived_change_rejects_non_terminal_delivery_progress_slices(self):
+        p = self.change_at('00-project-status/changes/archived/done.md', 'change:done', state='delivered')
+        non_terminal_table = (
+            '| Qualified PBI / work slice | Project ID | State | Evidence / revision |\n'
+            '| --- | --- | --- | --- |\n'
+            '| pbb:refund:PBI01 | project:payment | delivered | wave1-rev-101 |\n'
+            '| pbb:refund:PBI02 | project:payment | in_development | pending |'
+        )
+        p.write_text(p.read_text(encoding='utf-8').replace('## DELIVERY PROGRESS\nExample.', '## DELIVERY PROGRESS\n' + non_terminal_table), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'archived change cannot retain non-terminal DELIVERY PROGRESS slices'):
+            m.build(self.root)
+
+        terminal_table = non_terminal_table.replace('| in_development |', '| cancelled |')
+        p.write_text(p.read_text(encoding='utf-8').replace(non_terminal_table, terminal_table), encoding='utf-8')
+        m.build(self.root)
+
+    def test_coverage_flags_unregistered_local_project_mapping(self):
+        from graph_coverage import validate_coverage
+
+        self.rule()
+        self.change()
+        m.reconcile(self.root, write=True)
+        cache = self.root.parent / '.local-memory.toml'
+        cache.write_text(
+            f'[business-memory]\npath = "{self.root.name}"\n\n[projects."project:payment"]\npath = "payment"\n',
+            encoding='utf-8',
+        )
+        self.addCleanup(lambda: cache.unlink(missing_ok=True))
+        report = validate_coverage(self.root)
+        self.assertEqual('FAIL', report['status'])
+        self.assertIn({'code': 'UNREGISTERED_LOCAL_PROJECT', 'project': 'project:payment'}, report['findings'])
+
+        self.project()
+        m.reconcile(self.root, write=True)
+        report = validate_coverage(self.root)
+        self.assertEqual('PASS', report['status'])
+        self.assertEqual([], report['findings'])
+
     def test_retrieve_cli_and_plan_resolves_guardrails_must_changes_and_neighbors(self):
         self.record('01-business/strategy/vision.md', {'id': 'business:vision', 'type': 'vision', 'scopes': []})
         self.record('01-business/glossary/terms.md', {'id': 'business:glossary', 'type': 'glossary', 'scopes': []})
@@ -3573,6 +3611,53 @@ class UpstreamCheckpointTests(unittest.TestCase):
                 self.assertEqual(expected_local, packet['local_exception_eligible'])
                 self.assertEqual(bfp, packet['baseline_fingerprint'])
                 self.assertEqual(expected_blockers, packet['blockers'])
+
+    def test_coverage_flags_prototype_review_status_mismatch(self):
+        from graph_coverage import validate_coverage
+
+        proto = '03-product/design/prototypes/chg-001/screen/README.md'
+        proto_path = self.root / proto
+        proto_path.parent.mkdir(parents=True, exist_ok=True)
+        proto_path.write_text(
+            '# Prototype\n\n- **review_status:** pending_review\n',
+            encoding='utf-8',
+        )
+        cp = self.checkpoint_block(
+            {
+                'Mode': 'prototype', 'Scope': 'pages', 'Current phase': 'prototyping',
+                'Latest milestone': 'M07', 'PBB ID': 'pages-ui',
+                'Artifact': 'design-repo@abc1234:docs/pbb/pages-ui/PBB.md',
+                'Artifact availability': 'shared',
+            },
+            {'Prototyping': ('completed', 'Reviewed')},
+            [f'- Prototype: {proto} (low, static, reviewed)'],
+        )
+        self._write_proto_history_change(
+            '00-project-status/changes/archived/chg-001.md', 'change:chg-001', 'delivered',
+            [f'| {proto} | retained | - | Kept as reference |'],
+            extra_sections='## UPSTREAM CHECKPOINT\n\n' + cp + '\n\n',
+        )
+        m.reconcile(self.root, write=True)
+        report = validate_coverage(self.root)
+        self.assertEqual('FAIL', report['status'])
+        self.assertIn(
+            {
+                'code': 'PROTOTYPE_REVIEW_STATUS_MISMATCH',
+                'change': 'change:chg-001',
+                'path': proto,
+                'expected': 'reviewed',
+                'actual': 'pending_review',
+            },
+            report['findings'],
+        )
+
+        proto_path.write_text(
+            '# Prototype\n\n- **review_status:** reviewed\n',
+            encoding='utf-8',
+        )
+        report = validate_coverage(self.root)
+        self.assertEqual('PASS', report['status'])
+        self.assertEqual([], report['findings'])
 
 
 if __name__ == '__main__': unittest.main()
