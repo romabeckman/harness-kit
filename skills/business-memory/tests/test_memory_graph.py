@@ -3436,5 +3436,32 @@ class UpstreamCheckpointTests(unittest.TestCase):
         scope_ids = {n['ref'] for n in graphs['02-processes/checkout/.graph.json']['nodes']}
         self.assertIn('test-suite:checkout', scope_ids)
 
+    def test_handoff_blocks_legacy_targets_for_new_handoffs(self):
+        import handoff
+        self.checkout_domain()
+        bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        for legacy_target in ('scope-refinement', 'direct-development'):
+            change = self.write_upstream_change(
+                state='ready_for_implementation',
+                checkpoint=self.checkpoint_block({
+                    'Mode': 'handoff', 'Current phase': 'handoff',
+                    'Baseline revision': bfp, 'Last reconciled revision': bfp,
+                    'Latest milestone': 'M09', 'Checkpoint revision': '8',
+                    'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+                    'Consolidation': 'consolidated',
+                }, {
+                    'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+                    'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+                    'Prototyping': ('skipped', 'No UI'), 'Synthesis': 'completed', 'Handoff': 'completed',
+                }, extra_bullets=[
+                    f'- Handoff target: {legacy_target}',
+                    '- Handoff authorization: authorized (decision:po-99)',
+                ]),
+            )
+            m.reconcile(self.root, write=True, active_change='change:chg-001')
+            packet = handoff.assess(self.root, m.read_record(self.root, change), [])
+            self.assertFalse(packet['handoff_eligible'])
+            self.assertTrue(any('route technical work to run-downstream' in b for b in packet['blockers']))
+
 
 if __name__ == '__main__': unittest.main()

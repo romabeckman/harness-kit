@@ -67,7 +67,9 @@ def assess(root, record, selected):
     reconciliation = plan['reconciliation']
     blockers = []
     target = up.get('handoff_target')
-    if target not in ('run-downstream', 'direct-development', 'scope-refinement'):
+    if target in ('direct-development', 'scope-refinement'):
+        blockers.append(f'Legacy handoff target {target} is not allowed for new handoffs; route technical work to run-downstream')
+    elif target != 'run-downstream':
         blockers.append('No active handoff target')
     if target in ('run-downstream', 'none', None) and not selected:
         blockers.append('No selected PBIs')
