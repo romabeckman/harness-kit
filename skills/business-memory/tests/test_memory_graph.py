@@ -3492,5 +3492,78 @@ class UpstreamCheckpointTests(unittest.TestCase):
             self.assertFalse(packet['handoff_eligible'])
             self.assertTrue(any('route technical work to run-downstream' in b for b in packet['blockers']))
 
+    def test_handoff_local_only_exception_eligibility_and_baseline_reconciliation(self):
+        import handoff
+        self.checkout_domain()
+        bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        package = self.root / '00-project-status/pbb/chg-001/checkout-fast'
+        package.mkdir(parents=True)
+        fixture = Path(__file__).parents[2] / 'pbb-design/tests/course.json'
+        import pbb_package
+        document = json.loads(fixture.read_text(encoding='utf8'))
+        for row in document['records']:
+            if row['id'].startswith('PBI'):
+                row['fields']['Refinement state'] = 'ready_for_refinement'
+        (package / 'PBB.md').write_text(pbb_package.render(document, False), encoding='utf8')
+
+        cases = [
+            (
+                'reconciled_local_only_authorized',
+                bfp, 'local_only', 'not_applicable',
+                'authorized (decision:handoff-local-01 — local_only accepted)',
+                True,
+                ['Incomplete handoff. Verify any local exception separately.'],
+            ),
+            (
+                'unreconciled_none_baseline_blocks_local_exception',
+                'none', None, 'not_applicable',
+                'authorized (decision:handoff-local-01 — local_only accepted)',
+                False,
+                ['Reconcile baseline and conflicts', 'Incomplete handoff. Verify any local exception separately.'],
+            ),
+            (
+                'missing_local_only_in_authorization_blocks_local_exception',
+                bfp, 'local_only', 'not_applicable',
+                'authorized (decision:po-01)',
+                False,
+                ['Incomplete handoff. Verify any local exception separately.'],
+            ),
+            (
+                'conflict_blocked_consolidation_blocks_local_exception',
+                bfp, 'local_only', 'conflict_blocked',
+                'authorized (decision:handoff-local-01 — local_only accepted)',
+                False,
+                ['Resolve consolidation conflict or failure', 'Incomplete handoff. Verify any local exception separately.'],
+            ),
+        ]
+        for label, last_rev, sync, consolidation, auth, expected_local, expected_blockers in cases:
+            with self.subTest(case=label):
+                extra = [
+                    '- Selected PBIs: all',
+                    '- Handoff target: run-downstream',
+                    f'- Handoff authorization: {auth}',
+                ]
+                if sync is not None:
+                    extra.insert(0, f'- Sync: {sync}')
+                change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+                    'Mode': 'full', 'Current phase': 'handoff',
+                    'Baseline revision': 'unpinned:no-vcs',
+                    'Last reconciled revision': last_rev,
+                    'Latest milestone': 'M09 (partial) — Handoff recorded (local_only)',
+                    'PBB ID': 'checkout-fast',
+                    'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+                    'Artifact availability': 'local_only',
+                    'Consolidation': consolidation,
+                }, {'Handoff': 'awaiting_review'}, extra_bullets=extra))
+                m.reconcile(self.root, write=True, active_change='change:chg-001')
+                result = subprocess.run([sys.executable, '-B', handoff.__file__, self.root, change],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                packet = json.loads(result.stdout)
+                self.assertFalse(packet['handoff_eligible'])
+                self.assertEqual(expected_local, packet['local_exception_eligible'])
+                self.assertEqual(bfp, packet['baseline_fingerprint'])
+                self.assertEqual(expected_blockers, packet['blockers'])
+
 
 if __name__ == '__main__': unittest.main()
