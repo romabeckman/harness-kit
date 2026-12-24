@@ -13,6 +13,8 @@ Transform an initial product or feature scope into a traceable `PBB-Contract: 2`
 
 ## Mode and execution scope
 
+For an explicit visual Canvas, user story or ARO request, apply [derived views](references/views.md). A view-only request skips authoring and publication.
+
 Resolve mode and slice before reading or writing records. Standalone is the default, including existing callers without an invocation override. With explicit `invocation=Orchestrated`, forward invocation and interaction mode to nested calls. Return interactive questions to the caller instead of contacting the participant. Resume the same slice with the returned disposition. Preserve Autonomous gap handling.
 
 | Mode | Trigger | PBB mapping |

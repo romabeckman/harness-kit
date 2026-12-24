@@ -168,6 +168,7 @@ def verify(root, change):
         transform(file, file, managed)
         if file.name == 'README.md' and file.parent.parent == root / prototypes:
             require(file.with_name('index.html').is_file(), f'Missing index.html beside {file}')
+            check_structural_specification(file.read_bytes())
 
 
 def export(root, change, package, work):
@@ -222,6 +223,11 @@ def prepare(root, change, package, variant, behavior, authorization):
                 next='finalize-prototype')
 
 
+def check_structural_specification(data):
+    text = data.decode('utf8')
+    require(re.search(r'^## Structural Specification\s*\n\S', text, re.M), 'Missing structural specification')
+
+
 def check_behavior(source, expected):
     readme = source.get('README.md', b'').decode('utf8')
     declarations = [line.strip() for line in readme.splitlines() if line.lower().startswith('behavior:')]
@@ -272,8 +278,8 @@ def direct_output(root, change, package, reservation):
     require(source.get('README.md') and source.get('index.html'), 'Missing README.md or index.html')
     if reservation.get('behavior'):
         check_behavior(source, reservation['behavior'])
+    check_structural_specification(source['README.md'])
     text = source['README.md'].decode('utf8')
-    require(re.search(r'^## Structural Specification\s*\n\S', text, re.M), 'Missing structural specification')
     output = {}
     if package != 'none':
         pbb = safe(root, backlog + '/PBB.md')
@@ -316,6 +322,7 @@ def publish(root, change, package, work, candidate, token, *, reservation=None):
                     folder = '/'.join(name.split('/')[:2])
                     for required in ('README.md', 'index.html'):
                         require(f'{folder}/{required}' in source, f'Missing {folder}/{required}')
+                    check_structural_specification(source[f'{folder}/README.md'])
             mapping = package_map(root, change, package, work, source)
             output = {target: transform(path, target, mapping) for path, target in mapping.items()}
         change_path = safe(root, record['path'])

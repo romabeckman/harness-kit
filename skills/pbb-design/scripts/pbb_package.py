@@ -170,6 +170,12 @@ def validate_records(records, table):
             if target in ("PR", "EX") and fields[name] == "null":
                 continue
             ref(fields[name], (target,))
+        parent, persona = fields["Functionality"], fields["Persona"]
+        require(persona in ids(records[parent]["Personas"]),
+                f"{key}: {persona} absent from {parent} Personas")
+        benefit = fields["Benefit"]
+        if re.fullmatch(r"FN\d+", benefit):
+            require(benefit == parent, f"{key}: Benefit {benefit} must reference {parent}")
         for name in ("Delivery rank", "Journey step"):
             require(re.fullmatch(r"null|[1-9]\d*", fields[name]), f"{key}: invalid {name}")
         require(fields["Priority status"] in ("confirmed", "proposed", "pending")

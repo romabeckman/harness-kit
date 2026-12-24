@@ -64,6 +64,8 @@ LIST_ITEM = re.compile(r'^[ \t]*(?:[-*+]|\d+\.)[ \t]+(.+?)[ \t]*$')
 EVIDENCE_LOCATOR = re.compile(r'(?:(?:repo|scope|decision|unpinned|pbb|source):|@|/|\.[a-z0-9]{2,4}\b)', re.I)
 TABLE_DELIMITER = re.compile(r':?-{3,}:?\Z')
 BACKLOG_ROOT = '00-project-status/pbb'
+ARCHITECTURE_WORK_ROOT = '00-project-status/architecture'
+TESTING_WORK_ROOT = '00-project-status/testing'
 LEGACY_BACKLOG_ROOT = '03-product/design/backlogs'
 ASSET_DIRS = {'wireframes', 'mockups', 'prototypes', 'design-system', 'backlogs'}
 MARKDOWN_LIMIT = 20_000
@@ -219,8 +221,6 @@ def require_qualified_evidence(sections):
 
 
 def validate_delivery_progress(state, lines):
-    if state in ARCHIVED_STATES:
-        return
     rows = []
     for line in lines:
         stripped = line.strip()
@@ -231,11 +231,18 @@ def validate_delivery_progress(state, lines):
         return
     data_rows = [r for r in rows[1:] if not all(TABLE_DELIMITER.fullmatch(c) for c in r if c)]
     slice_states = [r[2].strip('`').strip().lower() for r in data_rows if len(r) >= 3 and r[2].strip()]
-    if slice_states:
+    if not slice_states:
+        return
+    if state in ARCHIVED_STATES:
         require(
-            not all(s in ARCHIVED_STATES for s in slice_states),
-            f'active/reopened change (state={state}) cannot have all DELIVERY PROGRESS slices in delivered/cancelled state',
+            all(s in ARCHIVED_STATES for s in slice_states),
+            f'archived change cannot retain non-terminal DELIVERY PROGRESS slices (state={state})',
         )
+        return
+    require(
+        not all(s in ARCHIVED_STATES for s in slice_states),
+        f'active/reopened change (state={state}) cannot have all DELIVERY PROGRESS slices in delivered/cancelled state',
+    )
 
 
 def validate_prototype_history(sections):
@@ -832,6 +839,12 @@ def read_record(root, path, snapshot=None, *, content=None):
     if rel.startswith(BACKLOG_ROOT + '/'):
         require(not memory_count, f'{rel}: PBB attachments cannot own memory records')
         return None
+    if rel.startswith(ARCHITECTURE_WORK_ROOT + '/'):
+        require(not memory_count, f'{rel}: architecture attachments cannot own memory records')
+        return None
+    if rel.startswith(TESTING_WORK_ROOT + '/'):
+        require(not memory_count, f'{rel}: testing attachments cannot own memory records')
+        return None
     if len(parts) >= 4 and parts[:2] == ('03-product', 'design') and parts[2] in ASSET_DIRS and not memory_count:
         return None
     m = BLOCK.match(content)
@@ -932,7 +945,7 @@ def read_record(root, path, snapshot=None, *, content=None):
     return out
 
 
-def scan_domain(root, snapshot=None, *, skip_backlogs=False, deletion_journal=None):
+def _validated_domain(root, snapshot=None, *, skip_backlogs=False, deletion_journal=None):
     root = root.resolve()
     records = {}
     prototype_paths = set()
@@ -961,18 +974,19 @@ def scan_domain(root, snapshot=None, *, skip_backlogs=False, deletion_journal=No
         if not p.exists():
             continue
         require(p.is_dir(), f'Not a directory: {area}')
+        markdown = []
         for item in sorted(p.rglob('*')):
             if deletion_journal in item.parents or item == deletion_journal:
                 continue
+            if item.match('*.md'):
+                markdown.append(item)
             if item.is_file():
                 require(item.name.lower() not in PROHIBITED_UPSTREAM_FILES,
                         f'Prohibited standalone upstream/canvas file in domain repository: {item.relative_to(root).as_posix()}')
             elif item.is_dir():
                 require(item.name.lower() != 'upstream',
                         f'Prohibited standalone upstream directory in domain repository: {item.relative_to(root).as_posix()}')
-        for file in sorted(p.rglob('*.md')):
-            if deletion_journal in file.parents:
-                continue
+        for file in markdown:
             if skip_backlogs and any(file.is_relative_to(root / base) for base in (BACKLOG_ROOT, LEGACY_BACKLOG_ROOT)):
                 continue
             r = read_record(root, file, snapshot)
@@ -1000,11 +1014,23 @@ def scan_domain(root, snapshot=None, *, skip_backlogs=False, deletion_journal=No
         for scope in r.get('routing', {}):
             require(scope in scopes, f"Unknown routing scope: {r['id']} -> {scope}")
     all_edges.sort(key=lambda e: (e['source'], e['relation'], e['target']))
+    return records, all_edges, scopes, prototype_paths
 
+
+def _routing_graphs(records, all_edges, scopes, selected=()):
+    # Catalog and unscoped change queries need every micro graph.
     macro = build_macro_graph(records, all_edges, scopes)
     result = {'.graph.json': macro}
     for route in macro['scopes']:
-        result[route['graph']] = build_scope_graph(records, all_edges, route['id'])
+        if not selected or route['id'] in selected:
+            result[route['graph']] = build_scope_graph(records, all_edges, route['id'])
+    return result
+
+
+def scan_domain(root, snapshot=None, *, skip_backlogs=False, deletion_journal=None):
+    records, edges, scopes, prototype_paths = _validated_domain(
+        root, snapshot, skip_backlogs=skip_backlogs, deletion_journal=deletion_journal)
+    result = _routing_graphs(records, edges, scopes)
     result[INITIATIVE_INDEX] = build_initiative_graph(records, prototype_paths)
     return records, result, find_orphan_prototypes(records, prototype_paths)
 
@@ -1047,8 +1073,16 @@ def history_response(plan, records, previous):
     }
 
 
+def _retrieval_context(root, requested_scopes, change_id=None):
+    records, edges, scopes, _ = _validated_domain(root, skip_backlogs=True)
+    selected = set(requested_scopes)
+    if change_id:
+        selected.update(records.get(change_id, {}).get('scopes', ()))
+    return records, _routing_graphs(records, edges, scopes, selected)
+
+
 def retrieve_plan(root, requested_scopes=(), expectations=(), *, history=False, history_only=None):
-    records, graphs = compile_domain(root, skip_backlogs=True)
+    records, graphs = _retrieval_context(root, requested_scopes)
     verify_expected_revisions(records, expectations)
     plan = retrieve_plan_from_compiled(records, graphs, requested_scopes, history=history or history_only is not None)
     return history_response(plan, records, history_only)
@@ -1060,7 +1094,7 @@ def find_plan(root, terms):
 
 
 def change_plan(root, change_id, requested_scopes=(), expectations=(), *, history=False, history_only=None):
-    records, graphs = compile_domain(root, skip_backlogs=True)
+    records, graphs = _retrieval_context(root, requested_scopes, change_id)
     verify_expected_revisions(records, expectations)
     plan = change_plan_from_compiled(records, graphs, change_id, requested_scopes, history=history or history_only is not None)
     return history_response(plan, records, history_only)

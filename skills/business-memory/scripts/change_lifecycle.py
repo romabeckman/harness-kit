@@ -45,12 +45,12 @@ def inventory(root, relative, result):
 def plan(root, change):
     kind, _, name = change.partition(":")
     graph.require(kind == "change" and graph.slug(name), "Expected change:<id>")
-    for area in ("changes", "initiatives", "pbb"):
+    for area in ("changes", "initiatives", "pbb", "architecture", "testing"):
         checked(root, f"{STATUS}/{area}")
     records, _ = graph.compile_domain(root)
     record = records.get(change)
     owned = {}
-    for area in ("initiatives", "pbb"):
+    for area in ("initiatives", "pbb", "architecture", "testing"):
         path = f"{STATUS}/{area}/{name}"
         if checked(root, path).exists():
             inventory(root, path, owned)
@@ -78,7 +78,7 @@ def plan(root, change):
     changes, preserved, consulted = {}, [], {}
     pattern = re.compile(
         rf"(?<![\w:-]){re.escape(change)}(?![\w-])|"
-        rf"(?:changes/(?:archived/)?{re.escape(name)}\.md|(?:pbb|initiatives)/{re.escape(name)}/)"
+        rf"(?:changes/(?:archived/)?{re.escape(name)}\.md|(?:pbb|initiatives|architecture|testing)/{re.escape(name)}/)"
     )
     for area in graph.AREAS:
         for path in sorted((root / area).rglob("*.md")):
@@ -101,7 +101,7 @@ def plan(root, change):
                                                      root / record["path"]) for line in matches),
                               f"Surviving reference requires review: {relative}")
                 changes[relative] = "".join(line for line in lines if line not in matches).encode("utf-8")
-    roots = [record["path"]] + [f"{STATUS}/{area}/{name}" for area in ("initiatives", "pbb")
+    roots = [record["path"]] + [f"{STATUS}/{area}/{name}" for area in ("initiatives", "pbb", "architecture", "testing")
                                 if f"{STATUS}/{area}/{name}" in owned]
     token = hashlib.sha256(json.dumps([owned, consulted], sort_keys=True).encode()).hexdigest()
     return roots, changes, preserved, token
@@ -134,7 +134,8 @@ def recover(root, journal, change):
                   and isinstance(manifest["entries"], list), "Invalid recovery manifest")
     name = change[7:]
     owners = {f"{STATUS}/changes/{name}.md", f"{STATUS}/changes/archived/{name}.md"}
-    owned = owners | {f"{STATUS}/initiatives/{name}", f"{STATUS}/pbb/{name}"}
+    owned = owners | {f"{STATUS}/initiatives/{name}", f"{STATUS}/pbb/{name}",
+                      f"{STATUS}/architecture/{name}", f"{STATUS}/testing/{name}"}
     editable = {INDEX, f"{STATUS}/overview.md", f"{STATUS}/roadmap.md"}
     seen, actions = set(), []
     marker = checked(root, (journal / "committed").relative_to(root).as_posix())

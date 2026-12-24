@@ -65,6 +65,77 @@ class WorkspaceTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 2, result.stdout or result.stderr)
                 self.assertIn("expected a nonempty path", result.stderr)
 
+    def _create_business_memory_markers(self, root=None):
+        target = root or self.memory
+        (target / "00-project-status").mkdir(parents=True, exist_ok=True)
+        (target / ".digest.md").write_text("# Digest\n", encoding="utf-8")
+        (target / "00-project-status" / "overview.md").write_text("# Overview\n", encoding="utf-8")
+
+    def test_workspace_parent_rejected_as_project_path_with_explicit_business_root(self):
+        result = self.run_cli(
+            "--state-root", self.root,
+            "--project-path", self.root,
+            "--business-root", self.memory,
+        )
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("workspace parent containing business-memory", result.stderr)
+        self.assertIn("sibling software directory", result.stderr)
+        self.assertIn("--allow-workspace-root-as-project", result.stderr)
+
+    def test_workspace_parent_rejected_as_project_path_via_direct_child_markers(self):
+        self._create_business_memory_markers()
+        result = self.run_cli("--state-root", self.root, "--project-path", self.root)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("workspace parent containing business-memory", result.stderr)
+
+    def test_workspace_parent_allowed_as_state_root_with_sibling_project(self):
+        self._create_business_memory_markers()
+        for extra in ((), ("--business-root", self.memory)):
+            with self.subTest(extra=extra):
+                result = self.run_cli("--state-root", self.root, "--project-path", self.app, *extra)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout), {
+                    "stateRoot": str(self.root),
+                    "projectPaths": [str(self.app)],
+                })
+
+    def test_workspace_parent_allowed_as_project_path_only_with_explicit_flag(self):
+        self._create_business_memory_markers()
+        result = self.run_cli(
+            "--state-root", self.root,
+            "--project-path", self.root,
+            "--business-root", self.memory,
+            "--allow-workspace-root-as-project",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {
+            "stateRoot": str(self.root),
+            "projectPaths": [str(self.root)],
+        })
+
+    def test_allow_workspace_root_flag_never_overrides_business_memory_protection(self):
+        self._create_business_memory_markers()
+        result = self.run_cli(
+            "--state-root", self.root,
+            "--project-path", self.memory,
+            "--business-root", self.memory,
+            "--allow-workspace-root-as-project",
+        )
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("inside business-memory", result.stderr)
+
+    def test_deeply_nested_business_memory_cannot_be_overridden_by_workspace_root_flag(self):
+        nested = self.root / "nested" / "memory"
+        self._create_business_memory_markers(nested)
+        result = self.run_cli(
+            "--state-root", self.root,
+            "--project-path", self.root,
+            "--business-root", nested,
+            "--allow-workspace-root-as-project",
+        )
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("direct child", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

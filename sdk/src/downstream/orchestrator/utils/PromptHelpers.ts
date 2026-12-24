@@ -280,7 +280,7 @@ export function buildComplexityRules(
     ]
     : [
       `- \`${files.problemSpaceFile}\` Strategic Design: Domain Events, Subdomains, Ubiquitous Language (Focused ONLY on the target feature; maximum ${INLINE_THRESHOLD} characters)`,
-      `- \`${files.contextMapFile}\` Bounded Contexts and Context Map (maximum ${INLINE_THRESHOLD} characters)`,
+      `- \`${files.contextMapFile}\` Bounded Contexts, Context Map, transport contracts, and distributed workflows`,
       `- \`${files.tacticalDesignFile}\` (one per project in <project_paths>) — project-scoped Refinement Questions and Answers plus Tactical Design; must include \`## Section 6 — Ordered Development Tasks\` with a fenced JSON array of objects`,
       `- \`${files.testScenariosFile}\` (one per project in <project_paths>) Test Scenarios`,
     ]

@@ -9,29 +9,57 @@ Record the slice ID, change ID and reviewed revision or independent scope refere
 ```markdown
 # Downstream: <slice-id>
 - Scope: <change ID and reviewed revision, selected PBIs or independent scope>
+- Architecture attachment: <00-project-status/architecture/<change-id>/ARCHITECTURE.md (status) via business-memory | local (below) | none (Quick Check clear)>
+- Test plan attachment: <00-project-status/testing/<change-id>/TEST-PLAN.md (status) via business-memory | local (<slice-id>-tests.md) | not_started>
 - Projects: <resolved project identities and paths>
 
 | Phase | Status | Outcome and evidence | Next action |
 | --- | --- | --- | --- |
-| 00 Preparation | <status> | <handoff, workspace and authority checks; gaps> | <action> |
-| 01 Analysis | <status> | <decisions, non-functional constraints, verification, refinement and route references; gaps> | <action> |
-| 02 Execution | <status> | <returned slices or tasks, changed artifacts, test/review evidence, blockers> | <action> |
-| 03 Reconciliation | <status> | <acceptance result, memory, sync and deployment disposition> | <action> |
+| 00 Preparation | <status> | <handoff, workspace, suggested/active Git branch per repo and authority checks; gaps> | <action> |
+| 01 Analysis | <status> | <Technical Discovery (`Quick Check` or `Full Macro`), Exit Gate status, `ARCHITECTURE.md` link, architecture decisions, slice split (`app` vs. `infra/platform`), NFRs and recommended/selected path; gaps> | <action> |
+| 02 Execution | <status> | <pre-dev `scope-refinement` (`003`/`004`/UX, if `Refined`), returned TDD (`Steps 1–6`, `project-dreaming` + `project-memory` + `dream-evaluator` receipts) or `developer-devops` slices, changed artifacts, test/smoke evidence, Review & QA verdict (including re-verification after fixes), `phase-summary` sync receipt, blockers> | <action> |
+| 03 Testing | <status> | <`TEST-PLAN.md` locator/status, Stage A approval, Stage B sub-agent surfaces executed (API/UI/CLI/smoke), pass/fail/blocked counts, evidence, bugs/re-tests, unverified limitations, accepted risks> | <action> |
+| 04 Reconciliation | <status> | <acceptance result, memory, sync and deployment disposition> | <action> |
 ```
 
-Use `completed`, `in_progress`, `paused` or `blocked`. Omit unstarted phases. Reuse executor and Project Memory records as evidence. Keep architectural decisions in Project Memory, tactical design and scenarios in their specifications, and implementation evidence with the executor. A phase record describes what occurred and links to those sources.
+When a `change:<id>` exists and `Full Macro Discovery` runs, store the macro summary and `## Technical Interview` exclusively in `00-project-status/architecture/<change-id>/ARCHITECTURE.md` through `business-memory` (see [architecture attachment lifecycle](../../business-memory/references/STATE-RULES.md#architecture-attachment-lifecycle)) and reference it above — never duplicate it locally. When no `change:<id>` exists (independent scope), record the macro summary and `## Technical Interview` directly in this local file (or in handback if read-only).
+
+Use `completed`, `in_progress`, `paused` or `blocked`. Omit unstarted phases. Reuse executor and Project Memory records as evidence. Keep project-specific architectural decisions in Project Memory, tactical design and scenarios in their specifications, and implementation evidence with the executor. A phase record describes what occurred and links to those sources.
 
 If writing is unavailable or the request is read-only, return the same record in the handback and state that it was not saved. Preserve all unsaved fields and the next action. Never claim a resumable saved record where none exists.
 
-For a verified linked change, request [Business Memory phase-summary sync](../../business-memory/references/STATE-RULES.md#downstream-phase-summary) at the same boundary only under separate authority. Pass a short outcome and technical reference, without copying the technical record. If authority or persistence is missing, retain the summary in the handback or technical record and report synchronization pending. Never use a phase summary as approval or as evidence of a delivered slice.
+## Linked memory sync
+
+In a writable session connected to Business Memory (unless read-only or explicitly declined by the operator), running `run-downstream` **automatically authorizes** delegating operational persistence to `business-memory` (never write into Business Memory directly):
+
+- **Change-linked mode (verified active `change:<id>`):**
+  - **Working attachments:** `00-project-status/architecture/<change-id>/ARCHITECTURE.md` and `00-project-status/testing/<change-id>/TEST-PLAN.md` (with index `--check`).
+  - **Phase summaries (`sync` `phase-summary`):** update `## DOWNSTREAM PHASE SUMMARY` (`00`–`04`) at every phase boundary (`01`–`04`) right after updating `docs/product/downstream/<slice-id>.md`.
+  - **Delivery checkpoint (`sync`):** reconcile `## DELIVERY PROGRESS`, `## EVIDENCE`, lifecycle `state` and `memory_graph.py --write` / `--check` automatically after recording `docs/product/DECISIONS.md` and `docs/product/downstream/<slice-id>.md` in `04 Reconciliation` (or when closing tests/cycle).
+  - **Validated test promotion (`consolidate`):** once the operator approves `03 Testing`, automatically promote durable validated `PASS` scenarios into `03-product/testing/<scope>.md` via `business-memory`.
+- **Process-scoped mode (no `change:<id>`, operator chose to continue in `run-downstream` with Business Memory):**
+  - Keep working phase and test artifacts local (`docs/product/downstream/<slice-id>.md`, `<slice-id>-tests.md`, `docs/product/DECISIONS.md`).
+  - On closing `03 Testing` / `04 Reconciliation`, automatically delegate to `business-memory` to: (1) create or update the delivered business process/flow record in `02-processes/<scope>/<process>.md` (`type: "process"`, `scopes: ["<scope>"]`, `## PURPOSE` / `## KNOWLEDGE` / `## EVIDENCE` citing the operator request and verified delivery — never execution logs or unapproved formal business rules), generating `02-processes/<scope>/.graph.json`; (2) promote operator-approved validated `PASS` scenarios into `03-product/testing/<scope>.md`; (3) update `00-project-status/projects/<project-key>.md` (`scopes` including `<scope>`, `## CURRENT STATE`, `## EVIDENCE`); and (4) run `memory_graph.py --write` / `--check`.
+
+Pass this authority to `business-memory` without asking again. **Separate explicit operator authority** is still required for structural `consolidate` (`04-architecture/`, durable `01`–`05` rules/capabilities/UX), `archive` (Archival Gate), deployment, and any Git write (`init`/`add`/`commit`/`push` — always out of scope and never bundled with memory sync).
+
+**NEVER** leave Business Memory sync `pending` by omission at `03 Testing` or `04 Reconciliation` closeout. Record `pending` ONLY if the session is read-only, the operator explicitly declined sync, the change is archived, or `business-memory` returned a conflict/blocker — stating the exact reason and recovery action.
+
+For a verified active linked change, run [Business Memory phase-summary sync](../../business-memory/references/STATE-RULES.md#downstream-phase-summary) at each phase boundary automatically under this policy. Pass a short outcome and technical reference, without copying the technical record. If read-only, declined, archived or blocked, retain the summary in the handback or technical record and report synchronization `pending` with the exact reason. Never use a phase summary as approval or as evidence of a delivered slice.
+
+## Strategic architecture
+
+At Analysis, after each execution slice and during Reconciliation, check new or revised decisions against [area 04 ownership](../../business-memory/references/DOCUMENT-CONTRACT.md#layout-and-ownership). Revisit pending items on resume. Skip consolidation for project-only changes or unchanged evidence already consolidated.
+
+For a verified Business Memory destination and explicit authority covering the affected records, request targeted [business-memory `consolidate`](../../business-memory/SKILL.md) in `04-architecture/`. [Linked memory sync](#linked-memory-sync) alone does not authorize `04-architecture/` consolidation. Pass the strategic impact, affected systems and consumers, scope or change ID, and project-qualified ADR or contract references. Distinguish proposed, approved and observed behavior. Reconcile implementation differences against the same canonical record.
+
+Record the returned disposition and verified record reference in the phase outcome. Link it from any authorized change summary. If the destination, authority, evidence or verification is missing, or consolidation conflicts, report `pending` with the reason and next action in the phase record or handback. Preserve independent work.
 
 ## Analysis handback
 
-1. Record applicable architecture decisions, non-functional requirements, planned verification, unanswered questions and the [route decision line](../templates/execution-selection.md). Keep a recommendation distinct from an authorized choice.
-2. For selected **Refined**, or when the operator explicitly requests and authorizes refinement as part of analysis, run [`scope-refinement`](../../scope-refinement/SKILL.md) before closing Analysis. Supply `${scope}`, `${projectPaths}`, `${domain}` and `${rules}`, including accepted constraints, applicable business rules, acceptance criteria and unresolved tactical questions. Preserve provisional answers. Do not delegate during read-only analysis. Selecting a route alone does not grant new write authority.
-3. Verify the returned design, ordered tasks and test scenarios against the reviewed scope, project revisions, applicable rules and acceptance criteria. Record qualified references to the matching 003/004 files, task IDs and unresolved conflicts. Reuse a matching current set on repeat or resume. Hold affected work in Analysis when a required artifact or decision is missing. For **Complete**, pass existing refinement as planning evidence to the autonomous orchestrator, which retains its planning and verification gates.
-4. Save the phase record and report its path, selected or recommended route, refinement status, blockers and next invocation. If the request is analysis only or implementation authority is missing, stop here. Otherwise use the recorded eligible choice and [dispatch](execution.md#02-dispatch).
+1. Close `01 Analysis` once the [Technical Discovery Exit Gate](architecture.md#technical-discovery-exit-gate) passes (`ARCHITECTURE.md: approved` when linked, or local summary when independent). Record applicable architecture decisions, boundary contracts, NFRs, slice split (`app` vs. `infra/platform`), unanswered questions and the [path decision line](../templates/execution-selection.md). Keep a recommendation distinct from an authorized choice.
+2. Apply [Transversal Phase Closeout](closeout.md) for **`01 Analysis`** (save phase record, run automatic [linked memory sync](#linked-memory-sync) for `phase-summary`, ask about `business-memory consolidate` into `04-architecture/`, and ask whether to start [02 Execution](execution.md#02-dispatch) now or pause — unless the request ended at analysis only or lacks implementation authority).
 
 ## Resume
 
-Resolve the saved technical record from the operator's reference or the verified change record. If the retrieval packet omits the phase summary, read that section only from the resolved change file. Revalidate the change, accepted scope, reviewed revision, project paths, current evidence, selected route and authority before resuming. Compare the reviewed scope and artifact revisions. A change file revision that differs only because a phase summary was saved does not invalidate the recorded scope. If an input changed materially, return affected work to the earliest affected phase. Preserve independent valid work. If prior route authorization cannot be verified, obtain a new choice before dispatch. A change summary is a locator and progress report, not an authorization or replacement for the technical record.
+Resolve the saved technical record from the operator's reference or the verified change record (`## DOWNSTREAM PHASE SUMMARY`, including under `00-project-status/changes/archived/<id>.md` when auditing an archived change). If the retrieval packet omits the phase summary, read that section only from the resolved change file. For linked `Full Macro Discovery`, also read the owning `00-project-status/architecture/<change-id>/ARCHITECTURE.md` attachment (including its `## Technical Interview` rows and status). For linked `03 Testing`, also read `00-project-status/testing/<change-id>/TEST-PLAN.md` (and pick up at Stage A approval or Stage B `PENDING`/`FAIL`/`BLOCKED` rows). Revalidate the change, accepted scope, reviewed revision, project paths, current evidence, selected path and authority before resuming. Compare the reviewed scope and artifact revisions. A change file revision that differs only because a phase summary was saved does not invalidate the recorded scope. If an input changed materially, return affected work to the earliest affected phase. Preserve independent valid work. If prior path authorization cannot be verified, obtain a new choice before dispatch. A change summary is a locator and progress report, not an authorization or replacement for the technical record.

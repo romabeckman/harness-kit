@@ -48,6 +48,7 @@ Simulate a Big Picture Event Storming session over ${refinedScope}. Produce a ta
 Rules:
 - Domain Events in past tense (e.g., "Order Placed", "Payment Approved")
 - One row per event — no merging of concurrent events
+- Aggregate: for frontend-only scopes consuming an existing backend, may name the client workflow/session unit (e.g., "Upgrade Attempt", "Invoice Ledger")
 - External Systems: only those outside the domain boundary
 - Read Models: only projections consumed by a user or external system
 
@@ -92,9 +93,9 @@ Rules:
 
 Write the complete analysis to:
 ```
-docs/specs/${domain}/001-problem-space.md
+${specRoot}/docs/specs/${domain}/001-problem-space.md
 ```
-Path is relative to the first project in ${projectPaths}.
+If `${specRoot}` is not supplied, default to the first project in `${projectPaths}`.
 
 **Confirm with full saved path.**
 

@@ -33,6 +33,12 @@ def test_delete_only_owned_status_files(memory, archived):
     package = root / "00-project-status/pbb/refund/package/PBB.md"
     package.parent.mkdir(parents=True)
     package.write_text("# Package\n", encoding="utf-8")
+    arch = root / "00-project-status/architecture/refund/ARCHITECTURE.md"
+    arch.parent.mkdir(parents=True)
+    arch.write_text("# Architecture — refund\n\n- Status: draft\n", encoding="utf-8")
+    test_plan = root / "00-project-status/testing/refund/TEST-PLAN.md"
+    test_plan.parent.mkdir(parents=True)
+    test_plan.write_text("# Test Plan — refund\n\n- Status: draft\n", encoding="utf-8")
     payload = json.dumps(dict(owner="change:refund", revision=1, previous=None,
                               delta={})).encode()
     partition = root / "00-project-status/initiatives/refund" / (
@@ -50,7 +56,7 @@ def test_delete_only_owned_status_files(memory, archived):
     assert lifecycle.execute(root, "change:refund", "delete", "wrong")["status"] == "RETRY"
     result = lifecycle.execute(root, "change:refund", "delete", preview["fingerprint"])
     assert result["status"] == "COMPLETED"
-    assert not any(path.exists() for path in (change, package, partition))
+    assert not any(path.exists() for path in (change, package, arch, test_plan, partition))
     assert outside_status() == original
     assert "02-processes/payment/.graph.json" in result["stale_external_indexes"]
     assert lifecycle.execute(root, "change:refund", "delete", None)["reason"] == "absent"

@@ -58,6 +58,39 @@ class GraphTests(unittest.TestCase):
         edges = self.default_change_edges() if edges is None else edges
         return self.record('00-project-status/changes/refund.md', {'id':'change:refund','type':'change','scopes':['payment'],'state':state,'blocked':False,'projects':projects or [],'edges':edges}, ('OBJECTIVE','CURRENT STATE','TRACEABILITY','DELIVERY PROGRESS','NEXT ACTION','BLOCKERS','EVIDENCE','HISTORY'))
 
+    def test_retrieval_builds_only_required_scope_indexes(self):
+        self.rule()
+        self.change()
+        self.record('01-business/rules/stock.md', {
+            'id': 'rule:stock', 'type': 'rule', 'scopes': ['inventory']})
+        records, graphs = m.compile_domain(self.root, skip_backlogs=True)
+        for scopes, change, expected in [
+            (['payment'], None, {'payment'}),
+            ([], 'change:refund', {'payment'}),
+            (['inventory'], 'change:refund', {'inventory', 'payment'}),
+            ([], None, {'inventory', 'payment', 'order'}),
+        ]:
+            with self.subTest(scopes=scopes, change=change), patch.object(
+                    m, 'build_scope_graph', wraps=m.build_scope_graph) as build_scope:
+                if change:
+                    packet = m.change_plan(self.root, change, scopes)
+                    reference = m.change_plan_from_compiled(records, graphs, change, scopes)
+                else:
+                    packet = m.retrieve_plan(self.root, scopes)
+                    reference = m.retrieve_plan_from_compiled(records, graphs, scopes)
+                self.assertEqual(packet, m.history_response(reference, records, None))
+                self.assertCountEqual([call.args[2] for call in build_scope.call_args_list], expected)
+
+    def test_scoped_retrieval_revalidates_external_changes_outside_scope(self):
+        self.rule()
+        self.change()
+        m.change_plan(self.root, 'change:refund')
+        self.record('01-business/rules/stock.md', {
+            'id': 'rule:stock', 'type': 'rule', 'scopes': ['inventory'],
+            'edges': [{'target': 'rule:missing', 'relation': 'implements'}]})
+        with self.assertRaisesRegex(ValueError, 'Unresolved edge'):
+            m.change_plan(self.root, 'change:refund')
+
     def test_troubleshooting_cases_do_not_change_domain_indexes_or_retrieval(self):
         self.rule()
         indexes = m.build(self.root)
@@ -697,6 +730,44 @@ class GraphTests(unittest.TestCase):
         reopened_table = table + '\n| pbb:refund:PBI02 | project:payment | in_development | scope:reopen#R2 |'
         p.write_text(p.read_text(encoding='utf-8').replace(table, reopened_table), encoding='utf-8')
         m.build(self.root)
+
+    def test_archived_change_rejects_non_terminal_delivery_progress_slices(self):
+        p = self.change_at('00-project-status/changes/archived/done.md', 'change:done', state='delivered')
+        non_terminal_table = (
+            '| Qualified PBI / work slice | Project ID | State | Evidence / revision |\n'
+            '| --- | --- | --- | --- |\n'
+            '| pbb:refund:PBI01 | project:payment | delivered | wave1-rev-101 |\n'
+            '| pbb:refund:PBI02 | project:payment | in_development | pending |'
+        )
+        p.write_text(p.read_text(encoding='utf-8').replace('## DELIVERY PROGRESS\nExample.', '## DELIVERY PROGRESS\n' + non_terminal_table), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'archived change cannot retain non-terminal DELIVERY PROGRESS slices'):
+            m.build(self.root)
+
+        terminal_table = non_terminal_table.replace('| in_development |', '| cancelled |')
+        p.write_text(p.read_text(encoding='utf-8').replace(non_terminal_table, terminal_table), encoding='utf-8')
+        m.build(self.root)
+
+    def test_coverage_flags_unregistered_local_project_mapping(self):
+        from graph_coverage import validate_coverage
+
+        self.rule()
+        self.change()
+        m.reconcile(self.root, write=True)
+        cache = self.root.parent / '.local-memory.toml'
+        cache.write_text(
+            f'[business-memory]\npath = "{self.root.name}"\n\n[projects."project:payment"]\npath = "payment"\n',
+            encoding='utf-8',
+        )
+        self.addCleanup(lambda: cache.unlink(missing_ok=True))
+        report = validate_coverage(self.root)
+        self.assertEqual('FAIL', report['status'])
+        self.assertIn({'code': 'UNREGISTERED_LOCAL_PROJECT', 'project': 'project:payment'}, report['findings'])
+
+        self.project()
+        m.reconcile(self.root, write=True)
+        report = validate_coverage(self.root)
+        self.assertEqual('PASS', report['status'])
+        self.assertEqual([], report['findings'])
 
     def test_retrieve_cli_and_plan_resolves_guardrails_must_changes_and_neighbors(self):
         self.record('01-business/strategy/vision.md', {'id': 'business:vision', 'type': 'vision', 'scopes': []})
@@ -1488,6 +1559,9 @@ class UpstreamCheckpointTests(unittest.TestCase):
         expected_files = {
             'SKILL.md',
             'references/discovery.md',
+            'references/integrated.md',
+            'references/interactive.md',
+            'tests/bootstrap-dialogue.md',
             'references/execution-modes.md',
             'references/lifecycle.md',
             'references/phase-contract.md',
@@ -1520,6 +1594,34 @@ class UpstreamCheckpointTests(unittest.TestCase):
                     continue
                 resolved = (doc.parent / target).resolve()
                 self.assertTrue(resolved.is_file(), f'{rel}: broken relative link -> {target}')
+
+    def test_resumed_upstream_handoff_routes_to_downstream_intake(self):
+        path = Path(__file__).parents[2] / 'run-upstream/references/handoff-contract.md'
+        contract = path.read_text(encoding='utf-8')
+        terminal = contract.split('## Terminal handoff', 1)[1]
+        self.assertIn('never transfer an existing authorization across targets', contract)
+        self.assertIn('saved `scope-refinement` or `direct-development` target as historical evidence', terminal)
+        self.assertIn('offer `run-downstream` intake even for partial M09', terminal)
+        self.assertIn('an explicit standalone request in the current invocation', terminal)
+        self.assertNotIn('an explicit pause, a standalone destination', terminal)
+
+    def test_orchestrator_routing_and_gate_order(self):
+        skills = Path(__file__).parents[2]
+        def ordered(path, *markers):
+            content = (skills / path).read_text(encoding='utf-8')
+            positions = [content.index(marker) for marker in markers]
+            self.assertEqual(positions, sorted(positions), path)
+
+        ordered('run-upstream/SKILL.md', 'Guardrails for every route', 'Route before bootstrap',
+                'Isolated.', 'references/integrated.md', '00-bootstrap.md#session-entry',
+                'references/interactive.md')
+        ordered('run-upstream/references/integrated.md', '1. Request the', '2. Execute 01-08',
+                '3. Identify outcomes', '4. Set proposed phase status', 'milestone-contract.md',
+                '5. After semantic confirmation', '#progressive-pbb-canvas',
+                '#terminal-handoff', '#autonomous-continuation')
+        ordered('run-downstream/SKILL.md', 'references/bootstrap.md', 'references/architecture.md',
+                'references/selection.md', '#analysis-handback', 'references/execution.md)',
+                'references/execution.md#reconciliation')
 
     def test_initiative_index_uses_only_persisted_prototype_attachments(self):
         self.checkout_domain()
@@ -1720,6 +1822,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
         draft = self.write_upstream_change(
             checkpoint=checkpoint, history='- M00: initial scope.',
             edges=[{'target': 'capability:checkout', 'relation': 'evolves'}])
+        entry_root = self.root
         self.root = self.root / 'memory'
 
         def run(script, *args):
@@ -1727,7 +1830,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-        run('setup_memory.py', self.root)
+        run('setup_memory.py', self.root, '--entry-root', entry_root)
         args = self.root, 'change:chg-001'
         candidate = temp.create(*args) / 'candidate.md'
         candidate.write_bytes(draft.read_bytes())
@@ -1751,7 +1854,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
             run('initiative_memory.py', operation, *args, '--candidate', candidate)
         self.assertFalse(candidate.parent.exists())
         verified = saved.read_bytes()
-        run('setup_memory.py', self.root)
+        run('setup_memory.py', self.root, '--entry-root', entry_root)
         self.assertEqual(saved.read_bytes(), verified)
         self.assertEqual(m.read_record(self.root, saved)['upstream']['milestone'], 'M00')
         self.assertEqual(m.reconcile(self.root), ([], []))
@@ -1939,7 +2042,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
             package = work / 'checkout-fast'
             variant = package / 'ui-prototype/main'
             variant.mkdir(parents=True)
-            (variant / 'README.md').write_text('[Backlog](../../PBB.md)', encoding='utf8')
+            (variant / 'README.md').write_text('[Backlog](../../PBB.md)\n## Structural Specification\nScreen', encoding='utf8')
             (variant / 'index.html').write_text('<main>Test</main>', encoding='utf8')
             (package / 'PBB.md').write_text('# Checkout\nPBB-Contract: 2\n[Review](ui-prototype/main/README.md#screen)', encoding='utf8')
             candidate = work / 'candidate.md'
@@ -1966,7 +2069,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
             package.rename(work / 'discarded')
             design.export(*args, package)
             self.assertEqual((work / 'discarded/PBB.md').read_bytes(), (package / 'PBB.md').read_bytes())
-            self.assertEqual('[Backlog](../../PBB.md)', (variant / 'README.md').read_text(encoding='utf8'))
+            self.assertEqual('[Backlog](../../PBB.md)\n## Structural Specification\nScreen', (variant / 'README.md').read_text(encoding='utf8'))
             token = design.snapshot(*args)
             (self.root / '03-product/design/prototypes/chg-001/main/index.html').unlink()
             with self.assertRaisesRegex(ValueError, 'changed'):
@@ -1984,7 +2087,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
             work = Path(folder) / 'work'
             variant = work / 'ui-prototype/example'
             variant.mkdir(parents=True)
-            (variant / 'README.md').write_text('[Open](index.html)', encoding='utf8')
+            (variant / 'README.md').write_text('[Open](index.html)\n## Structural Specification\nScreen', encoding='utf8')
             (variant / 'index.html').write_text('<img src="logo.png">', encoding='utf8')
             candidate = work.parent / 'draft.md'
             content = change.read_text(encoding='utf8').replace('Checkpoint revision: 7', 'Checkpoint revision: 8')
@@ -2005,6 +2108,35 @@ class UpstreamCheckpointTests(unittest.TestCase):
             target = work.parent / 'copy'
             design.export(*args, target)
             self.assertEqual(b'asset', (target / 'ui-prototype/example/logo.png').read_bytes())
+
+    def test_design_rejects_prototype_without_structural_specification(self):
+        import business_design as design
+        self.checkout_domain()
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+        }))
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder) / 'work'
+            variant = work / 'ui-prototype/layout'
+            variant.mkdir(parents=True)
+            (variant / 'README.md').write_text('# Summary only\n[Open](index.html)\n', encoding='utf8')
+            (variant / 'index.html').write_text('<main>Layout</main>', encoding='utf8')
+            candidate = work.parent / 'draft.md'
+            content = change.read_text(encoding='utf8').replace('Checkpoint revision: 7', 'Checkpoint revision: 8')
+            content = content.replace('- Consolidation:', '- Prototype: 03-product/design/prototypes/chg-001/layout/README.md (medium, static, pending_review)\n- Consolidation:')
+            candidate.write_text(content.replace('docs/pbb/checkout-fast/PBB.md', '01-business/capabilities/checkout.md'), encoding='utf8')
+            args = (self.root, 'change:chg-001', 'none')
+            with self.assertRaisesRegex(ValueError, 'Missing structural specification'):
+                design.publish(*args, work, candidate, design.snapshot(*args))
+            (variant / 'README.md').write_text(
+                '# Layout\n[Open](index.html)\n## Structural Specification\n### Visual Specification\n',
+                encoding='utf8',
+            )
+            design.publish(*args, work, candidate, design.snapshot(*args))
+            published_readme = self.root / '03-product/design/prototypes/chg-001/layout/README.md'
+            published_readme.write_text('# Summary only\n[Open](index.html)\n', encoding='utf8')
+            with self.assertRaisesRegex(ValueError, 'Missing structural specification'):
+                design.verify(self.root, 'change:chg-001')
 
     def test_design_cli_scoped_check_rejects_legacy_but_retrieval_allows_migration(self):
         self.checkout_domain()
@@ -2886,15 +3018,23 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertLess(intake.index('`link`'), intake.index('[handoff eligibility]'))
         self.assertLess(intake.index('`check`'), intake.index('[handoff eligibility]'))
         execution = (downstream / 'references/execution.md').read_text(encoding='utf-8')
+        phase_records = (downstream / 'references/phase-records.md').read_text(encoding='utf-8')
+        testing = (downstream / 'references/testing.md').read_text(encoding='utf-8')
         for text_, required in (
-            (sr, ('Upstream handoff intake', '--retrieve --change', 'handoff_stale', 'Selected PBIs', 'Deferred PBIs',
-                  'never silently override', 'Do not edit `UPSTREAM CHECKPOINT`')),
+            (sr, ('references/frontend-ux-traceability.md',)),
             (intake, ('Upstream handoff intake', '--retrieve --change', 'PBB-Contract: 2',
                       'ready_for_refinement', 'handoff_stale', 'Import only Selected PBIs',
                       'Exclude Deferred PBIs', 'origin change ID and PBI IDs',
-                      'Do not copy or mirror `UPSTREAM CHECKPOINT`')),
-            (execution, ('## Reconciliation', '#sync-and-slice-continuity', 'separate sync authority',
+                      'Do not copy or mirror `UPSTREAM CHECKPOINT`',
+                      'Follow `run-upstream`', 'Continue directly in `run-downstream`',
+                      '02-processes/<scope>/')),
+            (execution, ('## Reconciliation', '#sync-and-slice-continuity', 'linked memory sync',
+                         '02-processes/<scope>/<process>.md',
                          'docs/product/DECISIONS.md', 'COMPLETED', 'BLOCKED', 'FAILED', 'pending')),
+            (phase_records, ('## Linked memory sync', 'automatically authorizes', '03-product/testing/<scope>.md',
+                             'Process-scoped mode', '02-processes/<scope>/<process>.md',
+                             'Separate explicit operator authority', 'NEVER')),
+            (testing, ('linked memory sync', '03-product/testing/<scope>.md', 'delivery checkpoint')),
         ):
             for needle in required:
                 self.assertIn(needle, text_)
@@ -3302,6 +3442,222 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertEqual(0, proc.returncode)
         payload = json.loads(proc.stdout)
         self.assertEqual([orphan], payload['orphan_prototypes'])
+
+    def test_architecture_attachment_is_non_canonical_and_rejects_memory_block(self):
+        self.checkout_domain()
+        arch = self.root / '00-project-status/architecture/chg-001/ARCHITECTURE.md'
+        arch.parent.mkdir(parents=True, exist_ok=True)
+        arch.write_text(
+            '# Architecture — chg-001\n\n- Origin change: change:chg-001\n- Status: draft\n\n'
+            '## Technical Interview\n| ID | Domain | Status | Question | Answer | Source |\n'
+            '| --- | --- | --- | --- | --- | --- |\n'
+            '| TD01 | edge | asked | Gateway timeout? | Pending | - |\n',
+            encoding='utf-8',
+        )
+        m.reconcile(self.root, write=True)
+        records, graphs, _ = m.scan_domain(self.root)
+        self.assertNotIn('00-project-status/architecture/chg-001/ARCHITECTURE.md',
+                         [r['path'] for r in records.values()])
+        self.assertNotIn('architecture/chg-001', json.dumps(graphs))
+
+        arch.write_text(
+            '# Invalid Arch\n\n```memory\n'
+            + json.dumps({'id': 'arch:chg-001', 'type': 'decision', 'scopes': ['checkout']})
+            + '\n```\n',
+            encoding='utf-8',
+        )
+        with self.assertRaisesRegex(ValueError, 'architecture attachments cannot own memory records'):
+            m.read_record(self.root, arch)
+
+    def test_testing_attachment_is_non_canonical_and_rejects_memory_block(self):
+        self.checkout_domain()
+        plan = self.root / '00-project-status/testing/chg-001/TEST-PLAN.md'
+        plan.parent.mkdir(parents=True, exist_ok=True)
+        plan.write_text(
+            '# Test Plan — chg-001\n\n- Origin change: change:chg-001\n- Status: draft\n\n'
+            '## Scenarios\n| ID | Surface | Priority | Scenario | Source | Status | Evidence |\n'
+            '| --- | --- | --- | --- | --- | --- | --- |\n'
+            '| TC01 | API | high | Checkout rejects invalid card | pbb:checkout:PBI01 | PENDING | - |\n',
+            encoding='utf-8',
+        )
+        m.reconcile(self.root, write=True)
+        records, graphs, _ = m.scan_domain(self.root)
+        self.assertNotIn('00-project-status/testing/chg-001/TEST-PLAN.md',
+                         [r['path'] for r in records.values()])
+        self.assertNotIn('testing/chg-001', json.dumps(graphs))
+
+        plan.write_text(
+            '# Invalid Test Plan\n\n```memory\n'
+            + json.dumps({'id': 'test:chg-001', 'type': 'specification', 'scopes': ['checkout']})
+            + '\n```\n',
+            encoding='utf-8',
+        )
+        with self.assertRaisesRegex(ValueError, 'testing attachments cannot own memory records'):
+            m.read_record(self.root, plan)
+
+    def test_living_product_testing_record_indexes_in_scope_graph(self):
+        self.checkout_domain()
+        suite = self.root / '03-product/testing/checkout.md'
+        suite.parent.mkdir(parents=True, exist_ok=True)
+        suite.write_text(
+            '# Checkout Acceptance Scenarios\n\n```memory\n'
+            + json.dumps({'id': 'test-suite:checkout', 'type': 'specification', 'scopes': ['checkout']})
+            + '\n```\n\n## PURPOSE\nLiving acceptance and regression scenarios for checkout.\n\n'
+            '## KNOWLEDGE\n- **TC01** `[Active]`: Should reject expired card at checkout.\n\n'
+            '## EVIDENCE\n- Verified via 00-project-status/testing/chg-001/TEST-PLAN.md.\n',
+            encoding='utf-8',
+        )
+        m.reconcile(self.root, write=True)
+        _, graphs, _ = m.scan_domain(self.root)
+        scope_ids = {n['ref'] for n in graphs['02-processes/checkout/.graph.json']['nodes']}
+        self.assertIn('test-suite:checkout', scope_ids)
+
+    def test_handoff_blocks_legacy_targets_for_new_handoffs(self):
+        import handoff
+        self.checkout_domain()
+        bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        for legacy_target in ('scope-refinement', 'direct-development'):
+            change = self.write_upstream_change(
+                state='ready_for_implementation',
+                checkpoint=self.checkpoint_block({
+                    'Mode': 'handoff', 'Current phase': 'handoff',
+                    'Baseline revision': bfp, 'Last reconciled revision': bfp,
+                    'Latest milestone': 'M09', 'Checkpoint revision': '8',
+                    'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+                    'Consolidation': 'consolidated',
+                }, {
+                    'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+                    'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+                    'Prototyping': ('skipped', 'No UI'), 'Synthesis': 'completed', 'Handoff': 'completed',
+                }, extra_bullets=[
+                    f'- Handoff target: {legacy_target}',
+                    '- Handoff authorization: authorized (decision:po-99)',
+                ]),
+            )
+            m.reconcile(self.root, write=True, active_change='change:chg-001')
+            packet = handoff.assess(self.root, m.read_record(self.root, change), [])
+            self.assertFalse(packet['handoff_eligible'])
+            self.assertTrue(any('route technical work to run-downstream' in b for b in packet['blockers']))
+
+    def test_handoff_local_only_exception_eligibility_and_baseline_reconciliation(self):
+        import handoff
+        self.checkout_domain()
+        bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        package = self.root / '00-project-status/pbb/chg-001/checkout-fast'
+        package.mkdir(parents=True)
+        fixture = Path(__file__).parents[2] / 'pbb-design/tests/course.json'
+        import pbb_package
+        document = json.loads(fixture.read_text(encoding='utf8'))
+        for row in document['records']:
+            if row['id'].startswith('PBI'):
+                row['fields']['Refinement state'] = 'ready_for_refinement'
+        (package / 'PBB.md').write_text(pbb_package.render(document, False), encoding='utf8')
+
+        cases = [
+            (
+                'reconciled_local_only_authorized',
+                bfp, 'local_only', 'not_applicable',
+                'authorized (decision:handoff-local-01 — local_only accepted)',
+                True,
+                ['Incomplete handoff. Verify any local exception separately.'],
+            ),
+            (
+                'unreconciled_none_baseline_blocks_local_exception',
+                'none', None, 'not_applicable',
+                'authorized (decision:handoff-local-01 — local_only accepted)',
+                False,
+                ['Reconcile baseline and conflicts', 'Incomplete handoff. Verify any local exception separately.'],
+            ),
+            (
+                'missing_local_only_in_authorization_blocks_local_exception',
+                bfp, 'local_only', 'not_applicable',
+                'authorized (decision:po-01)',
+                False,
+                ['Incomplete handoff. Verify any local exception separately.'],
+            ),
+            (
+                'conflict_blocked_consolidation_blocks_local_exception',
+                bfp, 'local_only', 'conflict_blocked',
+                'authorized (decision:handoff-local-01 — local_only accepted)',
+                False,
+                ['Resolve consolidation conflict or failure', 'Incomplete handoff. Verify any local exception separately.'],
+            ),
+        ]
+        for label, last_rev, sync, consolidation, auth, expected_local, expected_blockers in cases:
+            with self.subTest(case=label):
+                extra = [
+                    '- Selected PBIs: all',
+                    '- Handoff target: run-downstream',
+                    f'- Handoff authorization: {auth}',
+                ]
+                if sync is not None:
+                    extra.insert(0, f'- Sync: {sync}')
+                change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+                    'Mode': 'full', 'Current phase': 'handoff',
+                    'Baseline revision': 'unpinned:no-vcs',
+                    'Last reconciled revision': last_rev,
+                    'Latest milestone': 'M09 (partial) — Handoff recorded (local_only)',
+                    'PBB ID': 'checkout-fast',
+                    'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+                    'Artifact availability': 'local_only',
+                    'Consolidation': consolidation,
+                }, {'Handoff': 'awaiting_review'}, extra_bullets=extra))
+                m.reconcile(self.root, write=True, active_change='change:chg-001')
+                result = subprocess.run([sys.executable, '-B', handoff.__file__, self.root, change],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                packet = json.loads(result.stdout)
+                self.assertFalse(packet['handoff_eligible'])
+                self.assertEqual(expected_local, packet['local_exception_eligible'])
+                self.assertEqual(bfp, packet['baseline_fingerprint'])
+                self.assertEqual(expected_blockers, packet['blockers'])
+
+    def test_coverage_flags_prototype_review_status_mismatch(self):
+        from graph_coverage import validate_coverage
+
+        proto = '03-product/design/prototypes/chg-001/screen/README.md'
+        proto_path = self.root / proto
+        proto_path.parent.mkdir(parents=True, exist_ok=True)
+        proto_path.write_text(
+            '# Prototype\n\n- **review_status:** pending_review\n',
+            encoding='utf-8',
+        )
+        cp = self.checkpoint_block(
+            {
+                'Mode': 'prototype', 'Scope': 'pages', 'Current phase': 'prototyping',
+                'Latest milestone': 'M07', 'PBB ID': 'pages-ui',
+                'Artifact': 'design-repo@abc1234:docs/pbb/pages-ui/PBB.md',
+                'Artifact availability': 'shared',
+            },
+            {'Prototyping': ('completed', 'Reviewed')},
+            [f'- Prototype: {proto} (low, static, reviewed)'],
+        )
+        self._write_proto_history_change(
+            '00-project-status/changes/archived/chg-001.md', 'change:chg-001', 'delivered',
+            [f'| {proto} | retained | - | Kept as reference |'],
+            extra_sections='## UPSTREAM CHECKPOINT\n\n' + cp + '\n\n',
+        )
+        m.reconcile(self.root, write=True)
+        report = validate_coverage(self.root)
+        self.assertEqual('FAIL', report['status'])
+        self.assertIn(
+            {
+                'code': 'PROTOTYPE_REVIEW_STATUS_MISMATCH',
+                'change': 'change:chg-001',
+                'path': proto,
+                'expected': 'reviewed',
+                'actual': 'pending_review',
+            },
+            report['findings'],
+        )
+
+        proto_path.write_text(
+            '# Prototype\n\n- **review_status:** reviewed\n',
+            encoding='utf-8',
+        )
+        report = validate_coverage(self.root)
+        self.assertEqual('PASS', report['status'])
+        self.assertEqual([], report['findings'])
 
 
 if __name__ == '__main__': unittest.main()

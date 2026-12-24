@@ -39,10 +39,10 @@ Produce one entry document (`PBB.md`) with these nine H2 headings in exact order
 
 | Field | Value contract |
 | --- | --- |
-| `Functionality`, `Persona` | One existing ID each (`FNxx`, `PExx`). |
+| `Functionality`, `Persona` | One existing ID each (`FNxx`, `PExx`). The functionality must list the selected persona. |
 | `Problem`, `Expectation` | One primary ID each (`PRxx`, `EXxx`), or `null` if unestablished. Optional `Additional problems` and `Additional expectations` follow primary IDs in `Traceability`. |
 | `Outcome` | Observable business result/action; qualify parts governed by an unresolved rule. |
-| `Benefit` | Specific benefit enabled, or `FNxx` ID when functionality has one unambiguous benefit. |
+| `Benefit` | Specific benefit enabled, or the parent functionality's own ID when it has one unambiguous benefit. |
 | `Journey step` | Positive integer in usage sequence, or `null`. Optional `Journey` names the journey when multiple exist. |
 | `Delivery rank` | Positive integer comparable within document, or `null` (gaps and justified ties valid). |
 | `Priority status` | `confirmed` (rank backed by source/human decision), `proposed` (rank inferred from evidence), or `pending` (`Delivery rank: null`). |
@@ -66,6 +66,19 @@ Required: `Suggested answer`, `Rationale`, `Resolved answer`, `Answered by`, `St
 - **REQUIRED:** Keep original `Suggested answer` and `Rationale` (`Suggested answer: null` with gap in `Rationale` if ungrounded). New invocation mode never alters existing provenance. On decision replacement, list superseded `Qxx` IDs in `Supersedes`, retain history, and update `Affects` and `Decision refs`.
 
 ## Extended template and document ownership
+
+### Progressive refinement
+
+Use an explicit delivery horizon to focus new investigation. Preserve all supplied detail, required fields, known acceptance checks and publication gates at every horizon. Never infer timing from rank or readiness.
+
+| Horizon | Focus |
+| --- | --- |
+| Future | Persona, problem, intended outcome, benefit and assumptions. Record the next validation action. |
+| Planned | Add material rules, prerequisites and unresolved decisions. |
+| Next delivery | Resolve material journey variants, exceptions and acceptance boundaries within scope. |
+| Unknown | Follow the requested slice and investigate only gaps affecting the current decision. |
+
+Defer speculative detail to the next refinement. When a primary problem or expectation is unknown, explain the gap and its effect on readiness in `Next action`. Apply the existing central-behavior test.
 
 ### Classify complexity and choose layout
 

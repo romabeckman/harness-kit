@@ -59,7 +59,7 @@ Delegate cache setup and path mapping to [local-memory](../../local-memory/SKILL
 
 ### Local actor role
 
-Resolve the role for the chosen root in this order. Use `<business-root>/.local-memory.toml` for local preferences. Validate roles against the [canonical roles](DOCUMENT-CONTRACT.md#canonical-roles-and-lgpd-attribution).
+Resolve the role for the chosen root in this order. Use the execution root's `.local-memory.toml` when its `[business-memory].path` resolves to the chosen Business Memory root. Validate roles against the [canonical roles](DOCUMENT-CONTRACT.md#canonical-roles-and-lgpd-attribution).
 
 | Condition | Resolution |
 | --- | --- |
@@ -108,7 +108,7 @@ For `--retrieve --scope` and `--retrieve --change`, derive `temperature: "hot" |
 
 - Domain-wide records outside strategy and glossary (e.g., cross-product `DESIGN.md`, `EXPERIENCE.md`, governance rules) are not mandatory for all scopes: route them `read: must` or `read: optional` to governed scopes, else they appear only in catalog `domain_wide`. Scoped splits (`DESIGN-<scope>.md`, `EXPERIENCE-<scope>.md`) use `scopes: ["<scope>"]` and route directly to that Scope Graph.
 - Follow Project Federation for implementation, verification, or sync. Never load all scopes or repeat global orientation per agent. If indexes are stale, inspect scoped metadata directly, report the gap, and rebuild only with authorization.
-- **Root `.digest.md` (`<= 5,000` LF chars, `< 60` lines):** **REQUIRED** pointers to `.graph.json`, `00-project-status/overview.md`, and a fixed reminder to read `.local-memory.toml` when present. Summarize domain purpose, consequential cross-cutting constraints, status pointer, routing (Macro Graph, Scope Graph, optional Project Federation), and actual content-change date if supplied. Omit full backlogs, task counts, exhaustive file lists, and mirrored volatile facts. Never refresh dates solely to show activity.
+- **Root `.digest.md` (`<= 5,000` LF chars, `< 60` lines):** **REQUIRED** pointers to `.graph.json`, `00-project-status/overview.md`, and a fixed reminder to read the execution root's `.local-memory.toml` when its `[business-memory].path` points to this root. Summarize domain purpose, consequential cross-cutting constraints, status pointer, routing (Macro Graph, Scope Graph, optional Project Federation), and actual content-change date if supplied. Omit full backlogs, task counts, exhaustive file lists, and mirrored volatile facts. Never refresh dates solely to show activity.
 
 ## Publication
 

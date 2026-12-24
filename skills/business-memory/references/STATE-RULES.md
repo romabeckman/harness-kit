@@ -40,9 +40,13 @@ Scope Graphs classify every scoped `change` into three continuity buckets while 
 
 Archive automatically during `consolidate` or `sync`, or run `archive` explicitly, **only when all three conditions hold**:
 
-1. Terminal `delivered` or `cancelled` state is backed by recoverable evidence and `blocked` is `false`.
-2. Every durable business rule, capability slice, process flow, approved UX baseline, and shared contract from the change is promoted into `01`–`05`, and affected living capabilities reflect operational status.
+1. Terminal `delivered` or `cancelled` state is backed by recoverable evidence, `blocked` is `false`, and every `DELIVERY PROGRESS` slice row is terminal (`delivered` or `cancelled`).
+2. Every durable business rule, capability slice, process flow, approved UX baseline (`03-product/design/DESIGN.md` / `EXPERIENCE.md`, syncing `review_status: reviewed` in reviewed prototype `README.md` files), and shared contract from the change is promoted into `01`–`05`, and directly linked living records (such as `01-business/strategy/vision.md`, living capabilities, and rules) reflect operational status and any scope exclusions.
 3. Any unimplemented or split PBI/work slice has been moved to a separate `pending`/`in_progress` change or given a supported exclusion — never bury pending work inside an archived file.
+
+**Pre-archival consistency closeout (REQUIRED before moving to `archived/`):**
+- Update `## CURRENT STATE`, `## NEXT ACTION` (e.g., `None — archived as delivered.`), `## EVIDENCE`, and `## DOWNSTREAM PHASE SUMMARY` so no stale pre-archival text (`waived`, `deferred`, unresolved platform/scope, or active `run-downstream` next action) contradicts the terminal state.
+- Check local `.local-memory.toml` project mappings against `00-project-status/projects/` (`memory_graph.py --coverage` flags `UNREGISTERED_LOCAL_PROJECT` and `PROTOTYPE_REVIEW_STATUS_MISMATCH`); propose creating any missing canonical `project:<id>` record and linking it in `change.projects`, or explicitly report federation as unlinked.
 
 ### Prototype Archival Gate and removal triggers
 
@@ -151,18 +155,38 @@ Use the example's `## INTERVIEW` table for integrated upstream changes. Legacy r
 - **Checkpointing rules:** `DELIVERY PROGRESS` is a checkpoint for independently verifiable slices, not a runtime ledger. Overall `validated`/`delivered` requires all required in-scope slices at that level or an explicit supported exclusion; never compute percentages without a meaningful denominator. For mixed slices, state the conservative aggregate and list exceptions. Update only on verified change/evidence. A `deferred` task never satisfies a dependency.
 - **Root status views:** `overview.md`, `roadmap.md`, `dependencies.md`, and `risks.md` are compact views of canonical records and priorities, never competing ledgers; link rather than copying full state, and report stale or partial coverage explicitly.
 
+## Architecture attachment lifecycle
+
+For linked initiatives needing macro/platform architecture discovery, `business-memory` owns the change-scoped working attachment at `00-project-status/architecture/<change-id>/ARCHITECTURE.md` (no `memory` JSON block; excluded from `.graph.json`). Neither `run-upstream` nor `run-downstream` writes this file directly.
+
+- **Status lifecycle:** `draft` → `in_review` → `approved` → `consolidated` (or `superseded`).
+- **Contents:** Origin `change:<id>` and reviewed revision, affected `project:*` IDs, `## Technical Interview` (`TD01`, `TD02`, … with `planned|asked|partial|answered|deferred|unknown|retired` — preserving retired IDs and reasons), Mermaid topology, options/trade-offs, boundary contracts, NFRs/observability/FinOps, rollout/rollback, slice split (`app` vs. `infra/platform`), and `observed` vs. `planned` notes once implemented.
+- **Link to the change:** Reference `00-project-status/architecture/<change-id>/ARCHITECTURE.md` from `## DOWNSTREAM PHASE SUMMARY` (under `phase-summary` sync authority, supplied automatically by `run-downstream` [linked memory sync](../../run-downstream/references/phase-records.md#linked-memory-sync)) without copying the full architecture or `TDxx` table into `changes/<id>.md`.
+- **Consolidation & archival:** Before archiving the owning change, promote durable approved decisions, shared contracts, bounded contexts and topology to living `04-architecture/` records (`consolidate`) and mark the attachment `consolidated` with links to those canonical owners. Keep the attachment path stable and read-only after archival (matching `00-project-status/pbb/<change-id>/`); reopen the owning change before revising it.
+- **Independent scope:** Without an owning `change:<id>`, no `00-project-status/architecture/` attachment is created in Business Memory.
+
+## Testing attachment lifecycle
+
+For linked initiatives entering `03 Testing`, `business-memory` owns the change-scoped working attachment at `00-project-status/testing/<change-id>/TEST-PLAN.md` (no `memory` JSON block; excluded from `.graph.json`). Neither `run-upstream` nor `run-downstream` writes this file directly.
+
+- **Status lifecycle:** `draft` → `approved` → `executed` → `completed` (or `superseded`).
+- **Contents:** Origin `change:<id>` and reviewed revision, target/surface overview (no secrets), preconditions/out-of-scope limits, and the scenario table (`ID` `TC01…` | `Surface` | `Priority` | `Scenario (Given/When/Expected)` | `Source` | `Status` `PENDING|PASS|FAIL|BLOCKED|SKIPPED` | `Evidence`). Keep evidence concise and portable; never store raw logs, HTTP dumps, credentials or binary screenshots.
+- **Link to the change:** Reference `00-project-status/testing/<change-id>/TEST-PLAN.md` from `## DOWNSTREAM PHASE SUMMARY` (`03 Testing`, under `phase-summary` sync authority supplied automatically by `run-downstream` [linked memory sync](../../run-downstream/references/phase-records.md#linked-memory-sync)). On verified completion, summarize accepted validation evidence in `## DELIVERY PROGRESS` / `## EVIDENCE` via automatic `delivery sync`.
+- **Promotion & archival:** Validated durable scenarios **must not** stay locked in an archived change: once the operator approves `03 Testing`, promote durable validated `PASS` scenarios *in place* into living `03-product/testing/<scope>.md` (`Active` / `Superseded`, indexed by the Scope Graph) under `run-downstream` [linked memory sync](../../run-downstream/references/phase-records.md#linked-memory-sync) authority (or explicit standalone `business-memory consolidate` authority). Keep `00-project-status/testing/<change-id>/TEST-PLAN.md` (including its `## Run history` of `FAIL → fix → PASS` rounds) stable and read-only after archival; reopen the owning change before revising it.
+- **Independent scope:** Without an owning `change:<id>`, no `00-project-status/testing/` attachment is created in Business Memory.
+
 ## Downstream phase summary
 
-For `sync` with purpose `phase-summary`, require explicit authority to update the resolved, active change and verify the source change ID, reviewed revision, slice and affected projects against the supplied technical record. A grant can cover multiple phase summaries. If the record is archived, identity conflicts, the source cannot be verified, or the grant is missing, return `pending` with the reason. Do not reopen or create a change.
+For `sync` with purpose `phase-summary`, require authority to update the resolved, active change (supplied automatically by `run-downstream` [linked memory sync](../../run-downstream/references/phase-records.md#linked-memory-sync) in writable sessions, or explicit standalone authorization) and verify the source change ID, reviewed revision, slice and affected projects against the supplied technical record. A grant can cover multiple phase summaries. If the record is archived, identity conflicts, the source cannot be verified, or the grant is missing, return `pending` with the reason. Do not reopen or create a change.
 
 Use optional `## DOWNSTREAM PHASE SUMMARY` in the change body. Existing changes without this section remain valid.
 
 | Slice | Phase | Status | Outcome | Technical reference | Next action |
 | --- | --- | --- | --- | --- | --- |
 
-Maintain one current row per stable downstream slice and phase (`00`–`03`). Update only the matching row for a material change. Use `completed`, `in_progress`, `paused` or `blocked` for the phase. Keep route recommendations, operator decisions, planned verification and observed results distinct in the outcome. Use short business-facing descriptions and qualified technical references. Keep earlier technical evidence in the project record. Never include credentials, raw logs or full specifications.
+Maintain one current row per stable downstream slice and phase (`00`–`04`). Update only the matching row for a material change. Use `completed`, `in_progress`, `paused` or `blocked` for the phase. Keep route recommendations, operator decisions, planned verification and observed results distinct in the outcome. Use short business-facing descriptions and qualified technical references. Keep earlier technical evidence in the project record. Never include credentials, raw logs or full specifications.
 
-Apply the existing [fingerprint checks](INDEX-RULES.md#cli-reference-scriptsmemory_graphpy) and whole-file budget before a write. Re-read and merge on drift, preserve other slices, and verify the saved row and indexes. Change only this section. Preserve metadata, upstream checkpoint, authorization, scope, evidence, delivery progress and archival state. A summary neither advances delivery lifecycle nor grants execution or delivery sync authority. Return the change locator, slice, phase and `saved`, `unchanged` or `pending` with reason. Apply [Sync and slice continuity](#sync-and-slice-continuity) separately to verified delivery results.
+Apply the existing [fingerprint checks](INDEX-RULES.md#cli-reference-scriptsmemory_graphpy) and whole-file budget before a write. Re-read and merge on drift, preserve other slices, and verify the saved row and indexes. Change only this section. Preserve metadata, upstream checkpoint, authorization, scope, evidence, delivery progress and archival state. A summary neither advances delivery lifecycle nor grants execution authority. Return the change locator, slice, phase and `saved`, `unchanged` or `pending` with reason. Apply [Sync and slice continuity](#sync-and-slice-continuity) separately to verified delivery results (authorized automatically by `run-downstream` [linked memory sync](../../run-downstream/references/phase-records.md#linked-memory-sync) at `04 Reconciliation`, or by explicit standalone authorization).
 
 ## Sync and slice continuity
 
@@ -184,7 +208,7 @@ A `change` record optionally includes `## UPSTREAM CHECKPOINT` (typically after 
 | `Scope` | Required | Comma-separated unique lowercase slugs contained in `memory.scopes`. For pre-domain `vision`/`proposed` initiatives whose target scope has no domain record yet, use `scopes: []` (or anchor a strategy/capability stub in that scope first) instead of assigning an unrelated scope. |
 | `Current phase` | Required | `bootstrap` \| `discovery` \| `vision` \| `personas` \| `design` \| `assessment` \| `sequencing` \| `prototyping` \| `synthesis` \| `handoff` |
 | `Baseline revision` | Required | Pinned domain revision, or explicit `provisional:<token>` / `unpinned:<reason>` (never `none` or `null`) |
-| `Last reconciled revision` | Required | Verified reconciled revision, or `none` \| `unreconciled` \| `provisional[:<token>]` (never `null`) |
+| `Last reconciled revision` | Required | Verified reconciled revision (VCS revision or 16-hex `baseline_fingerprint` from `memory_graph.py --retrieve --change`; REQUIRED with `Sync: local_only` for `local_only` freshness), or `none` \| `unreconciled` \| `provisional[:<token>]` (never `null`) |
 | `Latest milestone` | Required | `M00`–`M09` (`none` valid only during `bootstrap`), optional `(partial)`, `(waived)`, `(reopened)` and/or `— <label>`. Non-linear review events (`M00` Context loaded, `M01` Discovery, `M02` Vision, `M03` Users/journeys, `M04` PBB, `M05` Assessment, `M06` MVP sequenced, `M07` Prototype, `M08` Synthesis, `M09` Handoff), not maturity gates. |
 | `Checkpoint revision` | Required | Positive integer (`>= 1`) incremented per write (informational sequence; enforce concurrency via VCS revision and `--expect <id>=<fingerprint>`) |
 | `PBB ID` | Required | `none` or valid slug (`<= 20` chars, lowercase ASCII/digits/hyphens). Independent from `change-id`; list secondary packages in `## TRACEABILITY` without ambiguity. |
@@ -196,7 +220,7 @@ A `change` record optionally includes `## UPSTREAM CHECKPOINT` (typically after 
 | `Prototype` | Optional | `none` \| `waived (<justification>)` \| `<locator> (<low\|medium\|high>, <static\|scripted\|functional>[, <pending_review\|reviewed\|changes_requested>])`. Resolve the Business Design README independently of `Artifact`. |
 | `Selected PBIs` | Optional | `none` \| `all` \| comma-separated `pbb:<pbb-id>:PBIxx` |
 | `Deferred PBIs` | Optional | `none` \| comma-separated `pbb:<pbb-id>:PBIxx` (disjoint from `Selected PBIs`) |
-| `Handoff target` | Optional | `none` \| `pause` \| `scope-refinement` \| `run-downstream` \| `direct-development` |
+| `Handoff target` | Optional | `none` \| `pause` \| `run-downstream` *(legacy read-only: `scope-refinement`, `direct-development` — prohibited for new handoffs)* |
 | `Handoff authorization` | Optional | `none` \| `pending` \| `authorized (<decision-or-evidence-locator>)` |
 
 ### Phase table & enforced invariants (`memory_graph.py --check`)
@@ -207,7 +231,7 @@ Follow bullets immediately with a 9-row table (`| Phase | Status |` or `| Phase 
 2. **Skipped justification:** Every `skipped` phase requires explicit justification in table `Notes`, `Prototype: waived (...)`, or `## HISTORY`. A `waived` prototype cannot mark `Prototyping` as `completed`. Completion requires an explicit `reviewed` disposition backed by participant evidence.
 3. **Active blockers:** Any `blocked` phase or `blocked: true` change requires an active impediment in `## BLOCKERS`.
 4. **Sequencing & partial handoff:** Completing `Sequencing` (or `M06` unless `(partial)`/`(reopened)`) with `PBB ID` != `none` requires non-empty `Selected PBIs`. While `Deferred PBIs` != `none`, `change.state` cannot advance past `discovery` unless deferred PBIs are split into a separate linked `change:*` record.
-5. **Completed handoff (`M09` unless `(partial)`/`(reopened)`):** Requires reconciled baseline (`Last reconciled revision` not `none`/`unreconciled`/`provisional`, matching live scope `baseline_fingerprint` when 16-hex, and every `Baseline snapshots` entry matching its live record fingerprint), non-failed/non-conflicted `Consolidation`/`Sync`, `shared` availability for any referenced `Artifact`, pinned locator for any generated `Prototype`, no `blocked` or `stale` phases, non-`none` `Handoff target`, explicit `authorized (...)` `Handoff authorization` for `scope-refinement`/`run-downstream`/`direct-development`, and both `PBB ID`/`Artifact` and `Selected PBIs` when targeting `run-downstream`. Use `M09 (partial)` while `Handoff` is `awaiting_review` (e.g., authorized `local_only` handoff without VCS commit). Gate approval never auto-promotes delivery lifecycle without execution evidence.
+5. **Completed handoff (`M09` unless `(partial)`/`(reopened)`):** Requires reconciled baseline (`Last reconciled revision` not `none`/`unreconciled`/`provisional`, matching live scope `baseline_fingerprint` when 16-hex, and every `Baseline snapshots` entry matching its live record fingerprint), non-failed/non-conflicted `Consolidation`/`Sync`, `shared` availability for any referenced `Artifact`, pinned locator for any generated `Prototype`, no `blocked` or `stale` phases, non-`none` `Handoff target` (`pause` or `run-downstream` for new handoffs; never `direct-development` or `scope-refinement`), explicit `authorized (...)` `Handoff authorization` for `run-downstream` (and legacy `scope-refinement`/`direct-development` records only), and both `PBB ID`/`Artifact` and `Selected PBIs` when targeting `run-downstream`. Use `M09 (partial)` while `Handoff` is `awaiting_review` (e.g., authorized `local_only` handoff without VCS commit). Gate approval never auto-promotes delivery lifecycle without execution evidence.
 
 ## Parallel changes and optimistic reconciliation
 
@@ -256,3 +280,14 @@ Repository, project-memory and actual delivery sources as applicable.
 ````
 
 - **PROHIBITED:** Supply a federation pointer when `repository` identity is unknown, traverse outside root, implicitly clone, or write to external projects. Resolve remote references through an authorized checkout or connector. `project-memory` owns technical memory.
+
+### Local project link reconciliation
+
+- Keep the canonical project record and local `.local-memory.toml` links as separate artifacts. The project record stores confirmed repository identity or `null`; local caches store machine-specific checkout paths.
+- During project registration, inspect the canonical project record and both local cache directions by the same `project:<id>`. When the checkout path is known and authorized, link it via `local-memory` `link` per the [cache contract](../../local-memory/references/cache.md).
+- If the project record exists but the local link is missing, ask whether to create the local link and explain the risk that project-context lookup, memory recording, or future sync may fail or report errors while it is absent.
+- If the local link exists but the project record is missing, ask whether to create the canonical record and explain the risk that the local mapping alone is invisible to Business Memory federation and may cause memory recording or sync errors.
+- If IDs or paths disagree, ask whether to repair the mismatched side; never overwrite either side silently.
+- A missing Git remote does not block a local path link. Use the user-confirmed `project:<id>` and checkout path; keep `repository: null` until repository identity is verified.
+- A failed or declined local link does not block an authorized canonical project record write. Report the mismatch as `linked`, `not_authorized`, or `blocked` with the reason and risk. Do not report project registration as fully linked.
+- Never store machine-specific absolute checkout paths in the canonical project record. Do not start `sync` as part of registration.

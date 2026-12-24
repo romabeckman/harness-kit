@@ -53,13 +53,13 @@ read all `related_docs.must_read`, evaluate applicable
 
 Then load accumulated domain context:
 ```
-READ docs/specs/${domain}/001-problem-space.md       → Ubiquitous Language
-READ docs/specs/${domain}/002-context-map.md         → integration boundaries
-READ docs/specs/${domain}/003-*-tactical-design.md   → source of truth for all scenarios
+READ ${specRoot}/docs/specs/${domain}/001-problem-space.md       → Ubiquitous Language (when present)
+READ ${specRoot}/docs/specs/${domain}/002-context-map.md         → integration boundaries & distributed workflows (when present)
+READ ${specRoot}/docs/specs/${domain}/003-*-tactical-design.md   → source of truth for all scenarios
      (load the file corresponding to each project being analyzed)
      → treat its Refinement Questions and Answers as requirements for that project
-     → IF that file contains an `Upstream Rule Coverage` table (only when upstream `business-memory` was supplied), verify every `Enforced` row has at least one traceable Unit, Integration, or Functional test scenario citing `(<rule-id>)`; skip this check for standalone projects without `business-memory`
 ```
+*(If `001`/`002` were skipped in a `003`/`004`-only run, rely on `003-*-tactical-design.md`, `${refinedScope}` and supplied `${orientation}` / `ARCHITECTURE.md` context.)*
 
 Confirmed refinement answers are traceable requirements. Deferred or unknown answers must not become invented expected behavior.
 
@@ -177,7 +177,7 @@ For each Use Case in the project's Tactical Design:
 
 <subsection id="2.3" name="External Integrations">
 
-> Only for integrations mapped in `002-context-map.md` for this project. Mark N/A if none.
+> Only for sync/async integrations mapped in `002-context-map.md` and Section 4 of `003-*-tactical-design.md` for this project. Mark N/A if none.
 
 For each external integration:
 - [ ] Should return expected result on successful integration call
@@ -260,13 +260,9 @@ For EACH project in ${projectPaths}:
     Extract ${PROJECT_NAME} from last folder of the project path
     e.g. /home/user/projects/my-service → my-service
 
-    Save to: docs/specs/${domain}/004-${PROJECT_NAME}-test-scenarios.md
+    Save to: ${specRoot}/docs/specs/${domain}/004-${PROJECT_NAME}-test-scenarios.md
+    (If ${specRoot} is not supplied, default to the first project in ${projectPaths}.)
 ```
-
-**Pre-Save Completion Gate (verify before writing each file):**
-- [ ] Opens with the 4-line header (`Domain`, `Project`, `Framework` matching `${orientation}.projects[PROJECT_NAME].stack.test_framework`, `Date`).
-- [ ] Preserves `Section 1 — Unit Tests`, `Section 2 — Integration Tests`, and `Section 3 — Functional Tests` with `"Should [behavior] when [condition]"` naming and `Given / When / Then` blocks.
-- [ ] If `003-${PROJECT_NAME}-tactical-design.md` contains an `Upstream Rule Coverage` table, covers every `Enforced` clause (skip for standalone projects without `business-memory`).
 
 **Confirm ALL saved paths.**
 

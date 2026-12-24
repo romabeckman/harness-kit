@@ -141,10 +141,30 @@ def read_cache(root):
 
 
 def resolve(root, check):
-    data = read_cache(root)
     if is_business_root(root):
+        owner = business_cache_owner(root)
+        owner_data = read_cache(owner)
         return {'status': 'COMPLETED', 'businessRoot': str(root), 'projectId': None,
-                'projects': project_entries(root, data)}
+                'projects': project_entries(owner, owner_data)}
+    data = read_cache(root)
+    workspace_target = mapping(data, 'business-memory').get('path')
+    if workspace_target is not None:
+        business = rooted_path(root, workspace_target)
+        identity = mapping(data, 'project').get('id')
+        result = {'status': 'COMPLETED', 'businessRoot': str(business),
+                  'projectId': project_id(identity) if identity is not None else None,
+                  'projects': project_entries(root, data)}
+        if check:
+            require(is_business_root(business), 'Linked Business Memory is missing or invalid.')
+            require(business.parent == root, 'Business Memory must be a direct child of the entry root.')
+            if result['projectId'] is not None:
+                project_target = mapping(data, 'business_memory').get('path')
+                require(project_target is not None and rooted_path(root, project_target) == business,
+                        'Project Business Memory link is missing or differs.')
+                projects = result['projects']
+                require(result['projectId'] in projects and Path(projects[result['projectId']]) == root,
+                        'Reverse project mapping is missing or differs.')
+        return result
     target = mapping(data, 'business_memory').get('path')
     if target is None:
         return {'status': 'MISSING', 'reason': 'No Business Memory link in this project.'}
@@ -153,8 +173,11 @@ def resolve(root, check):
     result = {'status': 'COMPLETED', 'businessRoot': str(business), 'projectId': identity, 'projects': {}}
     if check:
         require(is_business_root(business), 'Linked Business Memory is missing or invalid.')
-        require(not root.is_relative_to(business) and not business.is_relative_to(root), 'Roots overlap.')
-        projects = project_entries(business, read_cache(business))
+        owner = business_cache_owner(business)
+        workspace_root_project = owner == root and business.parent == root
+        require(not root.is_relative_to(business)
+                and (not business.is_relative_to(root) or workspace_root_project), 'Roots overlap.')
+        projects = project_entries(owner, read_cache(owner))
         require(identity in projects and Path(projects[identity]) == root,
                 'Reverse project mapping is missing or differs.')
         result['projects'] = projects
@@ -166,6 +189,21 @@ def relative_path(owner, target):
         return Path(os.path.relpath(target, owner)).as_posix()
     except ValueError:
         return target.as_posix()
+
+
+def business_cache_owner(business):
+    """Use the workspace cache when its direct child is this Business Memory root."""
+    owner = business.parent
+    cache = owner / CACHE_NAME
+    if not cache.exists():
+        return business
+    data = read_cache(owner)
+    target = mapping(data, 'business-memory').get('path')
+    if target is None:
+        return business
+    require(rooted_path(owner, target) == business,
+            'Workspace Business Memory mapping differs from the resolved root.')
+    return owner
 
 
 def update_table(document, path, heading, key, value):
@@ -197,15 +235,65 @@ def update_table(document, path, heading, key, value):
     return updated
 
 
-def link(root, business, identity, replace, changed):
+def configure_business_memory(entry_root, business, changed):
+    """Map a Business Memory directory from the workspace's local cache."""
     require(is_business_root(business), 'Expected a verified Business Memory root.')
-    require(not is_business_root(root) and not root.is_relative_to(business)
-            and not business.is_relative_to(root), 'Project and Business Memory roots must be separate.')
+    require(entry_root != business and business.parent == entry_root,
+            'Business Memory must be a direct child of the entry root.')
+    with publication_lock(entry_root):
+        prepare_cache(entry_root, check=True)
+        data = read_cache(entry_root)
+        previous = mapping(data, 'business-memory').get('path')
+        expected = relative_path(entry_root, business)
+        if previous is not None:
+            require(rooted_path(entry_root, previous) == business,
+                    'Workspace is mapped to another Business Memory root.')
+        cache = entry_root / CACHE_NAME
+        snapshot = cache.read_bytes()
+        document = update_table(snapshot.decode('utf-8'), ('business-memory',),
+                                '[business-memory]', 'path', expected)
+        updated = document.encode('utf-8')
+        if updated == snapshot:
+            return expected
+
+        def verify():
+            require(not cache.is_symlink(), 'Cache changed during Business Memory setup.')
+            require(cache.read_bytes() == snapshot, 'Cache changed during Business Memory setup. Retry.')
+
+        atomic_write(cache, updated, verify)
+        changed.append(str(cache))
+        return expected
+
+
+def link(root, business, identity, replace, changed, entry_root=None):
+    require(is_business_root(business), 'Expected a verified Business Memory root.')
+    require(not is_business_root(root), 'A Business Memory root cannot be linked as a project.')
     identity = project_id(identity)
+    if entry_root is not None:
+        require(entry_root.is_dir(), 'The entry root must be an existing directory.')
+        require(root == entry_root or root.is_relative_to(entry_root),
+                'The project checkout must be inside the selected entry root.')
+        require(business.parent == entry_root,
+                'Business Memory must be a direct child of the selected entry root.')
+        entry_data = read_cache(entry_root)
+        entry_target = mapping(entry_data, 'business-memory').get('path')
+        require(entry_target is not None and rooted_path(entry_root, entry_target) == business,
+                'The entry root does not map this Business Memory root.')
+        owner = entry_root
+    else:
+        owner = business_cache_owner(business)
+    workspace_root_project = owner == root and business.parent == root
+    require(not root.is_relative_to(business)
+            and (not business.is_relative_to(root) or workspace_root_project),
+            'A project root cannot be nested inside Business Memory. A workspace root may contain its direct-child memory.')
     with ExitStack() as locks:
-        for directory in sorted((root, business)):
+        for directory in sorted({root, owner}):
             locks.enter_context(publication_lock(directory))
-        project_data, business_data = read_cache(root), read_cache(business)
+        project_data, business_data = read_cache(root), read_cache(owner)
+        if owner != business:
+            workspace_target = mapping(business_data, 'business-memory').get('path')
+            require(workspace_target is not None and rooted_path(owner, workspace_target) == business,
+                    'Workspace Business Memory mapping changed during link setup. Retry resolution.')
         previous = mapping(project_data, 'business_memory').get('path')
         previous_id = mapping(project_data, 'project').get('id')
         require(previous_id in (None, identity), 'Project cache names a different federated ID.')
@@ -213,22 +301,28 @@ def link(root, business, identity, replace, changed):
             previous_root = rooted_path(root, previous)
             require(previous_root == business or (replace and not previous_root.exists()),
                     'Project is linked to another memory. Confirm a moved root or resolve the existing association.')
-        existing = project_entries(business, business_data).get(identity)
+        existing = project_entries(owner, business_data).get(identity)
         require(existing is None or Path(existing) == root or replace,
                 'Project mapping already exists. Confirm replacement.')
-        project_cache, business_cache = root / CACHE_NAME, business / CACHE_NAME
+        project_cache, business_cache = root / CACHE_NAME, owner / CACHE_NAME
         snapshots = {cache: cache.read_bytes() if cache.exists() else None
                      for cache in (project_cache, business_cache)}
         project_document = update_table((snapshots[project_cache] or b'').decode('utf-8'),
                                         ('business_memory',), '[business_memory]', 'path',
                                         relative_path(root, business))
         project_document = update_table(project_document, ('project',), '[project]', 'id', identity)
-        business_document = update_table((snapshots[business_cache] or b'').decode('utf-8'),
-                                         ('projects', identity), f'[projects."{identity}"]', 'path',
-                                         relative_path(business, root))
-        for directory in (root, business):
+        if project_cache == business_cache:
+            business_document = update_table(project_document, ('projects', identity),
+                                             f'[projects."{identity}"]', 'path', relative_path(owner, root))
+            writes = ((project_cache, business_document),)
+        else:
+            business_document = update_table((snapshots[business_cache] or b'').decode('utf-8'),
+                                             ('projects', identity), f'[projects."{identity}"]', 'path',
+                                             relative_path(owner, root))
+            writes = ((business_cache, business_document), (project_cache, project_document))
+        for directory in sorted({root, owner}):
             prepare_cache(directory, create=False, changed=changed)
-        for cache, document in ((business_cache, business_document), (project_cache, project_document)):
+        for cache, document in writes:
             updated = document.encode('utf-8')
             if updated == snapshots[cache]:
                 continue
@@ -248,6 +342,7 @@ def main():
     parser.add_argument('operation', choices=('resolve', 'check', 'setup', 'link'))
     parser.add_argument('root', type=Path)
     parser.add_argument('--business-root', type=Path)
+    parser.add_argument('--entry-root', type=Path)
     parser.add_argument('--project-id')
     parser.add_argument('--replace', action='store_true')
     args = parser.parse_args()
@@ -257,9 +352,15 @@ def main():
         require(root.is_dir(), 'Expected an existing directory.')
         if args.operation == 'link':
             require(args.business_root is not None, 'Business Memory root is required.')
-            payload = link(root, args.business_root.resolve(strict=True), args.project_id, args.replace, changed)
+            entry_root = args.entry_root.resolve(strict=True) if args.entry_root is not None else None
+            payload = link(root, args.business_root.resolve(strict=True), args.project_id, args.replace,
+                           changed, entry_root)
         elif args.operation == 'setup':
             payload = {'status': 'COMPLETED', 'cache': initialize(root, changed=changed)}
+            if args.business_root is not None:
+                business = args.business_root.resolve(strict=True)
+                payload['businessRoot'] = str(business)
+                payload['businessMemoryPath'] = configure_business_memory(root, business, changed)
         else:
             payload = resolve(root, check=args.operation == 'check')
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:

@@ -80,6 +80,58 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(self.link()[0], 0)
         self.assertTrue(cache.read_text(encoding='utf-8').startswith(original))
 
+    def test_workspace_entry_root_owns_business_mapping_and_project_links(self):
+        workspace = self.business.parent / 'workspace'
+        business = workspace / 'memory'
+        project = workspace / 'web'
+        business.mkdir(parents=True)
+        project.mkdir()
+        (business / '.digest.md').touch()
+        (business / '00-project-status').mkdir()
+        (business / '00-project-status/overview.md').touch()
+
+        self.assertEqual(self.run_command('setup', workspace, '--business-root', business)[0], 0)
+        config = (workspace / '.local-memory.toml').read_text(encoding='utf-8')
+        self.assertIn('[business-memory]\npath = "memory"', config)
+        self.assertFalse((business / '.local-memory.toml').exists())
+
+        code, payload = self.run_command('link', project, '--business-root', business,
+                                         '--entry-root', workspace, '--project-id', 'project:web')
+        self.assertEqual(code, 0, payload)
+        self.assertFalse((business / '.local-memory.toml').exists())
+        self.assertIn('[projects."project:web"]\npath = "web"',
+                      (workspace / '.local-memory.toml').read_text(encoding='utf-8'))
+        self.assertIn('[business_memory]\npath = "../memory"',
+                      (project / '.local-memory.toml').read_text(encoding='utf-8'))
+        self.assertEqual(Path(self.run_command('check', workspace)[1]['businessRoot']), business)
+        self.assertEqual(Path(self.run_command('check', project)[1]['projects']['project:web']), project)
+        self.assertEqual(Path(self.run_command('check', business)[1]['projects']['project:web']), project)
+
+    def test_workspace_root_can_be_linked_to_its_direct_child_memory(self):
+        workspace = self.business.parent / 'checkout-service'
+        business = workspace / 'memory'
+        business.mkdir(parents=True)
+        (business / '.digest.md').touch()
+        (business / '00-project-status').mkdir()
+        (business / '00-project-status/overview.md').touch()
+
+        self.assertEqual(self.run_command('setup', workspace, '--business-root', business)[0], 0)
+        code, payload = self.run_command('link', workspace, '--business-root', business,
+                                         '--entry-root', workspace,
+                                         '--project-id', 'project:checkout-service')
+        self.assertEqual(code, 0, payload)
+        self.assertEqual(payload['projectId'], 'project:checkout-service')
+        self.assertEqual(Path(payload['projects']['project:checkout-service']), workspace)
+        self.assertFalse((business / '.local-memory.toml').exists())
+
+        code, checked = self.run_command('check', workspace)
+        self.assertEqual(code, 0, checked)
+        self.assertEqual(checked['projectId'], 'project:checkout-service')
+        self.assertEqual(Path(self.run_command('check', business)[1]['projects']['project:checkout-service']), workspace)
+        self.assertEqual(self.run_command('link', workspace, '--business-root', business,
+                                          '--entry-root', workspace,
+                                          '--project-id', 'project:checkout-service')[1]['changedFiles'], [])
+
     def test_discovers_backend_from_frontend_in_separate_git_checkouts(self):
         backend = self.project.with_name('api')
         backend.mkdir()

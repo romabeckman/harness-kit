@@ -67,7 +67,9 @@ def assess(root, record, selected):
     reconciliation = plan['reconciliation']
     blockers = []
     target = up.get('handoff_target')
-    if target not in ('run-downstream', 'direct-development', 'scope-refinement'):
+    if target in ('direct-development', 'scope-refinement'):
+        blockers.append(f'Legacy handoff target {target} is not allowed for new handoffs; route technical work to run-downstream')
+    elif target != 'run-downstream':
         blockers.append('No active handoff target')
     if target in ('run-downstream', 'none', None) and not selected:
         blockers.append('No selected PBIs')
@@ -75,15 +77,25 @@ def assess(root, record, selected):
         blockers.append('Missing handoff authorization')
     if up.get('prototype_detail', {}).get('review_status') in ('pending_review', 'changes_requested'):
         blockers.append('Prototype pending review')
+    if up.get('consolidation') in {'conflict_blocked', 'failed'}:
+        blockers.append('Resolve consolidation conflict or failure')
     if reconciliation.get('needs_reconciliation') or reconciliation.get('handoff_stale') or plan['domain_claim_conflicts']:
         blockers.append('Reconcile baseline and conflicts')
     if record.get('blocked') or record.get('archived') or set(up['phases'].values()) & {'blocked', 'stale'}:
         blockers.append('Blocked, stale or archived change')
+    local_only_accepted = bool(re.search(r'\blocal_only\b', up.get('handoff_authorization', ''), re.I))
+    local_exception_eligible = (
+        not blockers
+        and up.get('artifact_availability') == 'local_only'
+        and up['phases']['handoff'] == 'awaiting_review'
+        and local_only_accepted
+    )
     if up['phases']['handoff'] != 'completed':
         blockers.append('Incomplete handoff. Verify any local exception separately.')
     return dict(status='COMPLETED', structural_validation='PASSED', selected_pbis=selected,
-                handoff_eligible=not blockers, development_authorized=False,
-                blockers=blockers, requires_decision_verification=True)
+                handoff_eligible=not blockers, local_exception_eligible=local_exception_eligible,
+                baseline_fingerprint=plan.get('baseline_fingerprint'),
+                development_authorized=False, blockers=blockers, requires_decision_verification=True)
 
 
 def main():
@@ -114,7 +126,8 @@ def main():
         return 0
     except (ValueError, OSError, KeyError, RuntimeError) as error:
         print(json.dumps(dict(status='BLOCKED', structural_validation='FAILED', reason=str(error),
-                              handoff_eligible=False, development_authorized=False, selected_pbis=[], blockers=[str(error)])))
+                              handoff_eligible=False, local_exception_eligible=False,
+                              development_authorized=False, selected_pbis=[], blockers=[str(error)])))
         return 2
 
 

@@ -1,9 +1,57 @@
 """Validate reachability of operational Business Memory records in persisted graphs."""
 import json
 from pathlib import Path
+import re
+import tomllib
 
 from document_lifecycle import operational
 from memory_graph import INITIATIVE_INDEX, compile_domain, safe, valid_index
+
+
+REVIEW_STATUS_LINE = re.compile(
+    r'^\s*(?:-\s*)?(?:\*\*)?review_status(?::\*\*|\*\*:|:)\s*`?(pending_review|reviewed|changes_requested)`?\s*$',
+    re.IGNORECASE,
+)
+
+
+def _local_mapped_projects(root):
+    candidates = ((root.parent, True), (root, False))
+    for owner, require_business_match in candidates:
+        cache = owner / '.local-memory.toml'
+        if not cache.is_file() or cache.is_symlink():
+            continue
+        try:
+            data = tomllib.loads(cache.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        if require_business_match:
+            bm = data.get('business-memory')
+            target = bm.get('path') if isinstance(bm, dict) else None
+            if not isinstance(target, str) or not target.strip():
+                continue
+            try:
+                if (owner / Path(target)).resolve() != root:
+                    continue
+            except OSError:
+                continue
+        projects = data.get('projects')
+        if isinstance(projects, dict):
+            return sorted(k for k in projects if isinstance(k, str) and k.startswith('project:'))
+        return []
+    return []
+
+
+def _prototype_readme_statuses(path):
+    try:
+        lines = path.read_text(encoding='utf-8').splitlines()
+    except OSError:
+        return []
+    return [
+        m.group(1).lower()
+        for line in lines
+        for m in (REVIEW_STATUS_LINE.match(line),)
+        if m
+    ]
 
 
 def validate_coverage(root, projects=()):
@@ -72,6 +120,35 @@ def validate_coverage(root, projects=()):
         for record_id in sorted(indexed):
             if record_id in records and not operational(records[record_id]):
                 findings.append({'code': 'OBSOLETE_OPERATIONAL_ENTRY', 'id': record_id, 'path': rel})
+
+    for pid in _local_mapped_projects(root):
+        if pid not in records or records[pid]['type'] != 'project':
+            findings.append({'code': 'UNREGISTERED_LOCAL_PROJECT', 'project': pid})
+
+    for record in sorted(records.values(), key=lambda r: r['id']):
+        if record['type'] != 'change' or 'upstream' not in record:
+            continue
+        proto_detail = record['upstream'].get('prototype_detail') or {}
+        proto_rel = proto_detail.get('path')
+        expected_status = proto_detail.get('review_status')
+        if not proto_rel or not expected_status:
+            continue
+        try:
+            proto_path = safe(root, proto_rel)
+        except ValueError:
+            continue
+        if not proto_path.is_file():
+            continue
+        declared = _prototype_readme_statuses(proto_path)
+        mismatch = next((s for s in declared if s != expected_status), None)
+        if mismatch is not None:
+            findings.append({
+                'code': 'PROTOTYPE_REVIEW_STATUS_MISMATCH',
+                'change': record['id'],
+                'path': proto_rel,
+                'expected': expected_status,
+                'actual': mismatch,
+            })
 
     federation = []
     for project_id, docs_root in projects:

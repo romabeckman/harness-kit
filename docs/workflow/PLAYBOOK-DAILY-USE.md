@@ -22,10 +22,10 @@ Choose the entry point based on whether you need product discovery or project-le
 | Situation | Start with | Then |
 | --- | --- | --- |
 | New product or project with no existing services or meaningful repository context | `run-upstream` directly | Let its Bootstrap create or connect the Business Memory initiative, then continue product discovery. `memory-setup` can wait until a repository has technical structure to document. |
-| Existing product with independent services whose project memory is missing, partial, or no longer reliable | `memory-setup` once in each independent project root | After initializing or reconciling technical context, invoke `run-upstream` once for the product or change you want to structure. |
-| Existing product whose service project memories are already usable | `run-upstream` directly | Bootstrap retrieves or resumes the Business Memory initiative and can consult project context when needed. |
+| Existing product with independent services whose project memory or Business Memory is missing, partial, or no longer reliable | `memory-setup` (`project` per repo, `business` for domain reverse-engineering, or `both`) | Point to the destination root and explicit source project paths; after approval and construction, invoke `run-upstream` or `run-downstream` for the change you want to work on. |
+| Existing product whose service project memories are already usable | `run-upstream` directly (or `memory-setup` `business` to reverse-engineer Business Memory first) | Bootstrap retrieves or resumes the Business Memory initiative and can consult project context when needed. |
 
-Do not invoke `business-memory` as a substitute for the upstream workflow. It is the persistence and retrieval capability that `run-upstream` coordinates. Do not run `memory-setup` once for the whole multi-service product unless those services share one project root and one project boundary.
+Do not invoke `business-memory` directly as a substitute for the upstream workflow. It is the persistence and retrieval capability that `run-upstream`, `run-downstream`, and `memory-setup` (`business` / `both`) coordinate. For `memory-setup` with `target: project`, run once per independent project root; for `target: business` or `both`, provide the dedicated `businessRoot` destination and explicit `sourceProjects` list.
 
 ## Decision guide
 
@@ -34,7 +34,7 @@ Choose the smallest skill that covers the task. Invoke it with `/harness-kit:<sk
 | Need | Skill | Provide |
 | --- | --- | --- |
 | Get help with installation, project setup, or skills | `help` | Your question and coding tool or project context |
-| Initialize or complete Project Memory | `memory-setup` | One project root and any scope constraints. See [Flow 1](#flow-1-initialize-project-memory-when-needed). |
+| Initialize or reverse-engineer Project Memory or Business Memory | `memory-setup` | Target (`project`, `business`, or `both`), destination root (`projectRoot` and/or `businessRoot`), explicit `sourceProjects` (for `business`/`both`), and optional business docs. See [Flow 1](#flow-1-initialize-project-memory-when-needed). |
 | Retrieve or maintain business knowledge | `business-memory` | Business Memory root, domain or change, and requested operation. See [Flow 2](#flow-2-initialize-business-memory-when-needed) for setup. |
 | Update technical project documentation | `project-memory` | Project root, affected feature or documents, and evidence. See [Flow 1](#flow-1-initialize-project-memory-when-needed). |
 | Discover a product or resume an initiative | `run-upstream` | Product goal, Business Memory path, and change ID when resuming. See [Flow 3](#flow-3-run-upstream). |
@@ -62,16 +62,17 @@ For an unknown failure that needs root-cause investigation, use the `developer-d
 
 ## Flow 1: initialize project memory when needed
 
-Use this flow when an existing software project needs its technical memory initialized or repaired. For an empty new product, skip this flow and start with `run-upstream` in Flow 3. For multiple independent service repositories, run `memory-setup` separately from each project root before starting the product-level upstream workflow.
+Use this flow when an existing software project needs its technical memory initialized or repaired (`target: project`), or when you want to reverse-engineer/reconstruct a dedicated Business Memory repository from existing projects and business documents (`target: business` or `both`). For an empty new product, skip this flow and start with `run-upstream` in Flow 3. For `target: business` or `both`, always specify the dedicated `businessRoot` destination and the exact `sourceProjects` paths to read.
 
 ![Project Memory layers and Dream memory consolidation process](../assets/project-memory-dream-banner.png)
 
 ```text
 /harness-kit:memory-setup
+/harness-kit:memory-setup Reverse-engineer business-memory into <business-root> from <project-1>, <project-2>
 /harness-kit:memory-setup Run in autonomous mode.
 ```
 
-By default, `memory-setup` reads the repository and proposes the structure, coverage, and main routes of the project memory. Approve the proposal to start building, or request changes to review a revised proposal. When explicitly invoked in autonomous mode, it builds and validates in one run. Both modes use `project-memory` for construction and verification.
+By default, `memory-setup` inventories the authorized sources read-only and proposes the structure, coverage matrix, epistemic qualifiers (distinguishing `observed` code behavior from approved business rules for `business`), and main routes. Approve the proposal to start building, or request changes to review a revised proposal. Construction is delegated to `project-memory` (`project`) and/or `business-memory` + `local-memory` (`business`/`both`).
 
 For a targeted update or consolidation, invoke `/harness-kit:project-memory` directly. State the project path, selected documents or domain, desired outcome, allowed writes, and relevant evidence. For example:
 
@@ -123,6 +124,8 @@ See [Business Memory setup and repository layout](LONG-TERM-MEMORY.md#2-business
 ### Work from the product workspace
 
 For a product with several repositories, open your coding agent in their common parent folder. In this e-commerce example, `ecommerce/` is the workspace. Business Memory is a separate checkout, and each application or service keeps its own Project Memory in its `docs/` folder.
+
+Keep Business Memory and independent service checkouts as sibling directories under the workspace. The entry-root `.local-memory.toml` maps the Business Memory path; link each service checkout separately and pass the workspace root as `--entry-root` so its reverse project mapping is saved there. If the workspace root itself is the project being linked, Business Memory may be its direct-child directory and both mappings stay in the same cache.
 
 ```mermaid
 flowchart TB
@@ -181,7 +184,7 @@ For a new `GET` filter, check who can read the data, whether the filter preserve
 
 **Risk of skipping the handoff.** When upstream names `run-downstream` as the next step, invoke it with the reported change ID before implementing. Upstream records the selected scope and decisions in Business Memory. Downstream checks the handoff revision, reads the approved scope and shared contracts, and compares them with each project's technical context. Going straight to TDD can leave those decisions out of the implementation and Project Memory can remain out of date. A passing test suite can still reflect the previous scope.
 
-Downstream records each phase as it completes or pauses. With authorization, it adds a short summary and technical reference to the change. The technical record, specifications and Project Memory hold the details. For example, an architect can save the GET filter design and test scenarios during Analysis and hand them to a developer for a later session. To stop before implementation, request analysis with authorized refinement and specify where to save it. Delivery results still require separate sync authorization.
+Downstream records each phase as it completes or pauses. For a verified active linked change in a writable session, it automatically syncs the phase summary, working attachments, validated `PASS` test scenarios (`03-product/testing/<scope>.md`) and final delivery checkpoint through `business-memory` ([linked memory sync](../../skills/run-downstream/references/phase-records.md#linked-memory-sync)). Structural consolidation (`04-architecture/`, `01`–`05`), archival, deployment and Git writes remain separately authorized or outside the workflow. The technical record, specifications and Project Memory hold the implementation details. For example, an architect can save the GET filter design and test scenarios during Analysis and hand them to a developer for a later session. To stop before implementation, request analysis with authorized refinement and specify where to save it.
 
 ```text
 /harness-kit:run-downstream Analyze change:<id> for catalog-api/. Refine only if needed and save the technical handoff in catalog-api/. Update the change with a brief phase summary and a link to the handoff. Stop before implementation.

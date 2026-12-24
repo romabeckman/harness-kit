@@ -1,6 +1,6 @@
 # Participant messages
 
-Use the [turn routing](../SKILL.md#interactive-turn-routing) to select one format. After session entry, replace placeholders with the active number and English name from the [phase table](../SKILL.md#phases-and-selective-reference-loading), for example `[Phase 01 - Discovery]`. Localize the label and message when the participant sets or requests another interview language. Use `[Phase 00 — Preparation]` or `[Etapa 00 — Preparação]` in Portuguese. Refresh the label on phase entry, resumption or reopening. During a transition keep the current label until the next phase starts.
+Use the [turn routing](../references/interactive.md#interactive-turn-routing) to select one format. After session entry, replace placeholders with the active number and English name from the [phase table](../SKILL.md#phases-and-selective-reference-loading), for example `[Phase 01 - Discovery]`. Localize the label and message when the participant sets or requests another interview language. Use `[Phase 00 — Preparation]` or `[Etapa 00 — Preparação]` in Portuguese. Refresh the label on phase entry, resumption or reopening. During a transition keep the current label until the next phase starts.
 
 ## Initial questions
 
@@ -17,13 +17,13 @@ Where would you like to save the business memory?
 **Functional role**
 
 ```text
-Which role best describes your participation in this initiative? You can skip this question.
+Which role best describes your participation in this initiative? Selecting a role saves it immediately in the local .local-memory.toml for future sessions. Add “this session only” to use it once.
 
 <List the canonical human roles grouped by category.>
 Skip for this session
 Continue without a profile and remember this preference
 
-<Say how to mark a selected role as a remembered preference. Explain that authorized setup creates the local cache even if the participant skips the profile. State the next preparation action.>
+<Explain that authorized setup creates the local cache even if the participant skips the profile. State the next preparation action.>
 ```
 
 ## Prototype behavior

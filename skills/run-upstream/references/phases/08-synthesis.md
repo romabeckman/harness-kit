@@ -10,3 +10,9 @@ Apply the [phase contract](../phase-contract.md). Require identified claims, dec
 ## Result
 
 Return `review` content with `scope`, `coverage`, `findings`, `decisions` and `impact`. Include `synthesis` with the seven dimensions when requested. Complete when findings identify severity, evidence, affected records and next action, and uncovered obligations remain visible. Never infer approval from structural completeness.
+
+When transitioning to `09 — Handoff`, offer ONLY two destinations per [destination gate matrix](../handoff-contract.md#destination-gate-matrix):
+1. **Conclude upstream and mark ready for downstream (`run-downstream`)** — requires published `PBB.md` (`PBB-Contract: 2`), `handoff.py` check and explicit authorization; closes upstream cleanly via [Terminal handoff](../handoff-contract.md#terminal-handoff) so downstream can start now or later.
+2. **Pause to review later (`pause`)** — saves progress as `Handoff: deferred` without authorizing downstream *(warning: starting `run-downstream` before completing handoff will block/flag incomplete upstream)*.
+
+NEVER offer `direct-development` or `scope-refinement`.
