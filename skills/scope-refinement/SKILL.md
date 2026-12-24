@@ -16,7 +16,7 @@ You are a **Senior Software Architect specialized in Domain-Driven Design (DDD)*
 ## Mode Detection — Resolve Before Anything Else
 
 ```
-IF invoked by run-downstream or explicitly requested to run in autonomous mode:
+IF invoked by autonomous-orchestrator or explicitly requested to run in autonomous mode:
     mode = AUTONOMOUS
     → Read ${scope}, ${projectPaths}, ${domain} from runtime context (or prompt if standalone)
     → Set ${rules} = "No additional rules provided" (unless injected)
@@ -98,34 +98,11 @@ IF empty → ${rules} = "No additional rules provided"
 
 ## Shared Project Orientation — Load Once
 
-Upstream `business-memory` is optional. If the caller supplies no retrieval packet, authorized domain root, or explicit local change file, skip upstream domain loading. Do not search parent directories. Leave `vision_guardrails: null` and `upstream_rules: []`. Leave `ux_baseline: null` unless the caller supplies a standalone UX source.
+Before Phase 1, load orientation once for each `${projectPaths}` entry:
 
-For an explicit local change file supplied in `${scope}`, read the file and its applicable references. Apply the handoff gates below when a formal handoff packet is supplied. For frontend scope, resolve and retain verified UX sources in `${orientation}.ux_baseline` through [Source intake](references/frontend-ux-traceability.md#source-intake), including when the source is supplied directly.
+For frontend scope, resolve and retain verified UX sources in `${orientation}.ux_baseline` through [Source intake](references/frontend-ux-traceability.md#source-intake), including when the source is supplied directly.
 
-When upstream `business-memory` **is** explicitly supplied, load it before Phase 1:
-
-1. If the caller supplies a `business-memory retrieve` packet, preserve its `vision_guardrails`, `upstream_rules`, `ux_baseline`, `changes`, and `evidence_gaps` directly in `${orientation}`.
-2. If the caller supplies only an authorized domain-repository root, run `python "<business-memory-skill-dir>/scripts/memory_graph.py" "<domain-root>" --retrieve --scope "<scope-slug>"` read-only (if `<scope-slug>` differs from `${domain}`, run `--retrieve` without `--scope` once to list registered scope slugs, then rerun with matching `--scope`). Do not infer a domain root, edit domain memory, or substitute recursive directory listing (`Get-ChildItem -Recurse`, `ls -R`, `rglob`) for reading files.
-3. **Mandatory full reads (when supplied):** Open and read every file listed in `global_guardrails`, `must_read`, and `changes.in_progress` (plus any `optional_read` / `one_hop_related` entry whose relevance condition applies to `${scope}`).
-4. Record structured upstream objects inside `${orientation}`—**never compress `must_read` rules into lossy prose summaries**:
-   - `vision_guardrails`: explicit `IS / IS NOT / DOES / DOES NOT` boundaries.
-   - `upstream_rules`: array of `{id, source_path, obligations: ["R1 ...", "R2 ..."]}` preserving every atomic sub-clause, exception, and `[Pending delivery: change:<id>]` / reopened rule modification.
-   - `ux_baseline`: applicable `03-product/design/` specifications, fidelity/behavior baselines, and provisional markers.
-
-### Upstream handoff intake (`run-upstream` → `scope-refinement`)
-
-When the caller supplies a `run-upstream` handoff packet (`change:<id>`, `Handoff target: scope-refinement`, `Handoff authorization: authorized (...)`, optional pinned PBB locator and `Selected PBIs`), consume it read-only before Phase 0.5:
-
-1. Apply [consumer eligibility](../run-upstream/references/handoff-contract.md#consumer-eligibility) for `scope-refinement`. Use the returned `--retrieve --change` packet and its `handoff_stale` result before accepting scope.
-2. When a PBB is referenced, read it at the pinned revision (`<business-repo>@<rev>:00-project-status/pbb/<change-id>/<pbb-id>/PBB.md`, or the local business-root-relative `unpinned:` path when explicitly authorized for `local_only` single-workspace intake). When a `Prototype:` is recorded in `UPSTREAM CHECKPOINT` (e.g., `03-product/design/prototypes/<change-id>/<slug>/`), load the source using the [frontend UX contract](references/frontend-ux-traceability.md#source-intake). Refine **only** `Selected PBIs` (or every PBI when `all`); treat `Deferred PBIs` as out of scope and list them in `001-problem-space.md` as explicit exclusions. If the Business Design package is missing or the checkpoint still points to a legacy package, stop file-dependent refinement and report the gap for upstream migration.
-3. Preserve upstream decisions: human-validated `Qxx` answers, approved `R1…` obligations, and `Is / Is Not / Does / Does Not` boundaries are inputs, not interview topics. Ask only about Technical/context gaps recorded in the change. If DDD analysis contradicts an upstream decision, record the divergence explicitly (upstream source ID, conflicting finding, impact) and ask for a human decision; never silently override it.
-4. Traceability: cite `change:<id>` and qualified `pbb:<pbb-id>:PBIxx` IDs in generated specs. Do not edit `UPSTREAM CHECKPOINT` or domain records; refinement progress returns to `business-memory` through its `sync` operation against the same change (`state: refining`).
-
-Keep project implementation evidence separate and raise material conflicts instead of silently choosing a source.
-
-Load project orientation once for each `${projectPaths}` entry:
-
-1. Read `docs/.digest.md` and `docs/.graph.json` when present; inspect `docs/adr/ARCHITECTURE.md`, `docs/adr/TESTS.md`, and project manifests/entrypoints (`pyproject.toml`, `requirements.txt`, `app.py`, `package.json`, `Cargo.toml`, `go.mod`, etc.) when present to extract and **lock** `${orientation}.projects[PROJECT_NAME].stack` (`language`, `framework`, `database`, `test_framework`; for greenfield projects with no manifests yet, resolve stack from `${scope}` or Phase 0.5).
+1. Read `docs/.digest.md` and `docs/.graph.json` when present.
    - Read `docs/business/intent.md` when present for project purpose and objectives. Use `business` nodes in the graph to find other business documents that affect the scope, such as steering, rules, or project relations. If the graph is missing or stale, look for relevant files in `docs/business/` directly.
 2. Select only nodes matching `${scope}` and `${domain}` by ID, title, path, or tags; include their one-hop edges.
 3. For each selected feature node:
@@ -133,7 +110,7 @@ Load project orientation once for each `${projectPaths}` entry:
    - Evaluate `related_docs.optional[].description` against `${scope}`, `${domain}`, and `${rules}`.
    - Read only optional documents whose condition applies.
 4. For selected feature nodes, extract only frontmatter and top `graph` block.
-5. Build `${orientation}` with per-project `stack`, project path, digest summary, selected nodes, required documents, selected optional documents, document paths, and selected feature micrographs. Preserve the upstream fields resolved above. Flag any material conflict with the requested scope for the refinement interview.
+5. Build `${orientation}` with project path, digest summary, selected nodes, required documents, selected optional documents, document paths, and selected feature micrographs. Include a concise business summary with source paths and flag any material conflict with the requested scope for the refinement interview.
 6. Validate routed paths before Phases 3–4. Mark stale paths in `${orientation}`; do not create another routing artifact.
 
 Pass `${orientation}` to every phase agent. Agents must not reread global indexes when valid orientation is supplied. If orientation is absent, invalid, or stale, agents use their documented fallback.
@@ -275,7 +252,7 @@ output: one document PER project in ${projectPaths}
 
 ```
 AUTONOMOUS  → print: "[SUCCESS] Scope Refinement complete for domain ${domain}. All spec documents generated."
-              yield execution back to run-downstream
+              yield execution back to autonomous-orchestrator
 
 INTERACTIVE → present markdown table of all 4 generated artifacts
               suggest starting the implementation flow
@@ -294,9 +271,7 @@ INTERACTIVE → present markdown table of all 4 generated artifacts
 | **Format** | Structured Markdown with H2/H3, lists, and tables. JSON must strictly validate. |
 | **Ubiquitous Language** | Use glossary terms consistently across ALL documents |
 | **No Production Code** | Do not create implementation files. Short illustrative pseudocode required by Tactical Design remains allowed within its 4-line limit. |
-| **Fast-path Orientation** | Root reads digest and graph once, then passes `${orientation}`; sub-agents reread indexes only as fallback when shared orientation is absent, invalid, or stale. Never infer document contents from filenames alone. |
-| **Stack Lock** | Strictly honor `${orientation}.projects[PROJECT_NAME].stack`; PROHIBITED to invent or substitute another language, web framework, database, or resilience library in Phases 1–4 |
-| **Upstream Rule Fidelity (Optional)** | Only when upstream `business-memory` is supplied (`${orientation}.upstream_rules` non-empty), trace every atomic clause in Phase 3 (`Upstream Rule Coverage`) and Phase 4 (`Test Scenarios`); skip completely for standalone projects without `business-memory` |
+| **Fast-path Orientation** | Root reads digest and graph once, then passes `${orientation}`; sub-agents reread indexes only as fallback when shared orientation is absent, invalid, or stale |
 | **Harness Isolation** | PROHIBITED: read, create, or modify any file under `docs/harness-history/` |
 | **Spec Isolation** | PROHIBITED: read, create, or modify any file under `docs/specs/` except documents produced by Phases 1–4 of this skill |
 

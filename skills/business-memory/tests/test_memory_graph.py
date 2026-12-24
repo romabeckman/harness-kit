@@ -2952,8 +2952,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertLess(intake.index('`check`'), intake.index('[handoff eligibility]'))
         execution = (downstream / 'references/execution.md').read_text(encoding='utf-8')
         for text_, required in (
-            (sr, ('Upstream handoff intake', '--retrieve --change', 'handoff_stale', 'Selected PBIs', 'Deferred PBIs',
-                  'never silently override', 'Do not edit `UPSTREAM CHECKPOINT`')),
+            (sr, ('references/frontend-ux-traceability.md',)),
             (intake, ('Upstream handoff intake', '--retrieve --change', 'PBB-Contract: 2',
                       'ready_for_refinement', 'handoff_stale', 'Import only Selected PBIs',
                       'Exclude Deferred PBIs', 'origin change ID and PBI IDs',

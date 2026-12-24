@@ -3,7 +3,8 @@
 ## 00.1 Resolve the origin
 
 1. Identify the entry project or Business Memory root through [local-memory](../../local-memory/SKILL.md). Prefer explicit scope paths, verified session context and workspace roots. If starting from code, resolve its pointer or request the memory root. Verify before retrieving. An independent technical scope can proceed without Business Memory. Request only missing inputs. Use the existing actor protocol for optional profile.
-2. For a change ID or file, retrieve `memory_graph.py <business-root> --retrieve --change <change-id>` through `business-memory`. Use the packet for project discovery first. Preserve the requested change binding. If lookup fails, use only independently verified project registrations for local setup and retain the lookup blocker for intake.
+2. On a bare invocation with no scope or `change:<id>`, ask once whether the operator wants to: (a) resume or intake a verified `change:<id>`, (b) work on an independent technical scope in authorized checkouts, or (c) start product discovery in `run-upstream` (give the explicit invocation and stop).
+3. For a change ID or file, retrieve `memory_graph.py <business-root> --retrieve --change <change-id>` through `business-memory`. Use the packet for project discovery first. Preserve the requested change binding. If the project is linked to Business Memory but no `change` exists yet, distinguish independent technical work (proceed to `00.2`) from product/tracked work requiring a new initiative in `run-upstream` (show the explicit invocation and hold linked intake). If lookup fails, use only independently verified project registrations for local setup and retain the lookup blocker for intake.
 
 ## 00.2 Validate the workspace
 
@@ -14,8 +15,8 @@
 
 1. For linked scope apply [handoff eligibility](../../run-upstream/references/handoff-contract.md#consumer-eligibility), including `handoff_stale`, source revision and the authorized local exception. Verify `PBB-Contract: 2` and `ready_for_refinement` for each Selected PBI when the formal route requires a PBB. Read the Lean Inception synthesis, applicable rules and prototype evidence. Import only Selected PBIs. Exclude Deferred PBIs. Keep the origin change ID and PBI IDs in the session evidence. Do not copy or mirror `UPSTREAM CHECKPOINT`.
 2. On lookup or eligibility failure, hold affected development before technical writes. Report the blocker, affected IDs, evidence and verified links. Preserve saved mappings. For an incomplete upstream handoff, apply the [operator decision](#incomplete-upstream-decision). For other failures, report the required repair or offer another eligible change.
-3. On resume, recover the [phase record](phase-records.md#resume) and reverify source revision, destination authority, any recorded acceptance of gaps and risks, saved route and observed evidence. For an existing motor run, inspect `docs/product/BOOTSTRAP-CONFIG.json` in the validated state root and validate every saved project path before delegation. Stop if the state or saved paths differ from the authorized run. Preserve valid work. If source scope drift affects a PBI, hold the affected work until reconciled. Never infer a reset.
-4. Carry the verified target, scope and evidence into Analysis. A handoff target names the authorized consumer. It never selects Direct, Refined or Complete. In particular, a refinement-only handoff cannot authorize implementation.
+3. On resume, recover the [phase record](phase-records.md#resume) and reverify source revision, destination authority, any recorded acceptance of gaps and risks, saved path (`Refined` or `Direct`) and observed evidence. Stop if the state or saved paths differ from the authorized run. Preserve valid work. If source scope drift affects a PBI, hold the affected work until reconciled. Never infer a reset.
+4. Carry the verified target, scope and evidence into Analysis. A handoff target names the authorized consumer. It never selects Refined or Direct. In particular, a refinement-only handoff cannot authorize implementation.
 
 ### Incomplete upstream decision
 

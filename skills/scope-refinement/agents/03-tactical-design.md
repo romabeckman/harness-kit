@@ -65,7 +65,7 @@ READ docs/specs/${domain}/001-problem-space.md  → Event Storming, Ubiquitous L
 READ docs/specs/${domain}/002-context-map.md    → Bounded Contexts, integration patterns
 ```
 
-> CRITICAL: Do NOT force DDD architecture. Follow each project's docs/adr/ARCHITECTURE.md and locked `${orientation}.projects[PROJECT_NAME].stack` (never substitute another language, framework, database, or resilience library).
+> CRITICAL: Do NOT force DDD architecture. Follow each project's docs/adr/ARCHITECTURE.md.
 > CRITICAL: DDD constructs (Aggregates, VOs) apply only where they fit the existing architecture.
 </context_loading>
 
@@ -89,20 +89,6 @@ For each project in ${projectPaths}, write the refinement record, then execute s
   * Entries naming multiple projects appear in each named project's tactical document.
   * Confirmed answers are binding design inputs.
   * Deferred or unknown answers remain explicit and must not become invented requirements.
-</section>
-
-<section id="0.5" name="Upstream Rule Coverage (Optional)">
-  **Optional — skip completely for standalone projects without `business-memory`.** Include `## Upstream Rule Coverage` immediately after `## Refinement Questions and Answers` **only when** upstream `business-memory` was explicitly supplied and `${orientation}.upstream_rules` is non-empty.
-
-  Account for **every atomic obligation (`R1`, `R2`, …)** of every `must_read` rule in `${orientation}.upstream_rules`, including `[Pending delivery: change:<id>]` / reopened clauses:
-
-  | Rule ID & Clause | Disposition | Tactical Element & Section 6 Task ID | Notes / Owning Project if N/A |
-  |---|---|---|---|
-  | `rule:example` — R1 | `Enforced` \| `N/A` | `Aggregate / UseCase (Task "02")` or `-` | Mandatory rationale when `N/A` (e.g., enforced in `backend`) |
-
-  Rules:
-  * Every `Enforced` clause MUST map to at least one concrete Section 1–5 tactical element AND at least one Section 6 development task `acceptance` bullet.
-  * Mark `N/A` only when another project in `${projectPaths}` owns that enforcement boundary, naming that project explicitly; never silently drop a sub-clause.
 </section>
 
 <section id="1" name="Main Structure">
@@ -180,8 +166,6 @@ For each project in ${projectPaths}, write the refinement record, then execute s
 <section id="6" name="Ordered Development Tasks">
   Produce a sequentially ordered task list as a **JSON array** inside a fenced code block.
 
-  **Task admission:** The SDK imports every task object in the array. Include only tasks that can execute against the available inputs, with dependencies satisfied by the current baseline or earlier admitted tasks. Record blocked work in a separate Markdown **Blocked Work** section before Section 6, with its prerequisite and affected outcome. Omit blocked tasks and tasks that depend on them from the array. When no work can start, emit an empty array. A `status` label does not prevent import.
-
   **Granularity rule:** each task must be implementable in a single working session (≈ 2–4h).
   If a task would exceed that, split it. If two tasks are too small to justify isolation, merge them.
 
@@ -244,11 +228,6 @@ For EACH project in ${projectPaths}:
 
     Save to: docs/specs/${domain}/003-${PROJECT_NAME}-tactical-design.md
 ```
-
-**Pre-Save Completion Gate (verify before writing each file):**
-- [ ] Uses exact `${orientation}.projects[PROJECT_NAME].stack` (no invented languages, frameworks, or databases).
-- [ ] Includes `## Refinement Questions and Answers` (and `## Upstream Rule Coverage` **only if** upstream `business-memory` rules were supplied; omit for standalone projects).
-- [ ] Includes all Sections 1–6, ending with `## Section 6 — Ordered Development Tasks` containing a valid JSON array.
 
 **Confirm ALL saved paths.**
 </output>

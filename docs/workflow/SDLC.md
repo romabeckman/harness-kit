@@ -1,6 +1,6 @@
 # 🔄 Agentic SDLC: Upstream & Downstream Orchestration
 
-Use `run-upstream` to prepare business scope and `run-downstream` to prepare and coordinate technical delivery. The operator starts each workflow explicitly. The complete delivery route delegates the Product State Machine to `autonomous-orchestrator`.
+Use `run-upstream` to prepare business scope and `run-downstream` to prepare and coordinate interactive technical delivery. The operator starts each workflow explicitly. `autonomous-orchestrator` remains available separately as a standalone skill.
 
 ## 1. End-to-End SDLC Flow
 
@@ -15,14 +15,13 @@ flowchart TD
     J -->|Accept risks and authorize scope| A
     J -->|Return to upstream| P["End downstream and show upstream invocation"]
     G -->|Yes| A["Resolve architecture gaps"]
-    A --> L["Compare risks and recommend a route"]
-    L --> S{"Operator choice or delegated selection"}
-    S --> D["Direct TDD"]
-    S --> R["Refinement then TDD"]
-    S --> C["Autonomous Orchestrator"]
-    D --> E["Reconcile delivery evidence"]
-    R --> E
-    C --> E
+    A --> L["Compare risks and token cost"]
+    L --> S{"Operator choice"}
+    S -->|Refined default| R["Interactive scope-refinement"]
+    R --> D["Interactive TDD"]
+    S -->|Direct fast-path| D
+    D --> Q["Review & QA (mandatory for complex/critical)"]
+    Q --> E["Reconcile delivery evidence"]
 ```
 
 ## 2. Upstream Orchestration (`run-upstream`)
@@ -96,16 +95,17 @@ Invoke `/harness-kit:run-downstream` with the change ID or change file for linke
 2. Configure the local workspace. When links are missing or incomplete, `local-memory` saves and checks both directions if authorized. This setup can finish while the handoff is pending.
 3. For linked work, verify the handoff, reviewed revision and selected PBIs. If upstream is incomplete, the operator can accept the disclosed risks and authorize a defined scope or return to upstream. See the [incomplete upstream decision](../../skills/run-downstream/references/bootstrap.md#incomplete-upstream-decision).
 4. Reuse approved business decisions and shared constraints. Check each project's architecture, code and tests, then verify shared contracts across projects. New services may need stack and test decisions. Existing modules can inherit conventions and skip the interview. Ask only about unresolved structural choices. Record approved plans through `project-memory` when authorized. Refinement handles tactical design and scenarios.
-5. Compare Direct, Refined and Complete for each independent delivery. Explain the benefits, risks, relative cost and any missing prerequisites. In interactive mode, wait for the operator's choice unless they already chose an eligible route or delegated selection. Preserve the decision with its scope and evidence. On resume, recheck eligibility and reuse a verified choice. Revisit material changes before switching routes.
-6. Reconcile results against acceptance criteria and report any pending evidence. Business Memory sync and deployment each require their own authorization.
+5. Compare **Refined** (default — interactive `scope-refinement` then TDD) and **Direct** (fast-path TDD for simple, localized work with settled tactical design). Explain the benefits, risks, relative token cost and any missing prerequisites. Wait for the operator's choice unless resuming a verified decision.
+6. Run interactive TDD (`tdd-orchestrator`), then apply **Review & QA** (`the-grumpy-tech-lead` + `adversarial-qa` — mandatory for complex, multi-project, contract/API/schema, security-sensitive or high-rollback changes; optional for simple localized `Direct` changes).
+7. Reconcile results against acceptance criteria and report any pending evidence. Business Memory sync and deployment each require their own authorization.
 
-At each phase boundary, [record the result and next action](../../skills/run-downstream/references/phase-records.md). A separately authorized phase summary on the change links to the technical record. A Refined delivery prepares or verifies its specifications in Analysis and may pause there for another operator to resume. Execution uses the accepted specifications, and Reconciliation compares observed results with the plan.
+At each phase boundary, [record the result and next action](../../skills/run-downstream/references/phase-records.md). A separately authorized phase summary on the change links to the technical record. A Refined delivery prepares or verifies its specifications (`001`–`004`, including cross-project integration contracts when `> 1` project) in Analysis and may pause there for another operator to resume. Execution uses the accepted specifications, and Reconciliation compares observed results with the plan.
 
 Downstream reports progress through Preparation, Analysis, Execution and Reconciliation. For decisions, it explains the recommended option and its consequences. For blocked work, it identifies the affected scope and the next recovery step. See [participant messages](../../skills/run-downstream/templates/participant-messages.md) and [workflow responsibilities](../../skills/shared/workflow-boundaries.md).
 
-### Complete route: Autonomous Orchestrator
+### Standalone `autonomous-orchestrator`
 
-The execution engine owns `docs/product/`, the phase state and review retries. On a resumed run, downstream verifies the saved destinations and route before delegation. Reset requires explicit authorization after checking existing product state.
+`autonomous-orchestrator` is no longer a route of `run-downstream`; it remains available standalone for unattended execution owning `docs/product/`, its phase state and review retries.
 
 ### Agent Delegation Map
 

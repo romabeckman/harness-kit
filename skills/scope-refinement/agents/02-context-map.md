@@ -53,9 +53,8 @@ For each Bounded Context derived from the Problem Space, produce:
 Rules:
 - Name uses Ubiquitous Language from `001-problem-space.md`
 - Responsibility: one sentence — what it knows how to do
-- Boundary: what explicitly stays out (prevents scope creep; enforce `${orientation}.vision_guardrails` `IS NOT` / `DOES NOT` exclusions when supplied)
+- Boundary: what explicitly stays out (prevents scope creep)
 - Key Entities: Aggregate Roots and core data models only
-- Technology & storage labels in any diagram or ADR MUST match each project's locked `${orientation}.projects[name].stack` (never invent substitute frameworks or databases)
 
 </section>
 
