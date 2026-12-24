@@ -28,20 +28,32 @@ Use `completed`, `in_progress`, `paused` or `blocked`. Omit unstarted phases. Re
 
 If writing is unavailable or the request is read-only, return the same record in the handback and state that it was not saved. Preserve all unsaved fields and the next action. Never claim a resumable saved record where none exists.
 
-For a verified linked change, request [Business Memory phase-summary sync](../../business-memory/references/STATE-RULES.md#downstream-phase-summary) at the same boundary only under separate authority. Pass a short outcome and technical reference, without copying the technical record. If authority or persistence is missing, retain the summary in the handback or technical record and report synchronization pending. Never use a phase summary as approval or as evidence of a delivered slice.
+## Linked memory sync
+
+For a verified active `change:<id>` in a writable session (unless read-only or explicitly declined by the operator), running `run-downstream` **automatically authorizes** delegating operational persistence to `business-memory` (never write into Business Memory directly):
+- **Working attachments:** `00-project-status/architecture/<change-id>/ARCHITECTURE.md` and `00-project-status/testing/<change-id>/TEST-PLAN.md` (with index `--check`).
+- **Phase summaries (`sync` `phase-summary`):** update `## DOWNSTREAM PHASE SUMMARY` (`00`–`04`) at every phase boundary (`01`–`04`) right after updating `docs/product/downstream/<slice-id>.md`.
+- **Delivery checkpoint (`sync`):** reconcile `## DELIVERY PROGRESS`, `## EVIDENCE`, lifecycle `state` and `memory_graph.py --write` / `--check` automatically after recording `docs/product/DECISIONS.md` and `docs/product/downstream/<slice-id>.md` in `04 Reconciliation` (or when closing tests/cycle).
+- **Validated test promotion (`consolidate`):** once the operator approves `03 Testing`, automatically promote durable validated `PASS` scenarios into `03-product/testing/<scope>.md` via `business-memory`.
+
+Pass this authority to `business-memory` without asking again. **Separate explicit operator authority** is still required for structural `consolidate` (`04-architecture/`, durable `01`–`05` rules/capabilities/UX), `archive` (Archival Gate), deployment, and any Git write (`init`/`add`/`commit`/`push` — always out of scope and never bundled with memory sync).
+
+**NEVER** leave Business Memory sync `pending` by omission at `03 Testing` or `04 Reconciliation` closeout. Record `pending` ONLY if the session is read-only, the operator explicitly declined sync, the change is archived, or `business-memory` returned a conflict/blocker — stating the exact reason and recovery action.
+
+For a verified active linked change, run [Business Memory phase-summary sync](../../business-memory/references/STATE-RULES.md#downstream-phase-summary) at each phase boundary automatically under this policy. Pass a short outcome and technical reference, without copying the technical record. If read-only, declined, archived or blocked, retain the summary in the handback or technical record and report synchronization `pending` with the exact reason. Never use a phase summary as approval or as evidence of a delivered slice.
 
 ## Strategic architecture
 
 At Analysis, after each execution slice and during Reconciliation, check new or revised decisions against [area 04 ownership](../../business-memory/references/DOCUMENT-CONTRACT.md#layout-and-ownership). Revisit pending items on resume. Skip consolidation for project-only changes or unchanged evidence already consolidated.
 
-For a verified Business Memory destination and explicit authority covering the affected records, request targeted [business-memory `consolidate`](../../business-memory/SKILL.md) in `04-architecture/`. Phase-summary and delivery sync permissions alone do not authorize consolidation. Pass the strategic impact, affected systems and consumers, scope or change ID, and project-qualified ADR or contract references. Distinguish proposed, approved and observed behavior. Reconcile implementation differences against the same canonical record.
+For a verified Business Memory destination and explicit authority covering the affected records, request targeted [business-memory `consolidate`](../../business-memory/SKILL.md) in `04-architecture/`. [Linked memory sync](#linked-memory-sync) alone does not authorize `04-architecture/` consolidation. Pass the strategic impact, affected systems and consumers, scope or change ID, and project-qualified ADR or contract references. Distinguish proposed, approved and observed behavior. Reconcile implementation differences against the same canonical record.
 
 Record the returned disposition and verified record reference in the phase outcome. Link it from any authorized change summary. If the destination, authority, evidence or verification is missing, or consolidation conflicts, report `pending` with the reason and next action in the phase record or handback. Preserve independent work.
 
 ## Analysis handback
 
 1. Close `01 Analysis` once the [Technical Discovery Exit Gate](architecture.md#technical-discovery-exit-gate) passes (`ARCHITECTURE.md: approved` when linked, or local summary when independent). Record applicable architecture decisions, boundary contracts, NFRs, slice split (`app` vs. `infra/platform`), unanswered questions and the [path decision line](../templates/execution-selection.md). Keep a recommendation distinct from an authorized choice.
-2. Apply [Transversal Phase Closeout](closeout.md) for **`01 Analysis`** (save phase record, sync `phase-summary` if authorized, ask about `business-memory consolidate` into `04-architecture/`, and ask whether to start [02 Execution](execution.md#02-dispatch) now or pause — unless the request ended at analysis only or lacks implementation authority).
+2. Apply [Transversal Phase Closeout](closeout.md) for **`01 Analysis`** (save phase record, run automatic [linked memory sync](#linked-memory-sync) for `phase-summary`, ask about `business-memory consolidate` into `04-architecture/`, and ask whether to start [02 Execution](execution.md#02-dispatch) now or pause — unless the request ended at analysis only or lacks implementation authority).
 
 ## Resume
 

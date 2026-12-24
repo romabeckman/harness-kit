@@ -2980,14 +2980,19 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertLess(intake.index('`link`'), intake.index('[handoff eligibility]'))
         self.assertLess(intake.index('`check`'), intake.index('[handoff eligibility]'))
         execution = (downstream / 'references/execution.md').read_text(encoding='utf-8')
+        phase_records = (downstream / 'references/phase-records.md').read_text(encoding='utf-8')
+        testing = (downstream / 'references/testing.md').read_text(encoding='utf-8')
         for text_, required in (
             (sr, ('references/frontend-ux-traceability.md',)),
             (intake, ('Upstream handoff intake', '--retrieve --change', 'PBB-Contract: 2',
                       'ready_for_refinement', 'handoff_stale', 'Import only Selected PBIs',
                       'Exclude Deferred PBIs', 'origin change ID and PBI IDs',
                       'Do not copy or mirror `UPSTREAM CHECKPOINT`')),
-            (execution, ('## Reconciliation', '#sync-and-slice-continuity', 'separate delivery sync authority',
+            (execution, ('## Reconciliation', '#sync-and-slice-continuity', 'linked memory sync',
                          'docs/product/DECISIONS.md', 'COMPLETED', 'BLOCKED', 'FAILED', 'pending')),
+            (phase_records, ('## Linked memory sync', 'automatically authorizes', '03-product/testing/<scope>.md',
+                             'Separate explicit operator authority', 'NEVER')),
+            (testing, ('linked memory sync', '03-product/testing/<scope>.md', 'delivery checkpoint')),
         ):
             for needle in required:
                 self.assertIn(needle, text_)
