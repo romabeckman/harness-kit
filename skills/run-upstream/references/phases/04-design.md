@@ -12,3 +12,5 @@ Apply the [phase contract](../phase-contract.md). Require an actor activity or c
 ## Result
 
 Return `functionality` content with `action`, `benefits`, `basis` and `pbi` content with `description`, `outcome`, `benefit`, `journey_step`, `dependencies`, `acceptance`, `readiness`, `origin` and `next_action`. Include applicable rules, conditions and exceptions with stable refs. Complete when each proposed result has a traceable need, coverage and readiness rationale or an explicit gap. Preserve retired origins on splits and merges.
+
+In writable integrated product sessions, materialize/update `PBB.md` (`PBB-Contract: 2`) through `pbb-design` per [progressive PBB canvas](../memory-integration.md#progressive-pbb-canvas) before marking `04 — Design` `completed`. NEVER leave PBIs only in chat prose or `## INTERVIEW` with `PBB ID: none`.

@@ -72,6 +72,7 @@ Use identical names across all skills and agents:
 
 ### 4.1 Writing Rules
 
+- REQUIRED: Write all skills and agents in English.
 - REQUIRED: Maximize semantic density.
 - REQUIRED: State facts directly.
 - REQUIRED: Express one assertion per sentence.
