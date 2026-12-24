@@ -8,7 +8,7 @@ Apply [workflow responsibilities](../shared/workflow-boundaries.md) on entry, re
 Load references at the step that uses them. Reuse unchanged guidance within the session. Preserve all required checks on entry, resume and scope changes.
 
 1. **00 Preparation.** Apply [bootstrap and intake](references/bootstrap.md) in order. Verify workspace, origin (`change:<id>` or independent scope) and missing-change/bare-invocation handling before technical work.
-2. **01 Analysis & Refinement.** Resolve [project architecture](references/architecture.md), then [confirm the path (`Refined` or optional `Direct` fast-path)](references/selection.md) per work slice. Apply the [technical handback and interactive `scope-refinement` gate](references/phase-records.md#analysis-handback). STOP at each pending operator decision.
+2. **01 Analysis & Refinement.** Run mandatory, proportional [Technical Discovery and project architecture](references/architecture.md), then [confirm the path (`Refined` or optional `Direct` fast-path) and any `infra/platform` slices](references/selection.md) per work slice. Apply the [technical handback and interactive `scope-refinement` gate](references/phase-records.md#analysis-handback). STOP at each pending operator decision.
 3. **02 Execution (Development & Review).** Require a verified choice and development authority. Apply the [execution and Review & QA contract](references/execution.md).
 4. **03 Reconciliation.** Apply [delivery reconciliation](references/execution.md#reconciliation) using observed results. Preserve outstanding decisions and cite affected PBIs or tasks.
 

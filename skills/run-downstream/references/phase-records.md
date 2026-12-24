@@ -14,7 +14,7 @@ Record the slice ID, change ID and reviewed revision or independent scope refere
 | Phase | Status | Outcome and evidence | Next action |
 | --- | --- | --- | --- |
 | 00 Preparation | <status> | <handoff, workspace and authority checks; gaps> | <action> |
-| 01 Analysis | <status> | <architecture decisions, non-functional constraints, verification, interactive `scope-refinement` and path references; gaps> | <action> |
+| 01 Analysis | <status> | <Technical Discovery (`Quick Check` or `Full Macro`), architecture decisions, slice split (`app` vs. `infra/platform`), non-functional constraints, interactive `scope-refinement` and path references; gaps> | <action> |
 | 02 Execution | <status> | <returned TDD slices or tasks, changed artifacts, test evidence, Review & QA verdict, blockers> | <action> |
 | 03 Reconciliation | <status> | <acceptance result, memory, sync and deployment disposition> | <action> |
 ```
@@ -35,10 +35,10 @@ Record the returned disposition and verified record reference in the phase outco
 
 ## Analysis handback
 
-1. Record applicable architecture decisions, non-functional requirements, planned verification, unanswered questions and the [path decision line](../templates/execution-selection.md). Keep a recommendation distinct from an authorized choice.
-2. For selected **Refined**, or when the operator explicitly requests and authorizes refinement as part of analysis, run [`scope-refinement`](../../scope-refinement/SKILL.md) in **interactive mode** before closing Analysis. Supply `${scope}`, `${projectPaths}`, `${domain}`, `${rules}` and the resolved `${orientation}` / `business-memory` retrieval context when linked (`vision_guardrails`, `upstream_rules`, `ux_baseline`, `change:<id>`, `pbb:<id>:PBIxx`, accepted `01 Analysis` decisions and unresolved tactical questions). Preserve provisional answers. Do not delegate during read-only analysis. Selecting a path alone does not grant new write authority.
-3. Verify the returned design, cross-project integration contracts (when `> 1` project), ordered tasks and test scenarios against the reviewed scope, project revisions, applicable rules and acceptance criteria. Record qualified references to the matching 001–004 files, task IDs and unresolved conflicts. Reuse a matching current set on repeat or resume. Hold affected work in Analysis when a required artifact or decision is missing.
-4. Save the phase record and report its path, selected or recommended path, refinement status, blockers and next invocation. If the request is analysis only or implementation authority is missing, stop here. Otherwise use the recorded eligible choice and [dispatch](execution.md#02-dispatch).
+1. Record the [Technical Discovery](architecture.md#013-technical-discovery-mandatory-proportional) outcome (`Quick Check` clear or `Full Macro` summary, topology, boundary contracts, NFRs, rollout/rollback, slice split), applicable architecture decisions, unanswered questions and the [path decision line](../templates/execution-selection.md). Keep a recommendation distinct from an authorized choice.
+2. For selected **Refined**, or when the operator explicitly requests and authorizes refinement as part of analysis, run [`scope-refinement`](../../scope-refinement/SKILL.md) in **interactive mode** before closing Analysis. Supply `${scope}`, `${projectPaths}`, `${domain}`, `${rules}`, the resolved **Technical Discovery** summary (settled macro decisions, boundary contracts, NFRs, exclusions — instruct it not to re-ask settled items) and any `business-memory` retrieval context when linked (`vision_guardrails`, `upstream_rules`, `ux_baseline`, `change:<id>`, `pbb:<id>:PBIxx`). Preserve provisional answers. Do not delegate during read-only analysis. Selecting a path alone does not grant new write authority.
+3. Verify the returned design, cross-project alignment against the Technical Discovery boundary contracts (when `> 1` project), ordered tasks and test scenarios against the reviewed scope, project revisions, applicable rules and acceptance criteria. Record qualified references to the matching 001–004 files, task IDs and unresolved conflicts. Reuse a matching current set on repeat or resume. Hold affected work in Analysis when a required artifact or decision is missing.
+4. Save the phase record and report its path, Technical Discovery status, selected or recommended path, `infra/platform` slices (if any), refinement status, blockers and next invocation. If the request is analysis only or implementation authority is missing, stop here. Otherwise use the recorded eligible choice and [dispatch](execution.md#02-dispatch).
 
 ## Resume
 

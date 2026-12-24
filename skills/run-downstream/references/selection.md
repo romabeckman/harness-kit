@@ -1,15 +1,17 @@
 # Refinement and delivery path decision
 
-## 01.3 Compare eligible paths
+## 01.4 Compare eligible paths
 
-Assess one independently deliverable slice at a time. Keep coupled changes together. Start with upstream effort, confidence and risks when available. Update the assessment with checkout evidence, requirement clarity, design gaps, cross-project/BFF/integration impact, test coverage, regression risk, rollback difficulty and review obligations. Explain material differences from Assessment. Project count, a new directory or an upstream effort rating alone never determines the path.
+Base the comparison on the completed [Technical Discovery](architecture.md#013-technical-discovery-mandatory-proportional) result, not guesswork. Assess one independently deliverable slice at a time (`app` vs. `infra/platform`). Keep coupled changes together. Start with upstream effort, confidence and risks when available. Update the assessment with checkout evidence, triggered macro domains, requirement clarity, design gaps, cross-project/BFF/integration impact, test coverage, regression risk, rollback difficulty and review obligations. Explain material differences from Assessment. Project count, a new directory or an upstream effort rating alone never determines the path.
 
-First exclude paths that cannot meet mandatory requirements. Hold the affected scope for unresolved business, security or structural decisions. Verify the [execution inputs](execution.md). `Direct` requires settled tactical design and clear verification with no open integration or modeling gaps. Refinement (`Refined`) supplies missing specs and tasks interactively.
+First exclude paths that cannot meet mandatory requirements. Hold the affected scope for unresolved business, security or structural decisions. Verify the [execution inputs](execution.md).
+- For **`infra/platform` slices** (IaC, GKE/Kubernetes, Gateway API, IAM, CI/CD, observability), assign `developer-devops` verification execution (skip `scope-refinement` DDD modeling when no domain logic lives in the slice).
+- For **`app` slices**, `Direct` is eligible ONLY when Technical Discovery's Quick Check cleared macro triggers (or resolved them completely), tactical design is settled and verification is clear with no open integration or modeling gaps. Refinement (`Refined`) supplies missing DDD specs and tasks interactively.
 
-Apply the first matching recommendation among eligible paths:
+Apply the first matching recommendation among eligible `app` paths:
 
 1. **Refined (default)** for complex, multi-project (`frontend`, `bff`, `backend`), contract-changing, high-regression-risk or tactically ambiguous work needing interactive `scope-refinement` (`001`–`004`), ordered tasks or missing test scenarios.
-2. **Direct (fast-path)** for simple, localized, well-understood behavior with settled tactical design and a known verification method where skipping `scope-refinement` saves tokens without adding risk (e.g., an isolated bug or small function).
+2. **Direct (fast-path)** for simple, localized, well-understood behavior with no unresolved macro triggers, settled tactical design and a known verification method where skipping `scope-refinement` saves tokens without adding risk (e.g., an isolated bug or small function).
 
 If `Direct` lacks prerequisites, recommend `Refined`. If evidence cannot distinguish viable paths, request the smallest missing fact. If neither qualifies, report each blocker and the recovery action. Never recommend an unavailable path.
 
@@ -24,7 +26,7 @@ Use the [comparison template](../templates/execution-selection.md). Assign one s
 
 For a localized, well-tested fix, explain why `scope-refinement` adds time and tokens with little additional assurance. For multi-project or contract-changing work, explain the specific integration or regression risk `Direct` leaves. Compare relative time and token use without inventing estimates.
 
-## 01.4 Obtain and preserve the choice
+## 01.5 Obtain and preserve the choice
 
 Present both paths (`Refined` and `Direct`) before a new execution decision. A recommendation, general request to develop, prior cache or upstream authorization cannot substitute for the operator's selection. Apply the first matching row.
 

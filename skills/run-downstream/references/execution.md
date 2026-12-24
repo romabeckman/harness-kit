@@ -2,22 +2,23 @@
 
 ## 02 Dispatch
 
-Apply the [verified choice](selection.md#014-obtain-and-preserve-the-choice) to the authorized slice. Announce the path (`Refined` or `Direct`), work to run, Review & QA policy, outstanding gates and next reporting point. Respect the validated workspace and protected Business Memory boundary through nested calls.
+Apply the [verified choice](selection.md#015-obtain-and-preserve-the-choice) to the authorized slice. Announce the slice type (`app` or `infra/platform`), path (`Refined` or `Direct` for `app`), work to run, Review & QA policy, outstanding gates and next reporting point. Respect the validated workspace and protected Business Memory boundary through nested calls.
 
 Pass each executor the reviewed scope, project roots, domain, per-project stack and architecture, test approach, applicable constraints, open tactical gaps and acceptance criteria. For linked work include change and selected PBI IDs, reviewed revision, retrieval evidence, approved answers, rule IDs with exceptions, boundaries and applicable UX sources. Preserve exclusions and provenance. Reuse verified decisions as inputs. Do not relabel the original handoff target.
 
-| Path | Required inputs and execution |
+| Path / slice | Required inputs and execution |
 |---|---|
-| Refined | Require the verified [Analysis refinement handback](phase-records.md#analysis-handback). Reuse its same-scope `001`–`004` specs, cross-project integration contracts, task IDs and scenarios, then invoke [interactive TDD](../../tdd-orchestrator/references/INTERACTIVE.md). If the handback is missing, stale or conflicted, return affected work to Analysis before dispatch. |
-| Direct | Fast-path for simple, isolated scope with settled tactical design and clear verification. Invoke [interactive TDD](../../tdd-orchestrator/references/INTERACTIVE.md) with the reviewed requirement and verification method. |
+| Refined (`app`) | Require the verified [Analysis refinement handback](phase-records.md#analysis-handback). Reuse its same-scope `001`–`004` specs, Technical Discovery boundary contracts, task IDs and scenarios, then invoke [interactive TDD](../../tdd-orchestrator/references/INTERACTIVE.md). If the handback is missing, stale or conflicted, return affected work to Analysis before dispatch. |
+| Direct (`app`) | Fast-path for simple, isolated scope where Quick Check cleared macro triggers, tactical design is settled and verification is clear. Invoke [interactive TDD](../../tdd-orchestrator/references/INTERACTIVE.md) with the reviewed requirement and verification method. |
+| Infra / Platform (`infra/platform`) | Require the verified [Technical Discovery](architecture.md#013-technical-discovery-mandatory-proportional) summary (topology, security/IAM, NFRs, rollout/rollback). Delegate to `developer-devops` for IaC, manifests, Gateway/Ingress, CI/CD or observability changes; verify with dry-run/plan/policy checks, smoke tests and rollback readiness instead of domain TDD. |
 
-Follow [TDD completion](../../tdd-orchestrator/SKILL.md) for both paths, then apply [Review & QA](#review-and-qa). Deployment requires its own authority. On changed prerequisites or a requested path switch, return to [selection](selection.md).
+Follow [TDD completion](../../tdd-orchestrator/SKILL.md) for `app` paths and observed verification evidence for `infra/platform` slices, then apply [Review & QA](#review-and-qa). Deployment requires its own authority. On changed prerequisites or a requested path switch, return to [selection](selection.md).
 
 ## Review and QA
 
 | Scope risk | Policy | Checks |
 |---|---|---|
-| Complex, multi-project, contract/API/schema change, security-sensitive or high rollback risk | **Mandatory** before Reconciliation | Run [`the-grumpy-tech-lead`](../../the-grumpy-tech-lead/SKILL.md) (`harness-tech-lead`) and [`adversarial-qa`](../../adversarial-qa/SKILL.md) (`harness-qa`) against the changed code, specs and test evidence. |
+| Complex, multi-project, `infra/platform`, contract/API/schema change, security-sensitive or high rollback risk | **Mandatory** before Reconciliation | Run [`the-grumpy-tech-lead`](../../the-grumpy-tech-lead/SKILL.md) (`harness-tech-lead`) and [`adversarial-qa`](../../adversarial-qa/SKILL.md) (`harness-qa`) against the changed code/manifests, specs, Technical Discovery decisions (network, IAM/secrets, blast radius, rollback) and test/smoke evidence. |
 | Simple, localized `Direct` change | **Optional** | Offer Review & QA to the operator; skip only with explicit acceptance or when risk criteria above do not apply. |
 
 Any `HIGH`/`CRITICAL` security defect or crash blocks acceptance regardless of score. Return blocking defects to TDD for fix and re-verification. Preserve review verdicts and evidence in the phase record.

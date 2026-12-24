@@ -154,7 +154,7 @@ AUTONOMOUS  → Do not ask or pause.
               Make unsupported assumptions explicit in the recommendation.
 ```
 
-Stop when no decision-changing gap remains or 8 questions have been resolved. Store all entries as `${refinementAnswers}`. Consolidate their resolved decisions into `${refinedScope}` without changing the original `${scope}`. Explicit human answers outrank the original scope, repository evidence, and inference, in that order. Preserve deferred and unknown answers; never invent certainty.
+Stop when no decision-changing gap remains. Store all entries as `${refinementAnswers}`. Consolidate their resolved decisions into `${refinedScope}` without changing the original `${scope}`. Explicit human answers outrank the original scope, repository evidence, and inference, in that order. Preserve deferred and unknown answers; never invent certainty.
 
 For PBB scope, carry supplied decisions through `${refinedScope}` with their
 original IDs, answers, authors, status, and affected behavior. Keep material
