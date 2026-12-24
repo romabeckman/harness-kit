@@ -1,0 +1,27 @@
+# Review and QA gates
+
+Run after implementation completes on each changed service or project (`app` and `infra/platform`). Reuse [`the-grumpy-tech-lead`](../../the-grumpy-tech-lead/SKILL.md) (`harness-tech-lead`, **Code Review** focus) and [`adversarial-qa`](../../adversarial-qa/SKILL.md) (`harness-qa`) in **interactive Markdown mode**.
+
+## Applicability
+
+| Scope risk | Policy |
+| --- | --- |
+| Complex, multi-project, `infra/platform`, contract/API/schema change, security-sensitive or high rollback risk | **Mandatory** per changed service/project before Reconciliation. |
+| Simple, localized `Direct` change | **Optional** — offer to the operator; skip only with explicit acceptance or when no risk criteria above apply. |
+
+## Scoring and gate decision (per service/project)
+
+Apply **`0.70` individually to each validator — NEVER average the two scores.** (`Design Stress-Test` during Technical Discovery remains unscored.)
+
+| Result | Status | Required action |
+| --- | --- | --- |
+| Any **`CRITICAL`**, **`HIGH`** security vulnerability or reproducible crash *(any score)* | **BLOCKED (default — human override allowed)** | **Never advance silently.** Explain exact file/line/trigger, impact and targeted fix list. Strongly recommend fixing now (via `tdd-orchestrator` / `developer-devops` or manually) and re-verifying. Advance only if the operator **explicitly accepts the named risk(s)**; record the waived finding IDs, severity, rationale and authority in the phase record and `docs/product/DECISIONS.md` — never mark it `PASS`. |
+| No `HIGH`/`CRITICAL`/crash, but **`TL < 0.70` or `QA < 0.70`** | **Needs Fix** | Present both scores (`TL` and `QA`) and prioritized targeted fixes. Ask operator: **(a) fix now and re-verify** *(recommended)*, or **(b) explicitly accept the disclosed non-critical risk and proceed**. Record the decision without marking it `PASS`. |
+| **`TL >= 0.70` AND `QA >= 0.70`** AND no `HIGH`/`CRITICAL`/crash | **PASS** | Advance to [Reconciliation](execution.md#reconciliation). List remaining `LOW`/`MEDIUM` items as optional improvements. |
+
+## Execution and re-verification
+
+1. **Inspect evidence per changed service/project:** Pass changed code/manifests, applicable specs (`003`/`004` when present), Technical Discovery / `ARCHITECTURE.md` decisions (network, IAM/secrets, blast radius, rollback) and test/smoke results.
+2. **Guide the operator before editing code:** Group findings by severity (`CRITICAL` → `HIGH` → `MEDIUM` → `LOW`) with location, trigger, impact and concise recommended fix direction. For `BLOCKED` or `Needs Fix`, ask whether the operator wants **(a) the AI to apply the targeted fixes now** via `tdd-orchestrator` / `developer-devops` and re-verify *(recommended)*, **(b) to fix them manually** and signal when ready to re-run review, or **(c) to explicitly accept the disclosed risk(s) and proceed to Reconciliation** (logged as unresolved risk, never `PASS`). Never start a silent rework loop or waive findings automatically.
+3. **Re-verify after fixes:** On rework, pass the previous findings list to both reviewers so they apply their `Rework Directive` — drop resolved items, inspect only remaining or new issues, and score the **current** state.
+4. **Record outcomes:** Save per-service scores, verdict (`PASS` / `Needs Fix` / `BLOCKED` / `Proceeded with accepted risk` / `Waived (Direct simple)`), any explicitly accepted findings with severity/rationale/authority, unresolved debt and re-verification evidence in the `02 Execution` row of the phase record and surface waived risks prominently in [Reconciliation](execution.md#reconciliation) and `docs/product/DECISIONS.md`.

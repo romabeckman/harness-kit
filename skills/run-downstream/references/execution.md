@@ -16,22 +16,17 @@ Follow [TDD completion](../../tdd-orchestrator/SKILL.md) for `app` paths and obs
 
 ## Review and QA
 
-| Scope risk | Policy | Checks |
-|---|---|---|
-| Complex, multi-project, `infra/platform`, contract/API/schema change, security-sensitive or high rollback risk | **Mandatory** before Reconciliation | Run [`the-grumpy-tech-lead`](../../the-grumpy-tech-lead/SKILL.md) (`harness-tech-lead`) and [`adversarial-qa`](../../adversarial-qa/SKILL.md) (`harness-qa`) against the changed code/manifests, specs, Technical Discovery decisions (network, IAM/secrets, blast radius, rollback) and test/smoke evidence. |
-| Simple, localized `Direct` change | **Optional** | Offer Review & QA to the operator; skip only with explicit acceptance or when risk criteria above do not apply. |
-
-Any `HIGH`/`CRITICAL` security defect or crash blocks acceptance regardless of score. Return blocking defects to TDD for fix and re-verification. Preserve review verdicts and evidence in the phase record.
+Apply the [Review and QA gates](review.md) per changed service or project (`the-grumpy-tech-lead` **Code Review** + `adversarial-qa` in interactive Markdown mode, individual `0.70` threshold; `CRITICAL`/`HIGH`/crash block by default unless explicitly overridden by the operator with recorded risk acceptance). Mandatory for complex, multi-project, `infra/platform`, contract/API/schema, security-sensitive or high-rollback changes; optional for simple, localized `Direct` changes.
 
 ## Reconciliation
 
 1. Compare actual tests, reviews and implementation evidence against each acceptance criterion. For an integrated feature, require evidence across projects and the shared integration. Keep missing results pending. Preserve revision and project identity per result.
 2. Verify technical memory from the executor or request an authorized `project-memory` update for independently verified work. Avoid duplicate updates.
 3. For a verified Business Memory origin, apply [delivery feedback](#delivery-feedback) on both paths, including early exits. For independent scope, report technical results.
-4. Return **Scope**, **Execution and evidence**, **Memory and deployment**, and **Pending actions**. Include the selected path, evidence of any required or waived reviews, partial work, sync status and any session-only decision line.
+4. Return **Scope**, **Execution and evidence**, **Memory and deployment**, and **Pending actions**. Include the selected path, evidence of any required or waived reviews, **any explicitly accepted `CRITICAL`/`HIGH`/material risks (finding, severity, location, trigger, rationale and operator authority)**, partial work, sync status and any session-only decision line.
 
 ## Delivery feedback
 
-For each COMPLETED, BLOCKED or FAILED feature, record the outcome in the validated technical state root's `docs/product/DECISIONS.md` even when sync is pending. Reuse matching executor entries. Include feature ID, change ID, applicable PBI IDs, project, revision or local locator, validation evidence or blocker, deployment status and available deployment locator. If local writing is unavailable or unauthorized, return the unsaved entry under **Pending actions**.
+For each COMPLETED, BLOCKED or FAILED feature, record the outcome in the validated technical state root's `docs/product/DECISIONS.md` even when sync is pending. Reuse matching executor entries. Include feature ID, change ID, applicable PBI IDs, project, revision or local locator, validation evidence or blocker, **any accepted `CRITICAL`/`HIGH`/material findings (ID/type, severity, location, impact, operator rationale and authority — never disguised as `PASS`)**, deployment status and available deployment locator. If local writing is unavailable or unauthorized, return the unsaved entry under **Pending actions**.
 
-For the verified result, only under separate delivery sync authority, request the [delivery checkpoint](../../business-memory/references/STATE-RULES.md#sync-and-slice-continuity). Mark sync verified only with evidence. Otherwise retain pending status and the next action in the local entry and closeout.
+For the verified result, only under separate delivery sync authority, request the [delivery checkpoint](../../business-memory/references/STATE-RULES.md#sync-and-slice-continuity), including any accepted `CRITICAL`/`HIGH`/material risks so they remain visible on the `change` (and `00-project-status/risks.md` / `ARCHITECTURE.md` when authorized). Mark sync verified only with evidence. Otherwise retain pending status and the next action in the local entry and closeout.
