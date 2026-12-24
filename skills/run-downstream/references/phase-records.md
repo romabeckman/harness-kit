@@ -30,11 +30,16 @@ If writing is unavailable or the request is read-only, return the same record in
 
 ## Linked memory sync
 
-For a verified active `change:<id>` in a writable session (unless read-only or explicitly declined by the operator), running `run-downstream` **automatically authorizes** delegating operational persistence to `business-memory` (never write into Business Memory directly):
-- **Working attachments:** `00-project-status/architecture/<change-id>/ARCHITECTURE.md` and `00-project-status/testing/<change-id>/TEST-PLAN.md` (with index `--check`).
-- **Phase summaries (`sync` `phase-summary`):** update `## DOWNSTREAM PHASE SUMMARY` (`00`–`04`) at every phase boundary (`01`–`04`) right after updating `docs/product/downstream/<slice-id>.md`.
-- **Delivery checkpoint (`sync`):** reconcile `## DELIVERY PROGRESS`, `## EVIDENCE`, lifecycle `state` and `memory_graph.py --write` / `--check` automatically after recording `docs/product/DECISIONS.md` and `docs/product/downstream/<slice-id>.md` in `04 Reconciliation` (or when closing tests/cycle).
-- **Validated test promotion (`consolidate`):** once the operator approves `03 Testing`, automatically promote durable validated `PASS` scenarios into `03-product/testing/<scope>.md` via `business-memory`.
+In a writable session connected to Business Memory (unless read-only or explicitly declined by the operator), running `run-downstream` **automatically authorizes** delegating operational persistence to `business-memory` (never write into Business Memory directly):
+
+- **Change-linked mode (verified active `change:<id>`):**
+  - **Working attachments:** `00-project-status/architecture/<change-id>/ARCHITECTURE.md` and `00-project-status/testing/<change-id>/TEST-PLAN.md` (with index `--check`).
+  - **Phase summaries (`sync` `phase-summary`):** update `## DOWNSTREAM PHASE SUMMARY` (`00`–`04`) at every phase boundary (`01`–`04`) right after updating `docs/product/downstream/<slice-id>.md`.
+  - **Delivery checkpoint (`sync`):** reconcile `## DELIVERY PROGRESS`, `## EVIDENCE`, lifecycle `state` and `memory_graph.py --write` / `--check` automatically after recording `docs/product/DECISIONS.md` and `docs/product/downstream/<slice-id>.md` in `04 Reconciliation` (or when closing tests/cycle).
+  - **Validated test promotion (`consolidate`):** once the operator approves `03 Testing`, automatically promote durable validated `PASS` scenarios into `03-product/testing/<scope>.md` via `business-memory`.
+- **Process-scoped mode (no `change:<id>`, operator chose to continue in `run-downstream` with Business Memory):**
+  - Keep working phase and test artifacts local (`docs/product/downstream/<slice-id>.md`, `<slice-id>-tests.md`, `docs/product/DECISIONS.md`).
+  - On closing `03 Testing` / `04 Reconciliation`, automatically delegate to `business-memory` to: (1) create or update the delivered business process/flow record in `02-processes/<scope>/<process>.md` (`type: "process"`, `scopes: ["<scope>"]`, `## PURPOSE` / `## KNOWLEDGE` / `## EVIDENCE` citing the operator request and verified delivery — never execution logs or unapproved formal business rules), generating `02-processes/<scope>/.graph.json`; (2) promote operator-approved validated `PASS` scenarios into `03-product/testing/<scope>.md`; (3) update `00-project-status/projects/<project-key>.md` (`scopes` including `<scope>`, `## CURRENT STATE`, `## EVIDENCE`); and (4) run `memory_graph.py --write` / `--check`.
 
 Pass this authority to `business-memory` without asking again. **Separate explicit operator authority** is still required for structural `consolidate` (`04-architecture/`, durable `01`–`05` rules/capabilities/UX), `archive` (Archival Gate), deployment, and any Git write (`init`/`add`/`commit`/`push` — always out of scope and never bundled with memory sync).
 

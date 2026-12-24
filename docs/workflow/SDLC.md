@@ -94,7 +94,7 @@ The diagram shows the main responsibilities and handoff. It is a conceptual view
 
 ## 3. Downstream Orchestration (`run-downstream`)
 
-Invoke `/harness-kit:run-downstream` with the change ID or change file for linked work. For independent work, provide an authorized scope, such as a PRD or selected PBB items, and the affected checkouts.
+Invoke `/harness-kit:run-downstream` with a `change:<id>` (or change file) for linked work. If invoked with a text/scope and no `change:<id>`, `run-downstream` asks once: **(a) follow `run-upstream` *(Recommended)*** (executes `run-upstream` directly on acceptance, including automatic Business Memory setup and `change:<id>` creation), or **(b) continue directly in `run-downstream`** (automatically runs `business-memory` `setup` if missing, anchors the scope under `02-processes/<scope>/`, and automatically syncs the delivered process, validated `PASS` tests in `03-product/testing/<scope>.md`, and project status at closeout).
 
 1. Resolve the Business Memory and relevant project IDs. A checkout can provide a discovery hint through its local cache. Verify the paths and authorization before use.
 2. Configure the local workspace. When links are missing or incomplete, `local-memory` saves and checks both directions if authorized. This setup can finish while the handoff is pending.
