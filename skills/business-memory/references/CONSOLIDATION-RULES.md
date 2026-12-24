@@ -56,6 +56,7 @@ Use an integer for a published revision and strings for populated locators, fing
 | `scope-refinement` 002 context map | Bounded contexts, system landscape, shared integrations |
 | `scope-refinement` 003 tactical design | `project-memory` after implementation evidence; shared strategic concepts/contracts in domain memory marked proposed when unapproved |
 | `scope-refinement` 004 test scenarios | Validation references only (not proof of execution); technical scenarios stay in working/project memory |
+| `00-project-status/architecture/<change-id>/ARCHITECTURE.md` | Living `04-architecture/` (`system-landscape/`, `contracts/{apis,events,data}/`, `decisions/`, `bounded-contexts/`) once approved and grounded; single-service decisions go to `project-memory` (`docs/adr/`). Keep working attachment read-only and marked `consolidated` with links to canonical owners. |
 | `project-memory` / runtime artifacts | Verified project relationships, implemented capability slices, state, and durable lessons; cite as `project_memory` evidence, never copy technical ontology or logs |
 
 ## One reconciliation pass

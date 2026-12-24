@@ -52,20 +52,28 @@ ALWAYS run Level 1 before path selection. Run Level 2 ONLY when at least one tri
 | Cross-project | New service/BFF/repo, shared API/event contract change, or multi-repo runtime dependency |
 
 - **No trigger fires:** Record one concise note (`Quick Check: no macro triggers fired`) with verified reuse from `01.1`/`01.2` and proceed to [path selection](selection.md) (`Direct` remains eligible).
-- **Any trigger fires:** Execute Level 2 before path selection.
+- **Any trigger fires:** Present the triggered domains and **offer the operator a focus choice with a grounded recommendation** (do NOT force infra/platform questioning without confirmation):
+  - **1. Architecture & Platform** — run `Level 2` focused on macro topology, edge/network, Kubernetes, data/scale, security/IAM, CI/CD, observability, FinOps and rollout/rollback. *(Naturally recommend when memory/`04-architecture/`/`docs/adr/` is empty, greenfield, or baseline platform is missing.)*
+  - **2. App & Integrations** — defer infra/platform discussion (record existing/assumed platform as scope boundary) and move straight to cross-project app contracts and [path selection](selection.md) (`Refined` or `Direct`). *(Naturally recommend for ongoing projects whose infrastructure is already established.)*
+  - **3. Both (Macro first, then App)** — run `Level 2`, then move into app refinement/execution and `infra/platform` slices. *(Naturally recommend for large new multi-service + platform changes.)*
+  Ask once and WAIT for the operator's choice before running `Level 2`. Honour explicit overrides and record any deferred infra/platform assumptions explicitly.
 
 ### Level 2 — Full Macro Discovery (triggered)
 
-1. Engage the `software-architect` perspective (plus `developer-devops` for infra, Kubernetes, gateway, IAM, CI/CD or observability choices). Ask only decision-changing questions, one at a time, using [architecture decisions](../templates/architecture-decisions.md). Stop when no macro gap remains; preserve `defer` or `unknown` answers explicitly without inventing certainty.
-2. Produce a concise Macro Discovery summary covering every triggered domain:
+1. **Resolve where macro architecture & `## Technical Interview` persist (SSOT — never duplicate):**
+   - **Existing `change:<id>`:** Persist through **`business-memory`** in `00-project-status/architecture/<change-id>/ARCHITECTURE.md` (status `draft → in_review → approved → consolidated | superseded`). Link it from `## DOWNSTREAM PHASE SUMMARY` when `phase-summary` sync is authorized. Never write into Business Memory directly.
+   - **No `change:<id>`, but a Business Memory root is linked:** Ask once whether to **(a)** create a minimal technical `change:<id>` via `business-memory` (then use `00-project-status/architecture/<change-id>/ARCHITECTURE.md` and `04-architecture/` promotion), or **(b)** keep work independent and local. Never auto-create a `change`.
+   - **No Business Memory / independent scope:** Store macro summary and `## Technical Interview` locally in `docs/product/downstream/<slice-id>.md` (or session-only when read-only); durable single-service decisions go to `docs/adr/` via `project-memory`.
+2. Engage the `software-architect` perspective (plus `developer-devops` for infra, Kubernetes, gateway, IAM, CI/CD or observability choices). Seed and maintain the evolving `## Technical Interview` queue (`TD01`, `TD02`, …; preserve `deferred`, `unknown` or `retired` rows with reason) in the owning location resolved in step 1. Ask only decision-changing questions, one at a time, using [architecture decisions](../templates/architecture-decisions.md). Stop when no macro gap remains.
+3. Produce a concise Macro Discovery summary covering every triggered domain:
    - **Topology (Mermaid):** runtime flow across entry, platform, services, data stores and external systems.
    - **Options & trade-offs:** 2–3 viable options for material structural choices (cost, lock-in, complexity, risk, recommended choice).
    - **Boundary contracts:** per-hop table (`Caller → Target`, protocol/route/event, payload/contract, auth/identity, error/timeout, data owner).
    - **NFRs & operations:** peak scale, pool/cache/HPA sizing assumptions, SLOs/telemetry/trace propagation, secret/IAM boundaries and FinOps ceiling.
    - **Rollout & rollback:** migration strategy (e.g., expand-and-contract), canary/smoke verification and rollback trigger.
    - **Slice split:** classify each deliverable slice as `app` (service/BFF/frontend) or `infra/platform` (IaC, manifests, gateway, CI/CD, alerts).
-3. Run an optional interactive stress-test of the draft Macro Discovery summary with [`the-grumpy-tech-lead`](../../the-grumpy-tech-lead/SKILL.md) (**Design Stress-Test** focus, Markdown — no numeric score, no code-line requirement) to catch hidden production, security, scale or rollback blind spots before locking decisions.
-4. With explicit authority, consolidate cross-project/strategic decisions into `04-architecture/` via `business-memory` (`consolidate`) and project-local ADRs via `project-memory`. Otherwise retain them in the phase record/session and mark persistence pending.
-5. Forward the resolved Technical Discovery summary (settled decisions, boundary contracts, exclusions, open tactical gaps and slice split) to [path selection](selection.md) and `scope-refinement` so settled macro decisions are **not** re-asked.
+4. Run an optional interactive stress-test of the draft Macro Discovery summary with [`the-grumpy-tech-lead`](../../the-grumpy-tech-lead/SKILL.md) (**Design Stress-Test** focus, Markdown — no numeric score, no code-line requirement) to catch hidden production, security, scale or rollback blind spots before locking decisions (`in_review → approved`).
+5. With explicit authority, consolidate approved durable cross-project decisions, shared contracts, bounded contexts and topology into `04-architecture/` via `business-memory` (`consolidate`) — marking the `00-project-status/architecture/<change-id>/ARCHITECTURE.md` attachment `consolidated` with links to canonical owners — and project-local ADRs into `docs/adr/` via `project-memory`. Otherwise retain pending consolidation status and mark persistence pending.
+6. Forward the resolved Technical Discovery summary (settled decisions, boundary contracts, exclusions, open tactical gaps and slice split) to [path selection](selection.md) and `scope-refinement` so settled macro decisions are **not** re-asked.
 
 Proceed when the affected projects, macro decisions, constraints, boundaries, slice split and verification approach are clear enough to select execution paths.

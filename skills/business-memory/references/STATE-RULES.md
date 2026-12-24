@@ -151,6 +151,16 @@ Use the example's `## INTERVIEW` table for integrated upstream changes. Legacy r
 - **Checkpointing rules:** `DELIVERY PROGRESS` is a checkpoint for independently verifiable slices, not a runtime ledger. Overall `validated`/`delivered` requires all required in-scope slices at that level or an explicit supported exclusion; never compute percentages without a meaningful denominator. For mixed slices, state the conservative aggregate and list exceptions. Update only on verified change/evidence. A `deferred` task never satisfies a dependency.
 - **Root status views:** `overview.md`, `roadmap.md`, `dependencies.md`, and `risks.md` are compact views of canonical records and priorities, never competing ledgers; link rather than copying full state, and report stale or partial coverage explicitly.
 
+## Architecture attachment lifecycle
+
+For linked initiatives needing macro/platform architecture discovery, `business-memory` owns the change-scoped working attachment at `00-project-status/architecture/<change-id>/ARCHITECTURE.md` (no `memory` JSON block; excluded from `.graph.json`). Neither `run-upstream` nor `run-downstream` writes this file directly.
+
+- **Status lifecycle:** `draft` → `in_review` → `approved` → `consolidated` (or `superseded`).
+- **Contents:** Origin `change:<id>` and reviewed revision, affected `project:*` IDs, `## Technical Interview` (`TD01`, `TD02`, … with `planned|asked|partial|answered|deferred|unknown|retired` — preserving retired IDs and reasons), Mermaid topology, options/trade-offs, boundary contracts, NFRs/observability/FinOps, rollout/rollback, slice split (`app` vs. `infra/platform`), and `observed` vs. `planned` notes once implemented.
+- **Link to the change:** Reference `00-project-status/architecture/<change-id>/ARCHITECTURE.md` from `## DOWNSTREAM PHASE SUMMARY` (under explicit `phase-summary` sync authority) without copying the full architecture or `TDxx` table into `changes/<id>.md`.
+- **Consolidation & archival:** Before archiving the owning change, promote durable approved decisions, shared contracts, bounded contexts and topology to living `04-architecture/` records (`consolidate`) and mark the attachment `consolidated` with links to those canonical owners. Keep the attachment path stable and read-only after archival (matching `00-project-status/pbb/<change-id>/`); reopen the owning change before revising it.
+- **Independent scope:** Without an owning `change:<id>`, no `00-project-status/architecture/` attachment is created in Business Memory.
+
 ## Downstream phase summary
 
 For `sync` with purpose `phase-summary`, require explicit authority to update the resolved, active change and verify the source change ID, reviewed revision, slice and affected projects against the supplied technical record. A grant can cover multiple phase summaries. If the record is archived, identity conflicts, the source cannot be verified, or the grant is missing, return `pending` with the reason. Do not reopen or create a change.

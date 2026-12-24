@@ -9,6 +9,7 @@ Record the slice ID, change ID and reviewed revision or independent scope refere
 ```markdown
 # Downstream: <slice-id>
 - Scope: <change ID and reviewed revision, selected PBIs or independent scope>
+- Architecture attachment: <00-project-status/architecture/<change-id>/ARCHITECTURE.md (status) via business-memory | local (below) | none (Quick Check clear)>
 - Projects: <resolved project identities and paths>
 
 | Phase | Status | Outcome and evidence | Next action |
@@ -18,6 +19,8 @@ Record the slice ID, change ID and reviewed revision or independent scope refere
 | 02 Execution | <status> | <returned TDD slices or tasks, changed artifacts, test evidence, Review & QA verdict, blockers> | <action> |
 | 03 Reconciliation | <status> | <acceptance result, memory, sync and deployment disposition> | <action> |
 ```
+
+When a `change:<id>` exists and `Full Macro Discovery` runs, store the macro summary and `## Technical Interview` exclusively in `00-project-status/architecture/<change-id>/ARCHITECTURE.md` through `business-memory` (see [architecture attachment lifecycle](../../business-memory/references/STATE-RULES.md#architecture-attachment-lifecycle)) and reference it above — never duplicate it locally. When no `change:<id>` exists (independent scope), record the macro summary and `## Technical Interview` directly in this local file (or in handback if read-only).
 
 Use `completed`, `in_progress`, `paused` or `blocked`. Omit unstarted phases. Reuse executor and Project Memory records as evidence. Keep project-specific architectural decisions in Project Memory, tactical design and scenarios in their specifications, and implementation evidence with the executor. A phase record describes what occurred and links to those sources.
 
@@ -42,4 +45,4 @@ Record the returned disposition and verified record reference in the phase outco
 
 ## Resume
 
-Resolve the saved technical record from the operator's reference or the verified change record. If the retrieval packet omits the phase summary, read that section only from the resolved change file. Revalidate the change, accepted scope, reviewed revision, project paths, current evidence, selected route and authority before resuming. Compare the reviewed scope and artifact revisions. A change file revision that differs only because a phase summary was saved does not invalidate the recorded scope. If an input changed materially, return affected work to the earliest affected phase. Preserve independent valid work. If prior route authorization cannot be verified, obtain a new choice before dispatch. A change summary is a locator and progress report, not an authorization or replacement for the technical record.
+Resolve the saved technical record from the operator's reference or the verified change record (`## DOWNSTREAM PHASE SUMMARY`, including under `00-project-status/changes/archived/<id>.md` when auditing an archived change). If the retrieval packet omits the phase summary, read that section only from the resolved change file. For linked `Full Macro Discovery`, also read the owning `00-project-status/architecture/<change-id>/ARCHITECTURE.md` attachment (including its `## Technical Interview` rows and status). Revalidate the change, accepted scope, reviewed revision, project paths, current evidence, selected path and authority before resuming. Compare the reviewed scope and artifact revisions. A change file revision that differs only because a phase summary was saved does not invalidate the recorded scope. If an input changed materially, return affected work to the earliest affected phase. Preserve independent valid work. If prior path authorization cannot be verified, obtain a new choice before dispatch. A change summary is a locator and progress report, not an authorization or replacement for the technical record.

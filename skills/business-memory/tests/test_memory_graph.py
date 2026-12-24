@@ -3367,5 +3367,31 @@ class UpstreamCheckpointTests(unittest.TestCase):
         payload = json.loads(proc.stdout)
         self.assertEqual([orphan], payload['orphan_prototypes'])
 
+    def test_architecture_attachment_is_non_canonical_and_rejects_memory_block(self):
+        self.checkout_domain()
+        arch = self.root / '00-project-status/architecture/chg-001/ARCHITECTURE.md'
+        arch.parent.mkdir(parents=True, exist_ok=True)
+        arch.write_text(
+            '# Architecture — chg-001\n\n- Origin change: change:chg-001\n- Status: draft\n\n'
+            '## Technical Interview\n| ID | Domain | Status | Question | Answer | Source |\n'
+            '| --- | --- | --- | --- | --- | --- |\n'
+            '| TD01 | edge | asked | Gateway timeout? | Pending | - |\n',
+            encoding='utf-8',
+        )
+        m.reconcile(self.root, write=True)
+        records, graphs, _ = m.scan_domain(self.root)
+        self.assertNotIn('00-project-status/architecture/chg-001/ARCHITECTURE.md',
+                         [r['path'] for r in records.values()])
+        self.assertNotIn('architecture/chg-001', json.dumps(graphs))
+
+        arch.write_text(
+            '# Invalid Arch\n\n```memory\n'
+            + json.dumps({'id': 'arch:chg-001', 'type': 'decision', 'scopes': ['checkout']})
+            + '\n```\n',
+            encoding='utf-8',
+        )
+        with self.assertRaisesRegex(ValueError, 'architecture attachments cannot own memory records'):
+            m.read_record(self.root, arch)
+
 
 if __name__ == '__main__': unittest.main()
