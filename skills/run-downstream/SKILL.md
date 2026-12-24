@@ -15,3 +15,5 @@ Load references at the step that uses them. Reuse unchanged guidance within the 
 Use the [participant messages](templates/participant-messages.md) for every transition and material decision. Report observed progress. Wait for the operator before expanding the authorized scope, destinations or execution policy.
 
 Apply [phase records](references/phase-records.md) before advancing, pausing or ending each phase and after each returned execution slice. Never use a cached path as authority. Use `local-memory` for separately authorized cache updates. Route authorized strategic architecture consolidation, change summaries and delivery sync through `business-memory`.
+
+On any recurring environment, configuration, setup, integration or shared tooling failure during phases `00`–`03` (e.g., local Python `.venv`, env vars, toolchain setup), invoke [troubleshooting](../troubleshooting/SKILL.md) in **interactive mode** as a cross-cutting aid (lookup first; record reusable diagnostics only when they pass its admission gates and with write authority). Keep this non-blocking: never alter phase status, approval gates or delivery state based on troubleshooting persistence.
