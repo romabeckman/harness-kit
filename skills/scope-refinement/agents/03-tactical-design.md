@@ -61,8 +61,9 @@ read all `related_docs.must_read`, evaluate applicable
 
 Then load accumulated domain context:
 ```
-READ docs/specs/${domain}/001-problem-space.md  → Event Storming, Ubiquitous Language
-READ docs/specs/${domain}/002-context-map.md    → Bounded Contexts, integration patterns
+READ docs/specs/${domain}/001-problem-space.md  → Event Storming, Ubiquitous Language (when present)
+READ docs/specs/${domain}/002-context-map.md    → Bounded Contexts, integration patterns (when present)
+IF 001/002 were skipped (003/004-only run): rely on ${refinedScope}, ${refinementAnswers} and supplied ${orientation} / ARCHITECTURE.md context
 ```
 
 > CRITICAL: Do NOT force DDD architecture. Follow each project's docs/adr/ARCHITECTURE.md.

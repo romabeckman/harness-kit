@@ -1,4 +1,4 @@
-# Execution: development and review
+# Execution: pre-dev spec, development and review
 
 ## 02 Dispatch
 
@@ -8,9 +8,9 @@ Pass each executor the reviewed scope, project roots, domain, per-project stack 
 
 | Path / slice | Required inputs and execution |
 |---|---|
-| Refined (`app`) | Require the verified [Analysis refinement handback](phase-records.md#analysis-handback). Reuse its same-scope `001`–`004` specs, Technical Discovery boundary contracts, task IDs and scenarios, then invoke [interactive TDD](../../tdd-orchestrator/references/INTERACTIVE.md). If the handback is missing, stale or conflicted, return affected work to Analysis before dispatch. |
-| Direct (`app`) | Fast-path for simple, isolated scope where Quick Check cleared macro triggers, tactical design is settled and verification is clear. Invoke [interactive TDD](../../tdd-orchestrator/references/INTERACTIVE.md) with the reviewed requirement and verification method. |
-| Infra / Platform (`infra/platform`) | Require the verified [Technical Discovery](architecture.md#013-technical-discovery-mandatory-proportional) summary (topology, security/IAM, NFRs, rollout/rollback). Delegate to `developer-devops` for IaC, manifests, Gateway/Ingress, CI/CD or observability changes; verify with dry-run/plan/policy checks, smoke tests and rollback readiness instead of domain TDD. |
+| Refined (`app`) | **Step 1 — Pre-dev specification:** run [`scope-refinement`](../../scope-refinement/SKILL.md) in **interactive mode** for **the `app` projects of this slice only** (never `infra/platform`). When `Technical Discovery` / `ARCHITECTURE.md` already covers macro context, **request `003`/`004` only (skip Phases 1–2)** plus applicable `frontend-ux-traceability.md`. Save under `<stateRoot>/docs/specs/${domain}/` (entry workspace root, never inside Business Memory), passing the resolved Technical Discovery summary (do not re-ask settled items) and any `business-memory` context (`vision_guardrails`, `upstream_rules`, `ux_baseline`, `change:<id>`, `pbb:<id>:PBIxx`). Reuse a matching verified set on resume. **Step 2 — Verify & develop:** verify `003`/`004` (and UX traceability when frontend is in scope) against boundary contracts and acceptance criteria, then invoke [interactive TDD](../../tdd-orchestrator/references/INTERACTIVE.md) per `app` project. Hold TDD if a required spec artifact or decision is missing or conflicted. |
+| Direct (`app`) | Fast-path for simple, isolated scope where Quick Check cleared macro triggers, tactical design is settled and verification is clear. Skip `scope-refinement` and invoke [interactive TDD](../../tdd-orchestrator/references/INTERACTIVE.md) per `app` project with the reviewed requirement and verification method. |
+| Infra / Platform (`infra/platform`) | Require the verified [Technical Discovery](architecture.md#013-technical-discovery-mandatory-proportional) summary (topology, security/IAM, NFRs, rollout/rollback). Skip `scope-refinement`; delegate to `developer-devops` for IaC, manifests, Gateway/Ingress, CI/CD or observability changes; verify with dry-run/plan/policy checks, smoke tests and rollback readiness instead of domain TDD. |
 
 Follow [TDD completion](../../tdd-orchestrator/SKILL.md) for `app` paths and observed verification evidence for `infra/platform` slices, then apply [Review & QA](#review-and-qa). Deployment requires its own authority. On changed prerequisites or a requested path switch, return to [selection](selection.md).
 

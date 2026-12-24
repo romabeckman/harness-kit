@@ -172,7 +172,9 @@ After `${refinedScope}` and `${refinementAnswers}` are resolved:
 
 ---
 
-<phase id="1" name="Strategic Design — Problem Space">
+<phase id="1" name="Strategic Design — Problem Space (optional when 003/004 only requested)">
+
+> **Optional skip:** By default, Phases 1–4 all run. If the caller explicitly requests **`003`/`004` only** (e.g., `run-downstream` after `Technical Discovery` / `ARCHITECTURE.md`), skip Phases 1 and 2 and proceed directly to Phase 3 using `${refinedScope}` and supplied architecture context.
 
 **Invoke skill:** `scope-refinement/agents/01-problem-space`
 
@@ -185,9 +187,9 @@ output: docs/specs/${domain}/001-problem-space.md
 
 ---
 
-<phase id="2" name="Context Map">
+<phase id="2" name="Context Map (optional when 003/004 only requested)">
 
-Invoke only after Phase 1 completes because `001-problem-space.md` is this phase's domain-language source of truth.
+> **Optional skip:** Skip alongside Phase 1 when the caller requests `003`/`004` only. Otherwise invoke only after Phase 1 completes because `001-problem-space.md` is this phase's domain-language source of truth.
 
 **Invoke skill:** `scope-refinement/agents/02-context-map`
 
@@ -254,7 +256,7 @@ output: one document PER project in ${projectPaths}
 AUTONOMOUS  → print: "[SUCCESS] Scope Refinement complete for domain ${domain}. All spec documents generated."
               yield execution back to autonomous-orchestrator
 
-INTERACTIVE → present markdown table of all 4 generated artifacts
+INTERACTIVE → present markdown table of all generated artifacts (001–004, or 003–004 when 001/002 were skipped)
               suggest starting the implementation flow
 ```
 

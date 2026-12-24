@@ -14,14 +14,17 @@ flowchart TD
     H -->|Incomplete upstream| J{"Operator decision"}
     J -->|Accept risks and authorize scope| A
     J -->|Return to upstream| P["End downstream and show upstream invocation"]
-    G -->|Yes| A["Resolve architecture gaps"]
-    A --> L["Compare risks and token cost"]
-    L --> S{"Operator choice"}
-    S -->|Refined default| R["Interactive scope-refinement"]
-    R --> D["Interactive TDD"]
-    S -->|Direct fast-path| D
-    D --> Q["Review & QA (mandatory for complex/critical)"]
-    Q --> E["Reconcile delivery evidence"]
+    G -->|Yes| A["01 Analysis: Technical Discovery (Quick Check / Focus / Level 2)"]
+    A --> AG["Exit Gate: ARCHITECTURE.md approved (via business-memory) or local"]
+    AG --> L["Recommend path (app vs. infra/platform)"]
+    L --> S{"02 Execution: Operator choice"}
+    S -->|Infra / Platform| V["developer-devops (plan/smoke/rollback)"]
+    S -->|Refined app| R["Pre-dev scope-refinement (003/004 + UX)"]
+    R --> D["Interactive TDD per project"]
+    S -->|Direct app fast-path| D
+    V --> Q["Review & QA (mandatory for complex/critical/infra)"]
+    D --> Q
+    Q --> E["03 Reconciliation (04-architecture/ & docs/adr/)"]
 ```
 
 ## 2. Upstream Orchestration (`run-upstream`)

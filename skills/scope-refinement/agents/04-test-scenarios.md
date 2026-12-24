@@ -53,12 +53,13 @@ read all `related_docs.must_read`, evaluate applicable
 
 Then load accumulated domain context:
 ```
-READ docs/specs/${domain}/001-problem-space.md       → Ubiquitous Language
-READ docs/specs/${domain}/002-context-map.md         → integration boundaries
+READ docs/specs/${domain}/001-problem-space.md       → Ubiquitous Language (when present)
+READ docs/specs/${domain}/002-context-map.md         → integration boundaries (when present)
 READ docs/specs/${domain}/003-*-tactical-design.md   → source of truth for all scenarios
      (load the file corresponding to each project being analyzed)
      → treat its Refinement Questions and Answers as requirements for that project
 ```
+*(If `001`/`002` were skipped in a `003`/`004`-only run, rely on `003-*-tactical-design.md`, `${refinedScope}` and supplied `${orientation}` / `ARCHITECTURE.md` context.)*
 
 Confirmed refinement answers are traceable requirements. Deferred or unknown answers must not become invented expected behavior.
 

@@ -6,11 +6,11 @@ Base the comparison on the completed [Technical Discovery](architecture.md#013-t
 
 First exclude paths that cannot meet mandatory requirements. Hold the affected scope for unresolved business, security or structural decisions. Verify the [execution inputs](execution.md).
 - For **`infra/platform` slices** (IaC, GKE/Kubernetes, Gateway API, IAM, CI/CD, observability), assign `developer-devops` verification execution (skip `scope-refinement` DDD modeling when no domain logic lives in the slice).
-- For **`app` slices**, `Direct` is eligible ONLY when Technical Discovery's Quick Check cleared macro triggers (or resolved them completely), tactical design is settled and verification is clear with no open integration or modeling gaps. Refinement (`Refined`) supplies missing DDD specs and tasks interactively.
+- For **`app` slices**, `Direct` is eligible ONLY when Technical Discovery's Quick Check cleared macro triggers (or resolved them completely), tactical design is settled and verification is clear with no open integration or modeling gaps. Refinement (`Refined`) supplies tactical design (`003`), test scenarios (`004`) and applicable frontend UX traceability interactively, reusing `ARCHITECTURE.md` / Technical Discovery instead of redoing macro discovery.
 
 Apply the first matching recommendation among eligible `app` paths:
 
-1. **Refined (default)** for complex, multi-project (`frontend`, `bff`, `backend`), contract-changing, high-regression-risk or tactically ambiguous work needing interactive `scope-refinement` (`001`–`004`), ordered tasks or missing test scenarios.
+1. **Refined (default)** for complex, multi-project (`frontend`, `bff`, `backend`), contract-changing, high-regression-risk, frontend-with-prototype or tactically ambiguous work needing interactive `scope-refinement` (`003` tactical design, `004` test scenarios and `frontend-ux-traceability.md`), ordered tasks or missing test scenarios.
 2. **Direct (fast-path)** for simple, localized, well-understood behavior with no unresolved macro triggers, settled tactical design and a known verification method where skipping `scope-refinement` saves tokens without adding risk (e.g., an isolated bug or small function).
 
 If `Direct` lacks prerequisites, recommend `Refined`. If evidence cannot distinguish viable paths, request the smallest missing fact. If neither qualifies, report each blocker and the recovery action. Never recommend an unavailable path.
@@ -32,7 +32,7 @@ Present both paths (`Refined` and `Direct`) before a new execution decision. A r
 
 | Situation | Action |
 |---|---|
-| Analysis only | Leave selection open unless explicitly supplied. Follow the [analysis handback](phase-records.md#analysis-handback) to prepare any authorized refinement and close without implementation. |
+| Analysis only | Leave selection open unless explicitly supplied. Follow the [analysis handback](phase-records.md#analysis-handback) to close `01 Analysis` once the Technical Discovery Exit Gate passes, without entering `02 Execution`. |
 | Operator names a path | Honor any eligible choice, including a non-recommended option. Explain its risk without asking again. If unavailable, explain the blocker and wait for a viable choice or repair. |
 | Resume of the same verified work without a requested change | Reuse the eligible recorded choice and summarize it. Reassess changed facts before reuse. |
 | Interactive default | Ask for one path by number or name and STOP. Resolve ambiguous replies before dispatch. |

@@ -76,4 +76,14 @@ ALWAYS run Level 1 before path selection. Run Level 2 ONLY when at least one tri
 5. With explicit authority, consolidate approved durable cross-project decisions, shared contracts, bounded contexts and topology into `04-architecture/` via `business-memory` (`consolidate`) — marking the `00-project-status/architecture/<change-id>/ARCHITECTURE.md` attachment `consolidated` with links to canonical owners — and project-local ADRs into `docs/adr/` via `project-memory`. Otherwise retain pending consolidation status and mark persistence pending.
 6. Forward the resolved Technical Discovery summary (settled decisions, boundary contracts, exclusions, open tactical gaps and slice split) to [path selection](selection.md) and `scope-refinement` so settled macro decisions are **not** re-asked.
 
+### Technical Discovery Exit Gate
+
+Before marking the discovery ready for handoff (`Status: approved` in `ARCHITECTURE.md` or local phase record) and advancing:
+
+- [ ] No `TDxx` row remains in `asked` or `partial` (only `answered`, `deferred`, `unknown` or `retired`).
+- [ ] Chosen focus (`Architecture & Platform`, `App & Integrations` or `Both`) is honoured; deferred infra/platform assumptions are explicit.
+- [ ] Applicable deliverables are complete (topology, options/trade-offs, boundary contracts, NFRs/FinOps, rollout/rollback, `app` vs. `infra/platform` split).
+- [ ] Human approval is recorded (`approved`; `consolidated` once durable decisions are promoted into `04-architecture/` via `business-memory`).
+- [ ] Explicit handback states approved decisions, accepted gaps and the resume invocation if stopping before execution.
+
 Proceed when the affected projects, macro decisions, constraints, boundaries, slice split and verification approach are clear enough to select execution paths.
