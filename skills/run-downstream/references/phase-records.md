@@ -17,7 +17,7 @@ Record the slice ID, change ID and reviewed revision or independent scope refere
 | --- | --- | --- | --- |
 | 00 Preparation | <status> | <handoff, workspace, suggested/active Git branch per repo and authority checks; gaps> | <action> |
 | 01 Analysis | <status> | <Technical Discovery (`Quick Check` or `Full Macro`), Exit Gate status, `ARCHITECTURE.md` link, architecture decisions, slice split (`app` vs. `infra/platform`), NFRs and recommended/selected path; gaps> | <action> |
-| 02 Execution | <status> | <pre-dev `scope-refinement` (`003`/`004`/UX, if `Refined`), returned TDD or `developer-devops` slices, changed artifacts, test/smoke evidence, Review & QA verdict, blockers> | <action> |
+| 02 Execution | <status> | <pre-dev `scope-refinement` (`003`/`004`/UX, if `Refined`), returned TDD (`Steps 1–6`, `project-dreaming` + `project-memory` + `dream-evaluator` receipts) or `developer-devops` slices, changed artifacts, test/smoke evidence, Review & QA verdict (including re-verification after fixes), `phase-summary` sync receipt, blockers> | <action> |
 | 03 Testing | <status> | <`TEST-PLAN.md` locator/status, Stage A approval, Stage B sub-agent surfaces executed (API/UI/CLI/smoke), pass/fail/blocked counts, evidence, bugs/re-tests, unverified limitations, accepted risks> | <action> |
 | 04 Reconciliation | <status> | <acceptance result, memory, sync and deployment disposition> | <action> |
 ```

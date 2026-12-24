@@ -7,7 +7,7 @@ Use Python 3.11+ and run `python <local-memory>/scripts/local_memory.py <operati
 | `resolve` | Entry root | Read a local pointer or the Business Memory project mappings. A pointer can be returned before the caller authorizes access to its destination. |
 | `check` | Entry root | From a workspace entry root, verify `[business-memory].path` and Business Memory orientation. From a service project, verify orientation and the reverse mapping. From Business Memory, inspect the local map. Validate each selected checkout separately before use. |
 | `setup` | Entry root, optional `--business-root <root>` | Initialize the ignored cache, preserving saved preferences. When `--business-root` is supplied, require a direct child Business Memory root and set `[business-memory].path` in the entry-root cache. |
-| `link` | Project root, `--business-root <root> --project-id project:<id> [--entry-root <workspace>]` | Save both local cache directions; a canonical Business Memory project record is optional and is never created by this operation. If no record exists, use a user-confirmed project ID. Pass `--entry-root` to validate the workspace map and save the reverse project path in that workspace's `.local-memory.toml`. The project root may be the workspace entry root when Business Memory is its direct child. A project root nested inside Business Memory is invalid. Use `--replace` after confirming a moved checkout or a moved Business Memory whose old location is absent. Resolve other project-side conflicts before linking. |
+| `link` | Project root, `--business-root <root> --project-id project:<id> [--entry-root <workspace>]` | Save both local cache directions; a canonical Business Memory project record is optional and is never created by this operation. If no record exists, use a user-confirmed project ID. Pass `--entry-root` to validate the workspace map and save the reverse project path in that workspace's `.local-memory.toml`. Using the workspace entry root itself as the project root (`path = "."`) is an exception only for an existing single-root repository where Business Memory is its direct child and the operator confirmed that layout — never the default for a greenfield workspace alongside `business-memory/`. A project root nested inside Business Memory is invalid. Use `--replace` after confirming a moved checkout or a moved Business Memory whose old location is absent. Resolve other project-side conflicts before linking. |
 
 Pass the actual checkout as the positional project root. Pass the common parent as `--entry-root`. Do not substitute the common parent for a project checkout merely because the user started the coding agent there.
 
@@ -30,7 +30,7 @@ path = "memory"
 
 Resolve `path` relative to the entry root. Business Memory setup writes this mapping in the directory where the user starts Codex, Copilot, or Claude. The Business Memory directory is a direct child of that root. Keep the cache and its Git ignore rule in the entry root, never in the Business Memory directory for this layout.
 
-When the entry root is also the project root being linked, keep both directions in this same file:
+When an existing single-root repository is also the entry root being linked (confirmed exception), keep both directions in this same file:
 
 ```toml
 [business-memory]
