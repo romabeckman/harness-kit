@@ -49,16 +49,10 @@ Run **runtime acceptance testing** in two explicit stages — **Stage A: Test Pl
 
 | Outcome | Status | Action |
 | --- | --- | --- |
-| All approved scenarios `PASS` (or explicitly `SKIPPED`) with evidence | **PASS / `completed`** | Advance to [04 Reconciliation](execution.md#reconciliation). |
+| All approved scenarios `PASS` (or explicitly `SKIPPED`) with evidence | **PASS / `completed`** | Apply [Closing `03 Testing`](#closing-03-testing-explicit-gate) (transversal closeout, consolidation prompt and transition to `04 Reconciliation`). |
 | Environment, server, network, browser or permission blocked execution | **Limited / Pending** | State **exactly** what ran vs. what could not run and why. Ask operator: unblock and retry, leave `pending`, or proceed with explicit waiver (`Waived (reason)`). |
 | Bug or unexpected behavior found | **BUG / FAIL** | Explain `TCxx`, target, steps/request, expected vs. observed evidence and impact. Ask operator: **(a) fix now via `tdd-orchestrator` (write a failing test reproducing the bug first!) or `developer-devops`, then re-test affected `TCxx`** *(recommended)*, **(b) fix manually and signal to re-test**, or **(c) explicitly accept the disclosed risk and proceed to `04 Reconciliation`** (logged as `Proceeded with accepted risk` in `TEST-PLAN.md`, the phase record and `docs/product/DECISIONS.md` — never `PASS`). |
 
 ## Closing `03 Testing` (explicit gate)
 
-Before closing `03 Testing` and entering `04 Reconciliation`, save the phase record (and request `phase-summary` sync via `business-memory` when linked and authorized) and ask the operator **one explicit closing confirmation**:
-
-1. **Close `03 Testing`** (`TEST-PLAN.md: completed` — keeping `## Run history`, limitations and any accepted risks intact).
-2. **Consolidate now?** When `change:<id>` is linked, ask whether to authorize **`business-memory consolidate`** to promote validated durable (`PASS`) scenarios *in place* into living **`03-product/testing/<scope>.md`** (`Active` / `Superseded`) now, or leave consolidation **`pending`** for `04 Reconciliation` / before archival.
-3. **Next phase?** Ask whether to **start `04 Reconciliation` now** or **stop here** so another person/session can resume later.
-
-WAIT for the operator's answer before calling `consolidate` or advancing to `04 Reconciliation`.
+Mark `TEST-PLAN.md: completed` (preserving `## Run history`, limitations and any accepted risks), then apply [Transversal Phase Closeout](closeout.md) for **`03 Testing`** (save phase record, sync `phase-summary` if authorized, ask about `business-memory consolidate` of validated `PASS` scenarios into `03-product/testing/<scope>.md`, and ask whether to start `04 Reconciliation` now or pause for another person/session).

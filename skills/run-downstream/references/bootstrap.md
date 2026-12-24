@@ -10,6 +10,11 @@
 
 1. Match relevant federation IDs to authorized checkouts and repository evidence. Ask for missing paths or a common authorized directory. Apply [development workspace](development-workspace.md) before writes or delegation. For a new project defer linking until its authorized directory exists. Revalidate and complete the link when it becomes available.
 2. For linked projects verify existing pairs with `local-memory` `check` from each project. For a missing or incomplete pair, show the project ID and both roots. During interactive setup ask once about saving unless already decided. With setup authority run [`link` and then `check`](../../local-memory/references/cache.md) before evaluating readiness, even for pending handoffs. Confirm the returned ID, business root and reverse path. In read-only mode or without persistence authority use verified session paths only. Report failed or partial writes and preserve valid pairs. Never infer development authority from setup.
+3. For each authorized software repository in `${projectPaths}` with `.git` (read-only inspection — **never** on the Business Memory tree), check the current branch and working tree status.
+   - If already on a dedicated branch for this work (e.g., on `resume`), reuse it and note its name.
+   - If on a protected branch (`main`, `master`, `develop`), **suggest creating a dedicated branch** (e.g., `feat/<change-or-slice-id>`, `fix/<slice-id>`, `chore/<slice-id>`) and ask the operator before switching or creating anything.
+   - If the working tree has unrelated uncommitted changes, report them and ask how to proceed (never discard or overwrite user changes).
+   - Commit and push are out of scope for `run-downstream`; handle publication separately when ready.
 
 ## 00.3 Upstream handoff intake
 
@@ -27,4 +32,11 @@ For a verified upstream origin with an incomplete handoff, identify the missing 
 | Accept the stated risks and authorize development of an explicit scope | Record the decision, scope, gaps, accepted risks, source `change-id` and available revision in the authorized technical record or session. Preserve verified upstream artifacts as evidence. Proceed to Analysis as independent scope with links to its origin. Preserve the upstream checkpoint and retain delivery evidence in the downstream record. |
 | Return to upstream | End downstream preparation and show the explicit `run-upstream` invocation with the verified `change-id` and outstanding items. |
 
-Ask for one choice and STOP while the decision is pending. In autonomous mode, return `BLOCKED` with both options if explicit authorization for the identified scope and risks is missing. Reuse a recorded decision only while the scope, evidence and accepted risks still apply. General development requests and delegated route selection cannot supply this decision. Acceptance covers residual risks only. Resolve mandatory prerequisites before dispatch and enforce existing scope restrictions, route selection and executor gates.
+Ask for one choice and STOP while the decision is pending. Reuse a recorded decision only while the scope, evidence and accepted risks still apply. General development requests cannot supply this decision. Acceptance covers residual risks only. Resolve mandatory prerequisites before dispatch and enforce existing scope restrictions, path selection and executor gates.
+
+### Blocker recovery routing
+
+Preserve all verified work on any blocker (never infer a reset). Route recovery by owner:
+- **Workspace destination / local link issues:** point to a software root outside Business Memory and revalidate with `workspace.py` / `local-memory` (`link` + `check`).
+- **Handoff / business scope gaps:** resolve in `run-upstream` (`change:<id>`) or apply [Incomplete upstream decision](#incomplete-upstream-decision).
+- **Index, fingerprint, archived change, or attachment errors (`memory` block in attachment):** resolve through `business-memory` (reload/reconcile, explicitly reopen archived changes, or remove invalid `memory` blocks from `pbb/` / `architecture/` / `testing/`).

@@ -32,7 +32,7 @@ Work per authorized project and affected component. Reuse verified context from 
 Consider only applicable choices. Check architecture pattern, dependencies, storage, communication, security, performance, observability, infrastructure, UI state and design system, test framework and verification commands where they change implementation or risk.
 
 - Reopen a settled decision only for changed scope, new material evidence or conflict. For unresolved business behavior, priority or UX approval, apply [workflow boundaries](../../shared/workflow-boundaries.md). Preserve independent work.
-- Resolve structural choices needed by every viable executor before selection. Ask one high-impact question at a time using [architecture decisions](../templates/architecture-decisions.md). In unattended mode use only granted decision authority. Return `BLOCKED` with missing evidence or decision when authority is insufficient.
+- Resolve structural choices needed by every viable executor before selection. Ask one high-impact question at a time using [architecture decisions](../templates/architecture-decisions.md). Hold affected work when required evidence or operator approval is missing.
 - Leave tactical decomposition, aggregates, adapters, detailed transaction design, ordered tasks and scenario generation to refinement where needed. If any such gap requires refinement, exclude Direct. Do not generate 001–004 here.
 - With approval and write authority, use [project-memory](../../project-memory/SKILL.md) for new or changed project decisions and test policy. Preserve planned versus observed status. Verify the returned ADR and index references. Otherwise keep decisions in session context and report outstanding persistence. Never create another architecture store.
 

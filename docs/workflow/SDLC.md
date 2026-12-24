@@ -198,7 +198,7 @@ Each phase follows a symmetric **Definition of Ready → Execution → Closing H
 
 - **Sovereign Risk Acceptance:** The human may always override a blocking Review or Testing finding after seeing its exact location, trigger, impact and suggested fix. The workflow records it explicitly as **`Proceeded with accepted risk`** (never disguised as `PASS`).
 - **No Silent Loops:** Finding defects or gaps returns control to the human with targeted options instead of entering unattended rework loops.
-- **Cross-Session Handoffs:** Every closing handoff saves state so a different role or person (product, architect, developer, QA) can resume in a new session without repeating settled decisions.
+- **Cross-Session Handoffs & Transversal Closeout:** Every phase (`01`, `02`, `03`) closes with a shared reconciliation checklist (`closeout.md`) that saves the phase record, syncs `business-memory` (`phase-summary` / authorized `consolidate`) and asks whether to proceed or pause so a different role or person can resume in a new session without repeating settled decisions. In `00 Preparation`, `run-downstream` suggests a dedicated Git branch when a software repo is on a protected branch; Git commit and push remain outside the workflow for now.
 
 ### Control, Recovery & Safety Properties
 

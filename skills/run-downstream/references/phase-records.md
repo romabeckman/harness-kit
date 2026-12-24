@@ -15,7 +15,7 @@ Record the slice ID, change ID and reviewed revision or independent scope refere
 
 | Phase | Status | Outcome and evidence | Next action |
 | --- | --- | --- | --- |
-| 00 Preparation | <status> | <handoff, workspace and authority checks; gaps> | <action> |
+| 00 Preparation | <status> | <handoff, workspace, suggested/active Git branch per repo and authority checks; gaps> | <action> |
 | 01 Analysis | <status> | <Technical Discovery (`Quick Check` or `Full Macro`), Exit Gate status, `ARCHITECTURE.md` link, architecture decisions, slice split (`app` vs. `infra/platform`), NFRs and recommended/selected path; gaps> | <action> |
 | 02 Execution | <status> | <pre-dev `scope-refinement` (`003`/`004`/UX, if `Refined`), returned TDD or `developer-devops` slices, changed artifacts, test/smoke evidence, Review & QA verdict, blockers> | <action> |
 | 03 Testing | <status> | <`TEST-PLAN.md` locator/status, Stage A approval, Stage B sub-agent surfaces executed (API/UI/CLI/smoke), pass/fail/blocked counts, evidence, bugs/re-tests, unverified limitations, accepted risks> | <action> |
@@ -41,11 +41,7 @@ Record the returned disposition and verified record reference in the phase outco
 ## Analysis handback
 
 1. Close `01 Analysis` once the [Technical Discovery Exit Gate](architecture.md#technical-discovery-exit-gate) passes (`ARCHITECTURE.md: approved` when linked, or local summary when independent). Record applicable architecture decisions, boundary contracts, NFRs, slice split (`app` vs. `infra/platform`), unanswered questions and the [path decision line](../templates/execution-selection.md). Keep a recommendation distinct from an authorized choice.
-2. Save the phase record (and request `phase-summary` sync via `business-memory` when linked and authorized). Report its path, Technical Discovery status, `ARCHITECTURE.md` locator (if linked), `infra/platform` slices (if any), recommended or selected path (`Refined` vs. `Direct`), blockers and next invocation.
-3. Ask the operator **one explicit closing confirmation** (unless the request explicitly ended at analysis only or lacks implementation authority — in which case stop here with `01 Analysis: completed` and `ARCHITECTURE.md: approved` / `consolidated`):
-   - **Consolidate now?** When `change:<id>` is linked and macro decisions are approved, ask whether to authorize **`business-memory consolidate`** into `04-architecture/` now (marked approved/planned, not observed) or leave consolidation **`pending`**.
-   - **Next phase?** Ask whether to **start `02 Execution` now** or **stop here** so another person/session can resume directly at `02 Execution` (pre-dev `scope-refinement` if `Refined`, then `tdd-orchestrator` / `developer-devops`).
-4. WAIT for the operator's answer before calling `consolidate` or entering [02 Execution](execution.md#02-dispatch).
+2. Apply [Transversal Phase Closeout](closeout.md) for **`01 Analysis`** (save phase record, sync `phase-summary` if authorized, ask about `business-memory consolidate` into `04-architecture/`, and ask whether to start [02 Execution](execution.md#02-dispatch) now or pause — unless the request ended at analysis only or lacks implementation authority).
 
 ## Resume
 
