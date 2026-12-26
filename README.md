@@ -120,7 +120,9 @@ Project Dreaming turns evidence from completed deliveries into falsifiable test-
 
 ## 📦 Installation & Quick Commands
 
-HarnessKit is distributed as a plugin compatible with major AI developer ecosystems:
+### Plugin prerequisites
+
+Sign in to your coding CLI and install the plugin using the commands below. Skills such as `memory-setup` and `business-memory` require **Python 3.11+** in the agent's shell. Check with `python --version` or `python3 --version`. Install Git for repository workflows. To use `hrns`, see the [SDK prerequisites](sdk/README.md#prerequisites).
 
 ### Claude Code
 ```bash
@@ -155,9 +157,10 @@ Use `hrns run` to execute the sovereign downstream loop from CI/CD or a terminal
 ```bash
 git clone https://github.com/romabeckman/harness-kit.git
 cd harness-kit/sdk
-npm install
+npm ci
 npm run build
 npm install -g .
+hrns version
 ```
 
 Run from any project repository:
