@@ -152,3 +152,84 @@ class Publication(unittest.TestCase):
     def test_duplicate_projection_fields_rejected(self):
         self.src.write_text('{"title":"lost",' + json.dumps(self.doc)[1:])
         self.call("write", self.src, self.work, blocked=True)
+
+    def test_scaffold_from_initiative_retrieve_produces_valid_pbb(self):
+        retrieved = {
+            "status": "COMPLETED",
+            "change_id": "change:chg-002",
+            "revision": 30,
+            "history": [{
+                "revision": 30,
+                "delta": {
+                    "status": "COMPLETED",
+                    "evidence": [{"locator": "00-project-status/changes/chg-002.md#interview"}],
+                },
+            }],
+            "records": [
+                {
+                    "id": "product:book-catalog", "kind": "product", "authority": "human-validated decision", "refs": [],
+                    "content": {
+                        "name": "Catálogo de livros", "intent": "Manter livros vinculados a autores.",
+                        "scope": "CRUD e consultas de livros.", "boundaries": "Detalhes técnicos no downstream.",
+                        "as_is": "Apenas autores.", "to_be": "CMS mantém livros e autores.",
+                        "constraints": "ISBN único entre ativos.", "depth": "Regras aprovadas.",
+                    },
+                },
+                {
+                    "id": "persona:cms", "kind": "persona", "authority": "human", "refs": [],
+                    "content": {
+                        "role": "CMS", "responsibilities": "Enviar e consultar livros.", "authority": "Sistema integrador",
+                        "current_activity": "Mantém autores.", "difficulty": "Sem API de livros.",
+                        "desired_activity": "Manter e consultar livros pela API.",
+                    },
+                },
+                {
+                    "id": "functionality:book-01", "kind": "functionality", "authority": "human",
+                    "refs": ["persona:cms"],
+                    "content": {"action": "Cadastrar e consultar livros", "benefits": "Disponibilizar catálogo.", "basis": "Q01"},
+                },
+                {
+                    "id": "pbi:book-01", "kind": "pbi", "authority": "human",
+                    "refs": ["functionality:book-01", "persona:cms", "decision:unique-isbn"],
+                    "content": {
+                        "description": "Cadastrar livros com ISBN único.", "outcome": "Livro salvo e consultável.",
+                        "benefit": "Disponibilizar catálogo.", "journey_step": 1, "dependencies": [],
+                        "acceptance": ["ISBN único entre ativos."], "readiness": "ready_for_refinement",
+                        "origin": "Q01", "next_action": "Seguir para downstream.",
+                    },
+                },
+                {
+                    "id": "pbi:book-01", "kind": "priority", "authority": "human", "refs": [],
+                    "content": {"rank": 1, "status": "confirmed", "reason": "Base do catálogo."},
+                },
+                {
+                    "id": "decision:unique-isbn", "kind": "decision", "authority": "human", "refs": ["pbi:book-01"],
+                    "content": {"answer": "sim", "rule": "ISBN único entre livros ativos."},
+                },
+                {
+                    "id": "decision:accept-design", "kind": "decision", "authority": "human", "refs": [],
+                    "content": {"accepted_phase": "04", "answer": "aprovado"},
+                },
+            ],
+        }
+        ret_path = self.root / "retrieved.json"
+        out_path = self.root / "scaffold.json"
+        ret_path.write_text(json.dumps(retrieved), encoding="utf8")
+
+        res = self.call("scaffold", ret_path, out_path)
+        self.assertEqual(str(out_path), res["entry"])
+        self.assertTrue(out_path.is_file())
+        # Scaffolded projection must compile directly into a valid PBB-Contract: 2 package.
+        self.call("write", out_path, self.work)
+        self.call("check", self.work)
+        pbb_text = (self.work / "PBB.md").read_text(encoding="utf8")
+        self.assertIn("Catálogo de livros", pbb_text)
+        self.assertIn("### Q01 —", pbb_text)
+        self.assertIn("Decision refs: [Q01]", pbb_text)
+        self.assertIn("| PBI01 | FN01 | PE01 | null | null | Q01 |", pbb_text)
+        self.assertNotIn("accept-design", pbb_text)
+
+        # Missing product record blocks scaffold cleanly.
+        retrieved["records"] = [r for r in retrieved["records"] if r["kind"] != "product"]
+        ret_path.write_text(json.dumps(retrieved), encoding="utf8")
+        self.call("scaffold", ret_path, self.root / "missing_product.json", blocked=True)

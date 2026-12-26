@@ -1757,6 +1757,82 @@ class UpstreamCheckpointTests(unittest.TestCase):
         delta['evidence'] = [dict(locator='meeting:review-1', affected_ids=['accept-01'])]
         im.publish(*args, draft, delta, token)
 
+    def test_phase_completion_blocks_unpromoted_partial_decisions(self):
+        import initiative_memory as im
+        self.checkout_domain()
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block(phases={'Discovery': 'awaiting_review'}))
+        args = self.root, 'change:chg-001'
+        token = im.retrieve(*args)['fingerprint']
+        blocked_draft = change.read_text(encoding='utf8').replace('revision: 7', 'revision: 8')
+        partial_decision = dict(id='decision:book-fields', kind='decision', authority='human', refs=[],
+                                content=dict(answer='title and ISBN'))
+        blocked_delta = dict(phase='01', status='BLOCKED', changes=[partial_decision],
+                             evidence=[dict(locator='scope:chg-001#q01', affected_ids=['decision:book-fields'])],
+                             artifacts=[], affected_ids=['change:chg-001'], gaps=['Review'],
+                             question='Approve discovery?', next_action='Await approval')
+        res = im.publish(*args, blocked_draft, blocked_delta, token)
+
+        complete_draft = change.read_text(encoding='utf8').replace('revision: 8', 'revision: 9')
+        complete_draft = complete_draft.replace('Discovery | awaiting_review', 'Discovery | completed')
+        accept = dict(id='decision:accept-01', kind='decision', authority='human', refs=[],
+                      content=dict(answer='Approved', accepted_phase='01'))
+        complete_delta = dict(phase='01', status='COMPLETED', changes=[accept],
+                              evidence=[dict(locator='scope:chg-001#accept-01', affected_ids=['decision:accept-01'])],
+                              artifacts=[], affected_ids=['change:chg-001'], gaps=[], question=None, next_action=None)
+        with self.assertRaisesRegex(ValueError, 'promote partial human decisions.*decision:book-fields'):
+            im.publish(*args, complete_draft, complete_delta, res['fingerprint'])
+
+        complete_delta['changes'] = [partial_decision, accept]
+        published = im.publish(*args, complete_draft, complete_delta, res['fingerprint'])
+        ids = {r['id'] for r in published['records']}
+        self.assertTrue({'decision:book-fields', 'decision:accept-01'}.issubset(ids))
+
+    def test_design_and_synthesis_completion_gates(self):
+        import initiative_memory as im
+        self.checkout_domain()
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block(
+            {'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none'},
+            {'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+             'Design': 'awaiting_review', 'Assessment': 'pending', 'Sequencing': 'pending',
+             'Prototyping': ('skipped', 'API only'), 'Synthesis': 'pending', 'Handoff': 'pending'}))
+        args = self.root, 'change:chg-001'
+        token = im.retrieve(*args)['fingerprint']
+
+        design_draft = change.read_text(encoding='utf8').replace('revision: 7', 'revision: 8')
+        design_draft = design_draft.replace('Design | awaiting_review', 'Design | completed')
+        accept_design = dict(id='decision:accept-04', kind='decision', authority='human', refs=[],
+                             content=dict(answer='Approved', accepted_phase='04'))
+        design_delta = dict(phase='04', status='COMPLETED', changes=[accept_design],
+                            evidence=[dict(locator='scope:chg-001#accept-04', affected_ids=['decision:accept-04'])],
+                            artifacts=[], affected_ids=['change:chg-001'], gaps=[], question=None, next_action=None)
+        with self.assertRaisesRegex(ValueError, 'Design:.*functionality and pbi.*PBB'):
+            im.publish(*args, design_draft, design_delta, token)
+
+        fn = dict(id='functionality:book-01', kind='functionality', authority='human', refs=[],
+                  content=dict(action='Create book', benefits='Catalog', basis='Q01'))
+        pbi = dict(id='pbi:book-01', kind='pbi', authority='human', refs=['functionality:book-01'],
+                   content=dict(description='Create book', outcome='Book saved', benefit='Catalog',
+                                journey_step=1, dependencies=[], acceptance=['Unique ISBN'],
+                                readiness='ready_for_refinement', origin='Q01', next_action='Sequence'))
+        design_delta['changes'] = [fn, pbi, accept_design]
+        res = im.publish(*args, design_draft, design_delta, token)
+
+        synth_draft = change.read_text(encoding='utf8').replace('revision: 8', 'revision: 9')
+        synth_draft = synth_draft.replace('Synthesis | pending', 'Synthesis | completed')
+        accept_synth = dict(id='decision:accept-08', kind='decision', authority='human', refs=[],
+                            content=dict(answer='Approved', accepted_phase='08'))
+        synth_delta = dict(phase='08', status='COMPLETED', changes=[accept_synth],
+                           evidence=[dict(locator='scope:chg-001#accept-08', affected_ids=['decision:accept-08'])],
+                           artifacts=[], affected_ids=['change:chg-001'], gaps=[], question=None, next_action=None)
+        with self.assertRaisesRegex(ValueError, 'Synthesis:.*PBB'):
+            im.publish(*args, synth_draft, synth_delta, res['fingerprint'])
+
+        synth_with_pbb = (synth_draft
+                          .replace('- PBB ID: none', '- PBB ID: book-catalog')
+                          .replace('- Artifact: none', '- Artifact: unpinned:00-project-status/pbb/chg-001/book-catalog/PBB.md')
+                          .replace('- Artifact availability: none', '- Artifact availability: local_only'))
+        im.publish(*args, synth_with_pbb, synth_delta, res['fingerprint'])
+
     def test_bootstrap_preflight(self):
         import initiative_memory as im
         self.checkout_domain()
@@ -3754,6 +3830,264 @@ class UpstreamCheckpointTests(unittest.TestCase):
         packet = json.loads(result.stdout)
         self.assertFalse(packet['local_exception_eligible'])
         self.assertIn('Reconcile baseline and conflicts', packet['blockers'])
+
+    def test_handoff_audit_accumulates_all_gaps_and_manages_checklist(self):
+        import re
+        import handoff
+        import initiative_memory as im
+        import pbb_package
+        import workspace_temp as temp
+
+        self.checkout_domain()
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Mode': 'full', 'Current phase': 'handoff',
+            'Baseline revision': 'unpinned:local-bootstrap',
+            'Last reconciled revision': 'unreconciled',
+            'Latest milestone': 'M08 — Synthesis reviewed',
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+            'Consolidation': 'not_applicable',
+        }, {
+            'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+            'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+            'Prototyping': ('skipped', 'API only'), 'Synthesis': 'completed', 'Handoff': 'pending',
+        }))
+        # Seed one unpromoted partial human decision in BLOCKED history.
+        args = self.root, 'change:chg-001'
+        token = im.retrieve(*args)['fingerprint']
+        draft = change.read_text(encoding='utf8').replace('revision: 7', 'revision: 8')
+        delta = dict(
+            phase='01', status='BLOCKED',
+            changes=[dict(id='decision:book-fields', kind='decision', authority='human', refs=[],
+                          content=dict(answer='title and ISBN'))],
+            evidence=[dict(locator='scope:chg-001#q01', affected_ids=['decision:book-fields'])],
+            artifacts=[], affected_ids=['change:chg-001'], gaps=['Open'], question='Next?', next_action='Continue',
+        )
+        im.publish(*args, draft, delta, token)
+
+        res = subprocess.run(
+            [sys.executable, '-B', handoff.__file__, self.root, change, '--audit', '--write-checklist'],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        report = json.loads(res.stdout)
+        self.assertEqual('COMPLETED', report['status'])
+        self.assertFalse(report['ready_for_handoff_proposal'])
+        self.assertFalse(report['handoff_eligible'])
+        self.assertFalse(report['local_exception_eligible'])
+        auto_codes = {g['code'] for g in report['auto_gaps']}
+        human_codes = {g['code'] for g in report['human_gaps']}
+        self.assertTrue({'unpromoted_partial_decisions', 'missing_design_records',
+                         'missing_pbb_package', 'baseline_unreconciled'}.issubset(auto_codes), auto_codes)
+        self.assertTrue({'missing_handoff_target', 'missing_handoff_authorization'}.issubset(human_codes), human_codes)
+        checklist_file = Path(report['checklist_path'])
+        self.assertTrue(checklist_file.is_file())
+        self.assertEqual(self.root / '.temp/audit/chg-001.md', checklist_file)
+        text = checklist_file.read_text(encoding='utf8')
+        self.assertIn('[auto] unpromoted_partial_decisions', text)
+        self.assertIn('[human] missing_handoff_target', text)
+        # .temp/audit/ must not interfere with workspace_temp.py inspect.
+        inspect_res = subprocess.run(
+            [sys.executable, '-B', temp.__file__, 'inspect', self.root, 'change:chg-001'],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(inspect_res.returncode, 0, inspect_res.stdout + inspect_res.stderr)
+        self.assertEqual([], json.loads(inspect_res.stdout)['operations'])
+
+        # Resolve all gaps and re-run --audit --write-checklist: checklist must auto-clean.
+        bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        package = self.root / '00-project-status/pbb/chg-001/checkout-fast'
+        package.mkdir(parents=True)
+        fixture = Path(__file__).parents[2] / 'pbb-design/tests/course.json'
+        document = json.loads(fixture.read_text(encoding='utf8'))
+        for row in document['records']:
+            if row['id'].startswith('PBI'):
+                row['fields']['Refinement state'] = 'ready_for_refinement'
+        (package / 'PBB.md').write_text(pbb_package.render(document, False), encoding='utf8')
+
+        promoted_token = im.retrieve(*args)['fingerprint']
+        resolved_cp = self.checkpoint_block({
+            'Mode': 'full', 'Current phase': 'handoff',
+            'Baseline revision': 'unpinned:local-bootstrap',
+            'Last reconciled revision': bfp,
+            'Latest milestone': 'M09 (partial) — Handoff recorded (local_only)',
+            'Checkpoint revision': '9',
+            'PBB ID': 'checkout-fast',
+            'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+            'Artifact availability': 'local_only',
+            'Consolidation': 'not_applicable',
+        }, {
+            'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+            'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+            'Prototyping': ('skipped', 'API only'), 'Synthesis': 'completed', 'Handoff': 'awaiting_review',
+        }, extra_bullets=[
+            '- Sync: local_only',
+            '- Selected PBIs: all',
+            '- Handoff target: run-downstream',
+            '- Handoff authorization: authorized (decision:handoff-local-01 — local_only accepted)',
+        ])
+        current_text = change.read_text(encoding='utf8')
+        head_line = current_text.splitlines()[-1]
+        clean_draft = re.sub(r'(?ms)## UPSTREAM CHECKPOINT.*?(?=^## TRACEABILITY)',
+                             '## UPSTREAM CHECKPOINT\n' + resolved_cp + '\n\n', current_text)
+        self.assertIn(head_line, clean_draft)
+        promote_delta = dict(
+            phase='08', status='COMPLETED',
+            changes=[dict(id='decision:book-fields', kind='decision', authority='human', refs=[],
+                          content=dict(answer='title and ISBN'))],
+            evidence=[dict(locator='scope:chg-001#q01', affected_ids=['decision:book-fields'])],
+            artifacts=[], affected_ids=['change:chg-001'], gaps=[], question=None, next_action='Done',
+        )
+        im.publish(*args, clean_draft, promote_delta, promoted_token)
+
+        clean_res = subprocess.run(
+            [sys.executable, '-B', handoff.__file__, self.root, change, '--audit', '--write-checklist'],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(clean_res.returncode, 0, clean_res.stdout + clean_res.stderr)
+        clean_report = json.loads(clean_res.stdout)
+        self.assertEqual([], clean_report['auto_gaps'])
+        self.assertEqual([], clean_report['human_gaps'])
+        self.assertTrue(clean_report['local_exception_eligible'])
+        self.assertIsNone(clean_report['checklist_path'])
+        self.assertFalse(checklist_file.exists())
+
+    def test_handoff_audit_detects_unready_pbis_before_target_set(self):
+        import handoff
+        import pbb_package
+
+        self.checkout_domain()
+        package = self.root / '00-project-status/pbb/chg-001/checkout-fast'
+        package.mkdir(parents=True)
+        fixture = Path(__file__).parents[2] / 'pbb-design/tests/course.json'
+        document = json.loads(fixture.read_text(encoding='utf8'))
+        for row in document['records']:
+            if row['id'].startswith('PBI'):
+                row['fields']['Refinement state'] = 'needs_clarification'
+        (package / 'PBB.md').write_text(pbb_package.render(document, False), encoding='utf8')
+
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Mode': 'full', 'Current phase': 'handoff',
+            'Baseline revision': 'unpinned:local-bootstrap',
+            'Last reconciled revision': 'unreconciled',
+            'Latest milestone': 'M08 — Synthesis reviewed',
+            'PBB ID': 'checkout-fast',
+            'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+            'Artifact availability': 'local_only',
+            'Consolidation': 'not_applicable',
+        }, {
+            'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+            'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+            'Prototyping': ('skipped', 'API only'), 'Synthesis': 'completed', 'Handoff': 'pending',
+        }, extra_bullets=['- Selected PBIs: all']))
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+
+        report = handoff.audit(self.root, change)
+        self.assertIn('baseline_unreconciled', {g['code'] for g in report['auto_gaps']})
+        human_codes = {g['code'] for g in report['human_gaps']}
+        self.assertIn('unready_selected_pbis', human_codes)
+        self.assertIn('missing_handoff_target', human_codes)
+        self.assertIn('missing_handoff_authorization', human_codes)
+        self.assertFalse(report['ready_for_handoff_proposal'])
+
+    def test_handoff_audit_flags_missing_decision_traceability_in_pbb(self):
+        import handoff
+        import pbb_package
+
+        self.checkout_domain()
+        package = self.root / '00-project-status/pbb/chg-001/checkout-fast'
+        package.mkdir(parents=True)
+        fixture = Path(__file__).parents[2] / 'pbb-design/tests/course.json'
+        document = json.loads(fixture.read_text(encoding='utf8'))
+        # Strip Q records and clear Decision refs (reproducing chg-002 rev 31 PBB).
+        document['records'] = [r for r in document['records'] if not r['id'].startswith('Q')]
+        for row in document['records']:
+            if row['id'].startswith('PBI'):
+                row['fields']['Refinement state'] = 'ready_for_refinement'
+                row['fields']['Decision refs'] = []
+        (package / 'PBB.md').write_text(pbb_package.render(document, False), encoding='utf8')
+
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Mode': 'full', 'Current phase': 'handoff',
+            'Baseline revision': 'unpinned:local-bootstrap',
+            'Last reconciled revision': 'unreconciled',
+            'Latest milestone': 'M08 — Synthesis reviewed',
+            'PBB ID': 'checkout-fast',
+            'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+            'Artifact availability': 'local_only',
+            'Consolidation': 'not_applicable',
+        }, {
+            'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+            'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+            'Prototyping': ('skipped', 'API only'), 'Synthesis': 'completed', 'Handoff': 'pending',
+        }, extra_bullets=['- Selected PBIs: all']))
+        # Add an answered business decision in INTERVIEW.
+        interview = (
+            '## INTERVIEW\n'
+            '| ID | Phase | Status | Question | Answer or pending detail | Source |\n'
+            '| --- | --- | --- | --- | --- | --- |\n'
+            '| Q01 | 01 | answered | Unique ISBN? | sim | decision:unique-isbn |\n\n'
+        )
+        change.write_text(change.read_text(encoding='utf8').replace('## NEXT ACTION', interview + '## NEXT ACTION'),
+                          encoding='utf8')
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+
+        report = handoff.audit(self.root, change)
+        self.assertIn('missing_decision_traceability', {g['code'] for g in report['auto_gaps']})
+
+    def test_reconcile_baseline_cli_updates_checkpoint_and_preserves_initiative_pointer(self):
+        import initiative_memory as im
+        import handoff
+
+        self.checkout_domain()
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Mode': 'full', 'Current phase': 'handoff',
+            'Baseline revision': 'unpinned:local-bootstrap',
+            'Last reconciled revision': 'unreconciled',
+            'Latest milestone': 'M08 — Synthesis reviewed',
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+            'Consolidation': 'not_applicable',
+        }))
+        args = self.root, 'change:chg-001'
+        token = im.retrieve(*args)['fingerprint']
+        draft = change.read_text(encoding='utf8').replace('revision: 7', 'revision: 8')
+        delta = dict(
+            phase='01', status='COMPLETED',
+            changes=[dict(id='decision:q01', kind='decision', authority='human', refs=[], content=dict(answer='yes'))],
+            evidence=[dict(locator='scope:chg-001#q01', affected_ids=['decision:q01'])],
+            artifacts=[], affected_ids=['change:chg-001'], gaps=[], question=None, next_action='Continue',
+        )
+        im.publish(*args, draft, delta, token)
+        head_before, sem_rev_before = im.read_pointer(change.read_text(encoding='utf8'))
+        expected_bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+
+        script = Path(__file__).parents[1] / 'scripts/initiative_memory.py'
+        res = subprocess.run(
+            [sys.executable, '-B', script, 'reconcile-baseline', self.root, 'change:chg-001', '--local-only'],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        payload = json.loads(res.stdout)
+        self.assertEqual('COMPLETED', payload['status'])
+        self.assertTrue(payload['updated'])
+        self.assertEqual(expected_bfp, payload['baseline_fingerprint'])
+        self.assertEqual(9, payload['revision'])
+
+        saved_text = change.read_text(encoding='utf8')
+        self.assertEqual((head_before, sem_rev_before), im.read_pointer(saved_text))
+        self.assertIn(f'- Last reconciled revision: {expected_bfp}', saved_text)
+        self.assertIn('- Sync: local_only', saved_text)
+        self.assertEqual('yes', im.retrieve(*args)['records'][0]['content']['answer'])
+        self.assertNotIn('baseline_unreconciled', {g['code'] for g in handoff.audit(self.root, change)['auto_gaps']})
+
+        # Running reconcile-baseline again when already reconciled is idempotent (no revision bump).
+        res2 = subprocess.run(
+            [sys.executable, '-B', script, 'reconcile-baseline', self.root, 'change:chg-001', '--local-only'],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(res2.returncode, 0, res2.stdout + res2.stderr)
+        payload2 = json.loads(res2.stdout)
+        self.assertFalse(payload2['updated'])
+        self.assertEqual(9, payload2['revision'])
 
     def test_coverage_flags_prototype_review_status_mismatch(self):
         from graph_coverage import validate_coverage

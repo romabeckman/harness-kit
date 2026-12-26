@@ -363,6 +363,234 @@ def write(doc, dest, assets, sdk):
     return dest / "PBB.md"
 
 
+def _one_line(value, fallback="-"):
+    if isinstance(value, list):
+        value = "; ".join(str(v).strip() for v in value if str(v).strip())
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    return text or fallback
+
+
+def scaffold(data, dest):
+    require(not os.path.lexists(dest), f"Destination exists: {dest}")
+    require(isinstance(data, dict) and data.get("status") == "COMPLETED", "Expected COMPLETED initiative retrieve JSON")
+    active = [r for r in data.get("records", []) if not (r.get("content") or {}).get("retired")]
+    products = [r for r in active if r.get("kind") == "product"]
+    require(products, "Missing active product record")
+    prod = products[-1]["content"]
+
+    sources = {}
+    seen_locators = set()
+    for row in data.get("history", []):
+        delta = row.get("delta") or {}
+        if delta.get("status") != "COMPLETED":
+            continue
+        for item in delta.get("evidence", []):
+            loc = _one_line(item.get("locator"), "")
+            if loc and loc not in seen_locators:
+                seen_locators.add(loc)
+                sources[f"S{len(sources) + 1:02d}"] = loc
+    if not sources:
+        sources["S01"] = _one_line(f"{data.get('change_id', 'initiative')} semantic revision {data.get('revision', 0)}")
+    default_basis = ["S01"]
+
+    by_kind = {}
+    for r in active:
+        by_kind.setdefault(r.get("kind"), []).append(r)
+
+    id_map = {}
+    records = []
+
+    def alloc(kind_key, prefix_str):
+        out = []
+        for idx, rec in enumerate(by_kind.get(kind_key, []), 1):
+            pid = f"{prefix_str}{idx:02d}"
+            id_map[rec["id"]] = pid
+            out.append((pid, rec))
+        return out
+
+    pr_list = alloc("problem", "PR")
+    ex_list = alloc("expectation", "EX")
+    pe_list = alloc("persona", "PE")
+    fn_list = alloc("functionality", "FN")
+    pbi_list = alloc("pbi", "PBI")
+    priorities = {r["id"]: r["content"] for r in by_kind.get("priority", [])}
+    decisions = [r for r in by_kind.get("decision", []) if "accepted_phase" not in (r.get("content") or {})]
+
+    if pbi_list and not pe_list:
+        pe_list = [("PE01", {"id": "persona:default", "refs": [], "content": {
+            "role": "Primary actor",
+            "current_activity": _one_line(prod.get("as_is"), "Current workflow."),
+            "desired_activity": _one_line(prod.get("to_be"), "Desired workflow."),
+        }})]
+        id_map["persona:default"] = "PE01"
+    if pbi_list and not fn_list:
+        fn_list = [("FN01", {"id": "functionality:default", "refs": [pe_list[0][1]["id"]], "content": {
+            "action": _one_line(prod.get("scope"), "Core capability"),
+            "benefits": _one_line(prod.get("intent"), "Deliver product intent."),
+        }})]
+        id_map["functionality:default"] = "FN01"
+
+    pr_ids = [pid for pid, _ in pr_list]
+    ex_ids = [pid for pid, _ in ex_list]
+    pe_ids = [pid for pid, _ in pe_list]
+    fn_ids = [pid for pid, _ in fn_list]
+    pbi_ids = [pid for pid, _ in pbi_list]
+
+    def resolve_refs(refs, allowed):
+        found = [id_map[ref] for ref in refs or () if id_map.get(ref) in allowed]
+        return list(dict.fromkeys(found))
+
+    for pid, rec in pr_list:
+        c = rec["content"]
+        records.append({"id": pid, "title": _one_line(c.get("difficulty"), rec["id"]), "fields": {"Basis": default_basis}})
+
+    for pid, rec in ex_list:
+        c = rec["content"]
+        prs = resolve_refs(rec.get("refs"), pr_ids)
+        records.append({"id": pid, "title": _one_line(c.get("outcome"), rec["id"]),
+                        "fields": {"Problems": prs, "Basis": default_basis}})
+
+    for pid, rec in pe_list:
+        c = rec["content"]
+        records.append({
+            "id": pid,
+            "title": _one_line(c.get("role"), rec["id"]),
+            "fields": {
+                "Current activity": _one_line(c.get("current_activity"), _one_line(prod.get("as_is"), "Current state.")),
+                "Desired activity": _one_line(c.get("desired_activity"), _one_line(prod.get("to_be"), "Desired state.")),
+                "Problems": resolve_refs(rec.get("refs"), pr_ids),
+                "Expectations": resolve_refs(rec.get("refs"), ex_ids),
+                "Basis": default_basis,
+            },
+        })
+
+    fn_personas = {}
+    for pid, rec in fn_list:
+        c = rec["content"]
+        linked_pe = resolve_refs(rec.get("refs"), pe_ids) or list(pe_ids)
+        fn_personas[pid] = linked_pe
+        records.append({
+            "id": pid,
+            "title": _one_line(c.get("action"), rec["id"]),
+            "fields": {
+                "Personas": linked_pe,
+                "Problems": resolve_refs(rec.get("refs"), pr_ids),
+                "Expectations": resolve_refs(rec.get("refs"), ex_ids),
+                "Benefit": _one_line(c.get("benefits"), _one_line(prod.get("intent"), "Deliver value.")),
+                "Basis": default_basis,
+            },
+        })
+
+    # Map decisions -> Qxx first so PBI Decision refs stay bidirectionally consistent.
+    reverse_decision_targets = {}
+    for pid, rec in [*fn_list, *pbi_list]:
+        for ref in rec.get("refs") or ():
+            reverse_decision_targets.setdefault(ref, []).append(pid)
+
+    q_records = []
+    q_affects = {}
+    human_auth = {"user", "human", "human-validated decision"}
+    model_auth = {"model", "hypothesis", "proposal", "provisional"}
+    for idx, rec in enumerate(decisions, 1):
+        qid = f"Q{idx:02d}"
+        c = rec.get("content") or {}
+        auth = str(rec.get("authority", "")).strip().lower()
+        if auth in human_auth:
+            answered_by, status_label = "human", "Human validated"
+            resolved = _one_line(c.get("answer"), "Confirmed")
+        elif auth in model_auth:
+            answered_by, status_label = "model", "Provisional model assumption"
+            resolved = _one_line(c.get("answer"), "Provisional")
+        else:
+            answered_by, status_label = "unresolved", "Unknown"
+            resolved = "Unresolved"
+        summary = _one_line(c.get("rule") or c.get("scope") or c.get("meaning") or c.get("interpretation") or c.get("answer"), rec["id"])
+        targets = resolve_refs(rec.get("refs"), set(pbi_ids) | set(fn_ids) | set(pe_ids) | set(ex_ids) | set(pr_ids))
+        for rev_t in reverse_decision_targets.get(rec["id"], []):
+            if rev_t not in targets:
+                targets.append(rev_t)
+        if not targets:
+            targets = list(pbi_ids or fn_ids or pe_ids or ex_ids or pr_ids)
+        q_affects[qid] = set(targets)
+        q_records.append({
+            "id": qid,
+            "title": _one_line(f"{rec['id']}: {summary}"),
+            "fields": {
+                "Suggested answer": summary,
+                "Rationale": _one_line(f"Recorded in {rec['id']}."),
+                "Resolved answer": resolved,
+                "Answered by": answered_by,
+                "Status": status_label,
+                "Affects": targets,
+                "Impact": summary,
+            },
+        })
+
+    for pid, rec in pbi_list:
+        c = rec["content"]
+        fn_ref = (resolve_refs(rec.get("refs"), fn_ids) or fn_ids)[0]
+        pe_ref = (resolve_refs(rec.get("refs"), fn_personas[fn_ref]) or fn_personas[fn_ref])[0]
+        pr_ref = (resolve_refs(rec.get("refs"), pr_ids) or [None])[0]
+        ex_ref = (resolve_refs(rec.get("refs"), ex_ids) or [None])[0]
+        prio = priorities.get(rec["id"]) or {}
+        rank = prio.get("rank") if type(prio.get("rank")) is int and prio.get("rank") > 0 else None
+        p_status = prio.get("status") if prio.get("status") in ("confirmed", "proposed", "pending") else ("confirmed" if rank else "pending")
+        if p_status == "pending":
+            rank = None
+        elif rank is None:
+            p_status = "pending"
+        p_reason = _one_line(prio.get("reason"), "Pending sequencing confirmation.")
+        j_step = c.get("journey_step") if type(c.get("journey_step")) is int and c.get("journey_step") > 0 else None
+        readiness = c.get("readiness") if c.get("readiness") in ("ready_for_refinement", "needs_clarification") else "needs_clarification"
+        dec_refs = [qid for qid, targets in q_affects.items() if pid in targets or fn_ref in targets]
+        details = []
+        if c.get("acceptance"):
+            details.append("**Acceptance:** " + _one_line(c.get("acceptance")))
+        if c.get("dependencies"):
+            details.append("**Dependencies:** " + _one_line(c.get("dependencies")))
+        item = {
+            "id": pid,
+            "title": _one_line(c.get("outcome") or c.get("description"), rec["id"]),
+            "fields": {
+                "Functionality": fn_ref,
+                "Persona": pe_ref,
+                "Problem": pr_ref,
+                "Expectation": ex_ref,
+                "Outcome": _one_line(c.get("outcome") or c.get("description"), rec["id"]),
+                "Benefit": fn_ref,
+                "Journey step": j_step,
+                "Delivery rank": rank,
+                "Priority status": p_status,
+                "Priority reason": p_reason,
+                "Basis": default_basis,
+                "Decision refs": dec_refs,
+                "Refinement state": readiness,
+                "Next action": _one_line(c.get("next_action"), "Review for downstream refinement."),
+            },
+        }
+        if details:
+            item["detail"] = "\n\n".join(details)
+        records.append(item)
+
+    records.extend(q_records)
+    level = "Low" if len(pbi_list) <= 2 else "Medium" if len(pbi_list) <= 6 else "High"
+    doc = {
+        "title": _one_line(prod.get("name"), "Product Backlog"),
+        "product": {
+            "Intent": _one_line(prod.get("intent")),
+            "In scope": _one_line(prod.get("scope")),
+            "Boundaries": _one_line(prod.get("boundaries")),
+            "Sources": sources,
+        },
+        "complexity": _one_line(f"{level} — {prod.get('depth', 'scaffolded from initiative records')}"),
+        "records": records,
+    }
+    check_entry(render(doc, False), False)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
+    return dest
+
+
 def main():
     parser = argparse.ArgumentParser()
     modes = parser.add_subparsers(required=True, dest="operation")
@@ -372,11 +600,17 @@ def main():
     for command in (writer, modes.add_parser("check")):
         command.add_argument("directory", type=Path)
         command.add_argument("--sdk", action="store_true")
+    scaffolder = modes.add_parser("scaffold")
+    scaffolder.add_argument("retrieved", type=Path)
+    scaffolder.add_argument("output", type=Path)
     args = parser.parse_args()
     try:
         if args.operation == "write":
             data = json.loads(args.projection.read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
             entry = write(projection(data), args.directory, args.assets, args.sdk)
+        elif args.operation == "scaffold":
+            data = json.loads(args.retrieved.read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
+            entry = scaffold(data, args.output)
         else:
             entry = check(args.directory, args.sdk)
         print(json.dumps(dict(status="COMPLETED", entry=str(entry), gaps=[])))
