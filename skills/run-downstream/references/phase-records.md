@@ -4,7 +4,7 @@
 
 Before advancing, pausing or ending a phase, and after each execution slice returns, save or update the verified result and next action. Reuse the current authorized task or run record if it can be reopened across sessions. Otherwise, with write authority, use `docs/product/downstream/<slice-id>.md` under the validated technical state root. Allocate one stable filesystem-safe slice ID per verified scope and reuse it from the record on resume. Never write into the Business Memory tree from a technical workflow.
 
-Record the slice ID, change ID and reviewed revision or independent scope reference, and verified project roots once. Keep the latest outcome for each phase and retain material supersessions or evidence already referenced. Reopen the record after saving. Use this Markdown shape:
+Record the slice ID, change ID and reviewed revision or independent scope reference, and verified project roots once. Keep the latest outcome for each phase (updating superseded statuses such as `paused → completed` when closing a phase so local and Business Memory phase records stay aligned) and retain material supersessions or evidence already referenced. Reopen the record after saving. Use this Markdown shape:
 
 ```markdown
 # Downstream: <slice-id>

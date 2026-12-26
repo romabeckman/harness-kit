@@ -51,7 +51,7 @@ Use [Explicit pause or completion](../templates/participant-messages.md#explicit
 
 On integrated resume, treat a saved `scope-refinement` or `direct-development` target as historical evidence. Preserve the recorded target, authorization and limits. At closure, offer `run-downstream` intake even for partial M09. Never recommend the saved standalone command based on history alone.
 
-In Interactive mode, append one optional transition question in the operator's language: `Deseja iniciar o run-downstream agora ou deixar para depois?` Then STOP. Apply this invitation also when closing with incomplete intake, identifying the pending checks. Skip the invitation for an explicit pause, an explicit standalone request in the current invocation, a settled transition choice or Autonomous mode.
+In Interactive mode, append one optional transition choice in the operator's language (one option per line per [multiple-choice prompts](../../shared/workflow-boundaries.md#multiple-choice-prompts), e.g., `A. Iniciar o run-downstream agora` / `B. Deixar para depois`, asking which option the operator chooses), then STOP. Apply this invitation also when closing with incomplete intake, identifying the pending checks. Skip the invitation for an explicit pause, an explicit standalone request in the current invocation, a settled transition choice or Autonomous mode.
 
 The answer never affects upstream completion. On acceptance start a separate `run-downstream` execution in the next turn with the verified change ID and existing restrictions. Deferral or silence leaves the saved result available for later. Handoff approval alone never starts downstream. Accepting intake grants neither risk acceptance nor implementation authority.
 

@@ -1,6 +1,6 @@
 # Participant messages
 
-Use the [turn routing](../references/interactive.md#interactive-turn-routing) to select one format. After session entry, replace placeholders with the active number and English name from the [phase table](../SKILL.md#phases-and-selective-reference-loading), for example `[Phase 01 - Discovery]`. Localize the label and message when the participant sets or requests another interview language. Use `[Phase 00 — Preparation]` or `[Etapa 00 — Preparação]` in Portuguese. Refresh the label on phase entry, resumption or reopening. During a transition keep the current label until the next phase starts.
+Use the [turn routing](../references/interactive.md#interactive-turn-routing) to select one format. After session entry, replace placeholders with the active number and English name from the [phase table](../SKILL.md#phases-and-selective-reference-loading), for example `[Phase 01 - Discovery]`. Localize the label and message when the participant sets or requests another interview language. Use `[Phase 00 — Preparation]` or `[Etapa 00 — Preparação]` in Portuguese. Refresh the label on phase entry, resumption or reopening. During a transition keep the current label until the next phase starts. For every question with 2+ choices, apply [multiple-choice prompts](../../shared/workflow-boundaries.md#multiple-choice-prompts) (`A.`, `B.`, `C.`, one per line).
 
 ## Initial questions
 
@@ -30,10 +30,10 @@ Continue without a profile and remember this preference
 
 ```text
 [Phase NN - <active phase>] <review goal and recommendation>
-1. Static — visual layout only, lowest effort.
-2. Scripted — navigation between prepared states, moderate effort.
-3. Functional — approved local logic, higher effort.
-Which behavior should we generate?
+A. Static — visual layout only, lowest effort.
+B. Scripted — navigation between prepared states, moderate effort.
+C. Functional — approved local logic, higher effort.
+Which option should we generate?
 Next — <variant and review scope>
 ```
 
@@ -49,14 +49,15 @@ Next — <variant and review scope>
 ```text
 [Phase NN - <phase name>] <Context, findings, or guidance relevant to the decision>
 
-Suggestion 1: <Recommended option and rationale>
-Suggestion N: <Additional option and tradeoff, when useful>
+A. <Recommended option and rationale> (Recommended)
+B. <Additional option and tradeoff, when useful>
+C. Other — describe your own option (include on open-ended discovery/design questions; omit on closed workflow gates)
 
-<Ask one question or request one decision>
+<Ask which option the participant chooses (or request a single decision)>
 <Explain how the answer will guide the next step>
 ```
 
-Number suggestions consecutively. Omit the suggestion block when no recommendation is warranted.
+Label options sequentially (`A.`, `B.`, `C.`, …), one per line. Omit options only for single-value open inputs.
 
 ## Evidence request
 
@@ -93,9 +94,10 @@ Use confirmed facts and keep an unknown cause explicit. Apply the phase's recove
 ```text
 [Phase NN - <phase name>] <Reviewed outcome and any deferred items>
 
-<Recommend the next eligible phase by name and explain its purpose>
-<Unless already authorized, ask whether to proceed or revisit the current result>
-<Describe the first activity if accepted>
+A. Proceed to <next eligible phase> — <purpose and first activity> (Recommended)
+B. Revisit <current phase> — <what can be adjusted>
+
+<Unless already authorized, ask which option the participant chooses>
 ```
 
 ## Session resume
@@ -104,7 +106,7 @@ Use confirmed facts and keep an unknown cause explicit. Apply the phase's recove
 [Phase NN - <phase name>] <Initiative, last verified result and remaining gap>
 
 <State the next action and expected outcome>
-<If input is needed, request one decision and explain its effect>
+<If a choice is needed, list options A., B., C. one per line and ask which option the participant chooses>
 ```
 
 ## Explicit pause or completion

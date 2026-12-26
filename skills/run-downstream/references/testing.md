@@ -34,7 +34,7 @@ Run **runtime acceptance testing** in two explicit stages — **Stage A: Test Pl
 ```
 
 3. **Human review gate (STOP):** Present the drafted `TEST-PLAN.md` for the QA/operator to approve, edit, add edge cases or remove scenarios. Mark `Status: approved` only after explicit confirmation.
-4. **Optional handoff pause:** Ask whether to **(a) start Stage B (Test Execution) now**, or **(b) stop here with `TEST-PLAN.md: approved`** so another person/session can execute later.
+4. **Optional handoff pause:** Ask (one option per line): **A.** start Stage B (Test Execution) now *(Recommended)*; **B.** stop here with `TEST-PLAN.md: approved` so another person/session can execute later.
 
 ## Stage B — Test Execution (sub-agents against approved `TCxx`)
 
@@ -51,7 +51,7 @@ Run **runtime acceptance testing** in two explicit stages — **Stage A: Test Pl
 | --- | --- | --- |
 | All approved scenarios `PASS` (or explicitly `SKIPPED`) with evidence | **PASS / `completed`** | Apply [Closing `04 Testing`](#closing-04-testing-explicit-gate) (transversal closeout, automatic `linked memory sync` + `03-product/testing/<scope>.md` promotion, and transition to `05 Reconciliation`). |
 | Environment, server, network, browser or permission blocked execution | **Limited / Pending** | State **exactly** what ran vs. what could not run and why. Ask operator: unblock and retry, leave `pending`, or proceed with explicit waiver (`Waived (reason)`). |
-| Bug or unexpected behavior found | **BUG / FAIL** | Explain `TCxx`, target, steps/request, expected vs. observed evidence and impact. Ask operator: **(a) fix now via `tdd-orchestrator` (write a failing test reproducing the bug first!) or `developer-devops`, then re-test affected `TCxx`** *(recommended)*, **(b) fix manually and signal to re-test**, or **(c) explicitly accept the disclosed risk and proceed to `05 Reconciliation`** (logged as `Proceeded with accepted risk` in `TEST-PLAN.md`, the phase record and `docs/product/DECISIONS.md` — never `PASS`). |
+| Bug or unexpected behavior found | **BUG / FAIL** | Explain `TCxx`, target, steps/request, expected vs. observed evidence and impact. Ask operator (one option per line): **A.** fix now via `tdd-orchestrator` (write a failing test reproducing the bug first!) or `developer-devops`, then re-test affected `TCxx` *(Recommended)*; **B.** fix manually and signal to re-test; **C.** explicitly accept the disclosed risk and proceed to `05 Reconciliation` (logged as `Proceeded with accepted risk` in `TEST-PLAN.md`, the phase record and `docs/product/DECISIONS.md` — never `PASS`). |
 
 ## Closing `04 Testing` (explicit gate)
 

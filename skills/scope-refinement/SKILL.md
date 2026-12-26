@@ -154,6 +154,7 @@ Use exact project root folder names in `applies_to`; use `"ALL"` ONLY when every
 ```
 INTERACTIVE → Ask one question at a time.
               Show affected projects, why the decision matters, and the recommendation.
+              When offering 2+ choices, format options per ../shared/workflow-boundaries.md#multiple-choice-prompts (`A.`, `B.`, `C.`, one per line).
               Allow the human to accept, replace, defer, or mark the answer unknown.
               Preserve the human's answer exactly and set answered_by = "human".
 

@@ -32,6 +32,8 @@ UPSTREAM_PHASES = (
     'Discovery', 'Vision', 'Personas', 'Design', 'Assessment',
     'Sequencing', 'Prototyping', 'Synthesis', 'Handoff',
 )
+# Downstream-consolidated areas must not stale an active upstream handoff baseline.
+DOWNSTREAM_CONSOLIDATION_PREFIXES = ('04-architecture/', '03-product/testing/')
 
 
 def build_scope_graph(records, all_edges, scope):
@@ -187,7 +189,12 @@ def _scope_baseline_fingerprint(records, graphs, selected):
         for node in scope_graph['nodes']:
             ref = node['ref']
             r = records[ref]
-            if r['type'] in {'change', 'project'} or ref in guards or r['path'] in GLOBAL_STATUS_PATHS:
+            if (
+                r['type'] in {'change', 'project'}
+                or ref in guards
+                or r['path'] in GLOBAL_STATUS_PATHS
+                or r['path'].startswith(DOWNSTREAM_CONSOLIDATION_PREFIXES)
+            ):
                 continue
             if operational(r):
                 member_ids.add(ref)
@@ -463,6 +470,8 @@ def change_plan_from_compiled(records, graphs, change_id, requested_scopes=(), *
                 | {r['id'] for r in scoped.get('must_read', ())}
             )
             for new_id in sorted(expected_scope_ids - set(snaps) - {change_id}):
+                if records[new_id]['path'].startswith(DOWNSTREAM_CONSOLIDATION_PREFIXES):
+                    continue
                 added_scope_records.append({
                     'id': new_id, 'status': 'added',
                     'current_fingerprint': records[new_id]['fingerprint'],

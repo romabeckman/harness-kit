@@ -6,10 +6,11 @@ Use the Design label and participant language. Present 2–3 proportional option
 [Phase 02 - Design] Code architecture — <project> (<backend | frontend | infra>)
 Baseline from Analysis: <locked stack, complexity and roadmap/wave context>.
 <Open design choice (architectural style, folder structure or engineering practices) and its impact on maintainability/growth>
-1. <recommended option> (Recommended) — <fit for current scope + growth path, structure sketch, tradeoff>
-2. <viable alternative> — <benefit and tradeoff>
-3. <viable alternative, when warranted> — <benefit and tradeoff>
-Which internal architecture / convention should we adopt? You can also specify another approach.
+A. <recommended option> (Recommended) — <fit for current scope + growth path, structure sketch, tradeoff>
+B. <viable alternative> — <benefit and tradeoff>
+C. <viable alternative, when warranted> — <benefit and tradeoff>
+D. Other — specify another internal architecture or convention
+Which option should we adopt?
 Next — <remaining design decision, planned `docs/adr/ARCHITECTURE.md` / `TESTS.md` persistence, or delivery path selection (`Refined` vs. `Direct`)>
 ```
 

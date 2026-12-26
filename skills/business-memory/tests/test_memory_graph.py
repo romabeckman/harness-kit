@@ -3038,9 +3038,33 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertIn('**ALWAYS** present one explicit choice unless already answered and **STOP**', closeout)
         partial, complete = closeout.split('**No deferred PBIs', 1)
         for branch in (partial, complete, phase):
-            self.assertEqual(branch.count('**(a)**'), 1)
-            self.assertEqual(branch.count('**(b)**'), 1)
-            self.assertLess(branch.index('**(a)**'), branch.index('**(b)**'))
+            self.assertEqual(branch.count('**A.**'), 1)
+            self.assertEqual(branch.count('**B.**'), 1)
+            self.assertLess(branch.index('**A.**'), branch.index('**B.**'))
+
+        skills_root = Path(__file__).parents[2]
+        shared = (skills_root / 'shared/workflow-boundaries.md').read_text(encoding='utf8')
+        self.assertIn('## Multiple-choice prompts', shared)
+        for needle in ('`A.`', '`B.`', '`C.`', 'on its own line', 'Other'):
+            self.assertIn(needle, shared)
+        for rel in (
+            'run-downstream/templates/participant-messages.md',
+            'run-upstream/templates/participant-messages.md',
+            'scope-refinement/SKILL.md',
+        ):
+            self.assertIn('workflow-boundaries.md#multiple-choice-prompts',
+                          (skills_root / rel).read_text(encoding='utf8'))
+        for rel in (
+            'run-downstream/templates/architecture-decisions.md',
+            'run-downstream/templates/code-design.md',
+            'run-upstream/templates/participant-messages.md',
+        ):
+            self.assertIn('Other —', (skills_root / rel).read_text(encoding='utf8'))
+        synth = (skills_root / 'run-upstream/references/phases/08-synthesis.md').read_text(encoding='utf8')
+        self.assertIn('**A.', synth)
+        self.assertIn('**B.', synth)
+        handoff_doc = (skills_root / 'run-upstream/references/handoff-contract.md').read_text(encoding='utf8')
+        self.assertIn('workflow-boundaries.md#multiple-choice-prompts', handoff_doc)
 
     def test_consumer_skills_declare_upstream_handoff_intake(self):
         skills_root = Path(__file__).parents[2]
@@ -3655,6 +3679,81 @@ class UpstreamCheckpointTests(unittest.TestCase):
                 self.assertEqual(expected_local, packet['local_exception_eligible'])
                 self.assertEqual(bfp, packet['baseline_fingerprint'])
                 self.assertEqual(expected_blockers, packet['blockers'])
+
+    def test_downstream_consolidation_does_not_stale_active_handoff(self):
+        import handoff
+        import pbb_package
+
+        self.checkout_domain()
+        fp_c = m.read_record(self.root, self.root / '01-business/capabilities/checkout.md')['fingerprint']
+        fp_r = m.read_record(self.root, self.root / '01-business/rules/checkout-eligibility.md')['fingerprint']
+        bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        package = self.root / '00-project-status/pbb/chg-001/checkout-fast'
+        package.mkdir(parents=True)
+        fixture = Path(__file__).parents[2] / 'pbb-design/tests/course.json'
+        document = json.loads(fixture.read_text(encoding='utf8'))
+        for row in document['records']:
+            if row['id'].startswith('PBI'):
+                row['fields']['Refinement state'] = 'ready_for_refinement'
+        (package / 'PBB.md').write_text(pbb_package.render(document, False), encoding='utf8')
+
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Mode': 'full', 'Current phase': 'handoff',
+            'Baseline revision': 'unpinned:no-vcs',
+            'Last reconciled revision': bfp,
+            'Latest milestone': 'M09 (partial) — Handoff recorded (local_only)',
+            'PBB ID': 'checkout-fast',
+            'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+            'Artifact availability': 'local_only',
+            'Consolidation': 'not_applicable',
+        }, {'Handoff': 'awaiting_review'}, extra_bullets=[
+            f'- Baseline snapshots: capability:checkout={fp_c}, rule:checkout-eligibility={fp_r}',
+            '- Sync: local_only',
+            '- Selected PBIs: all',
+            '- Handoff target: run-downstream',
+            '- Handoff authorization: authorized (decision:handoff-local-01 — local_only accepted)',
+        ]))
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+
+        # Downstream consolidates 04-architecture/ (even read: must) and 03-product/testing/ in the same scope.
+        self.record('04-architecture/system-landscape/checkout-api.md', {
+            'id': 'architecture:checkout-api', 'type': 'architecture', 'scopes': ['checkout'],
+            'routing': {'checkout': {'read': 'must'}},
+            'edges': [{'target': 'capability:checkout', 'relation': 'supports'}],
+        })
+        self.record('03-product/testing/checkout.md', {
+            'id': 'test-suite:checkout', 'type': 'specification', 'scopes': ['checkout'],
+        })
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+
+        plan = m.change_plan(self.root, 'change:chg-001')
+        self.assertEqual(bfp, plan['baseline_fingerprint'])
+        self.assertFalse(plan['reconciliation']['scope_baseline_drifted'])
+        self.assertFalse(plan['reconciliation']['handoff_stale'])
+        self.assertFalse(plan['reconciliation']['needs_reconciliation'])
+        self.assertEqual([], plan['reconciliation']['added_scope_records'])
+        self.assertIn('architecture:checkout-api', {r['id'] for r in plan['must_read']})
+        self.assertIn('test-suite:checkout', {r['id'] for r in plan['scope_index']})
+
+        result = subprocess.run([sys.executable, '-B', handoff.__file__, self.root, change],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        packet = json.loads(result.stdout)
+        self.assertTrue(packet['local_exception_eligible'])
+        self.assertEqual(['Incomplete handoff. Verify any local exception separately.'], packet['blockers'])
+
+        # Real upstream business rule drift still invalidates the handoff.
+        rule_path = self.root / '01-business/rules/checkout-eligibility.md'
+        rule_path.write_text(rule_path.read_text(encoding='utf-8') + '\n- New mandatory rule.\n', encoding='utf-8')
+        m.reconcile(self.root, write=True)
+        drifted = m.change_plan(self.root, 'change:chg-001')
+        self.assertNotEqual(bfp, drifted['baseline_fingerprint'])
+        self.assertTrue(drifted['reconciliation']['handoff_stale'])
+        result = subprocess.run([sys.executable, '-B', handoff.__file__, self.root, change],
+                                capture_output=True, text=True)
+        packet = json.loads(result.stdout)
+        self.assertFalse(packet['local_exception_eligible'])
+        self.assertIn('Reconcile baseline and conflicts', packet['blockers'])
 
     def test_coverage_flags_prototype_review_status_mismatch(self):
         from graph_coverage import validate_coverage
