@@ -51,7 +51,7 @@ domain-memory/
 ├── 01-business/                    # Strategy (vision, Is/Is Not), glossary, capabilities, rules, policies
 ├── 02-processes/<scope>/           # Business flows and Scope Graph
 ├── 03-product/                     # Briefs, user journeys, DESIGN.md, EXPERIENCE.md, prototypes/
-├── 04-architecture/                # Strategic domain model, bounded contexts, shared contracts
+├── 04-architecture/                # Canonical domain model (entities/attributes/PII), bounded contexts, shared exchange contracts ({apis,events,data})
 └── 05-knowledge/                   # Durable patterns, best practices, lessons, known limitations
 ```
 
@@ -122,8 +122,9 @@ python scripts/memory_graph.py <domain-root> --check
 | `docs/.digest.md` | Fast executive orientation (`<= 5,000` chars, `< 60` lines) with `ARCHITECTURE`, `TESTS`, `CONSTRAINTS`, `DOCUMENTATION INDEX`, and `ROUTING`. |
 | `docs/.graph.json` | Macro document graph (`nodes[]`, `edges[]`, `related_docs`, `related_projects`). |
 | `docs/README.md` | Human-readable documentation navigation. |
-| `docs/adr/ARCHITECTURE.md` | Mandatory architecture patterns, layers, DI, and constraints (`<= 8,000` chars). |
+| `docs/adr/ARCHITECTURE.md` | Mandatory architecture patterns, layers, DI, and constraints (`<= 20,000` chars). |
 | `docs/adr/TESTS.md` | Mandatory test frameworks, commands, conventions, and coverage bars. |
+| `docs/adr/DATABASE.md`, `docs/adr/API-DESIGN.md` | Conditional service-level physical data dictionary and API contract ADRs (linked to `04-architecture/{domain-model,contracts/}` via `business_refs`). |
 | `docs/business/intent.md` | Project-level business intent and supported domain requirements. |
 | `docs/feature/*.md` | Feature behavior, contracts, feature routes (exact source and test paths), `## RED guidance`, and evidence-grounded `knowledge` claims. |
 

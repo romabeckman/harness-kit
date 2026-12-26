@@ -6,9 +6,10 @@ Use the Analysis label and participant language. Merge a fully resolved baseline
 [Phase 01 - Analysis] Architecture — <project or shared contract>
 Reusing <decisions and source IDs>. <Planned or observed status where relevant>.
 <Open choice or conflict and its effect on this delivery>
-1. <recommended option> — <evidence, benefit and tradeoff>
-2. <viable alternative> — <benefit and tradeoff>
-Which approach should we use? You can also specify another approach.
+A. <recommended option> (Recommended) — <evidence, benefit and tradeoff>
+B. <viable alternative> — <benefit and tradeoff>
+C. Other — specify another approach
+Which option should we use?
 Next — <remaining decision or path comparison>
 ```
 

@@ -513,6 +513,59 @@ class BuildDocsGraphTests(unittest.TestCase):
         self.assertIn("read: [must | optional]", template)
         self.assertIn("when: \"[required only for optional, max 300 chars]\"", template)
 
+    def test_database_and_api_design_adrs_with_business_refs_and_routing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            docs = Path(temp_dir) / "docs"
+            write_doc(docs / "adr" / "ARCHITECTURE.md", "adr:architecture")
+            write_doc(
+                docs / "adr" / "DATABASE.md",
+                "adr:database",
+                (
+                    'business_refs: ["domain-model:order"]\n'
+                    "edges:\n"
+                    "  - relation: references\n"
+                    '    target: "adr:architecture"'
+                ),
+                doc_type="adr",
+            )
+            write_doc(
+                docs / "adr" / "API-DESIGN.md",
+                "adr:api-design",
+                (
+                    'business_refs: ["contract:checkout-orders-api"]\n'
+                    "edges:\n"
+                    "  - relation: references\n"
+                    '    target: "adr:architecture"'
+                ),
+                doc_type="adr",
+            )
+            feature_edges = (
+                "edges:\n"
+                "  - relation: implements\n"
+                '    target: "adr:database"\n'
+                "    read: must\n"
+                "  - relation: references\n"
+                '    target: "adr:api-design"\n'
+                "    read: optional\n"
+                '    when: "Read when modifying checkout API endpoints"'
+            )
+            write_doc(docs / "feature" / "checkout.md", "feature:checkout", edges=feature_edges, doc_type="feature")
+
+            graph = build_docs_graph(docs)
+            nodes_by_id = {n["id"]: n for n in graph["nodes"]}
+            self.assertEqual(["domain-model:order"], nodes_by_id["adr:database"]["business_refs"])
+            self.assertEqual(["contract:checkout-orders-api"], nodes_by_id["adr:api-design"]["business_refs"])
+            self.assertEqual(["adr:database"], nodes_by_id["feature:checkout"]["related_docs"]["must_read"])
+            self.assertEqual(
+                [{"target": "adr:api-design", "description": "Read when modifying checkout API endpoints"}],
+                nodes_by_id["feature:checkout"]["related_docs"]["optional"],
+            )
+
+        refs_dir = Path(__file__).parents[1] / "references"
+        self.assertTrue((refs_dir / "DATA-API-RULES.md").is_file())
+        self.assertIn("DATA-API-RULES.md", (refs_dir / "DOCUMENT-CONTRACT.md").read_text(encoding="utf-8"))
+        self.assertIn("DATA-API-RULES.md", (refs_dir / "ARCHITECTURE-RULES.md").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

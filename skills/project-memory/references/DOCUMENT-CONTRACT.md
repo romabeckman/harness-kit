@@ -8,6 +8,7 @@ Read before any canonical edit, including consolidation or digest demotion. Read
 |---|---|---|
 | `docs/adr/ARCHITECTURE.md` | [ARCHITECTURE-RULES.md](ARCHITECTURE-RULES.md) | Architecture, layers, patterns, integrations; keep module summaries to name, purpose, and feature link |
 | `docs/adr/TESTS.md` | [TESTS-RULES.md](TESTS-RULES.md) | Actual test strategy, configuration, and commands |
+| `docs/adr/DATABASE.md`, `docs/adr/API-DESIGN.md` | [DATA-API-RULES.md](DATA-API-RULES.md) | Conditional service-level physical data dictionary and API contract ADR; link shared Business Memory IDs via `business_refs` |
 | Other `docs/adr/**/*.md` | [DOCUMENT-TEMPLATE.md](DOCUMENT-TEMPLATE.md) | One architectural decision or technical responsibility |
 | `docs/feature/**/*.md` | [DOCUMENT-TEMPLATE.md](DOCUMENT-TEMPLATE.md); [ONTOLOGY-RULES.md](ONTOLOGY-RULES.md) for consequential knowledge | One feature/domain; canonical concepts and claims |
 | `docs/business/**/*.md` | [BUSINESS-RULES.md](BUSINESS-RULES.md) | Business purpose, goals, and other supported business topics. Macro graph entries only. |

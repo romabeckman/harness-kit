@@ -11,6 +11,7 @@ from memory_graph import require, safe, text
 
 
 POINTER = re.compile(r'^<!-- initiative: ([a-f0-9]{64}) -->(?: <!-- semantic-rev: ([1-9]\d*) -->)?$', re.M)
+HUMAN_AUTHORITIES = ('user', 'human', 'human-validated decision')
 
 REQUIRED_CONTENT = {
     'decision': 'answer',
@@ -154,7 +155,7 @@ def prepare_bootstrap(root, change, candidate):
     return prepared
 
 
-def check_acceptance(previous, proposed, delta=None):
+def check_acceptance(previous, proposed, delta=None, *, prior_rows=None, upstream=None):
     for number, name in enumerate(graph.UPSTREAM_PHASES[:8], 1):
         phase = name.lower()
         if proposed.get(phase) != 'completed' or previous.get(phase) == 'completed':
@@ -162,7 +163,7 @@ def check_acceptance(previous, proposed, delta=None):
         code = f'{number:02}'
         require(delta is not None, f'{name}: attachment cannot approve a phase. Use awaiting_review.')
         accepted = any(
-            row['kind'] == 'decision' and row['authority'] in ('user', 'human', 'human-validated decision')
+            row['kind'] == 'decision' and row['authority'] in HUMAN_AUTHORITIES
             and row['content'].get('accepted_phase') == code
             and any(isinstance(item.get('affected_ids'), list) and row['id'] in item['affected_ids']
                     for item in delta['evidence'])
@@ -170,6 +171,31 @@ def check_acceptance(previous, proposed, delta=None):
         )
         require(delta['phase'] == code and delta['status'] == 'COMPLETED' and accepted,
                 f'{name}: missing human acceptance and linked evidence. Use awaiting_review.')
+        active = {}
+        partial_decisions = set()
+        for row in prior_rows or ():
+            if row['delta']['status'] == 'COMPLETED':
+                for entity in row['delta']['changes']:
+                    active[entity['kind'], entity['id']] = entity
+            else:
+                for entity in row['delta']['changes']:
+                    if entity['kind'] == 'decision' and entity['authority'] in HUMAN_AUTHORITIES:
+                        partial_decisions.add(entity['id'])
+        for entity in delta['changes']:
+            active[entity['kind'], entity['id']] = entity
+        completed_decisions = {eid for kind, eid in active if kind == 'decision'}
+        unpromoted = sorted(partial_decisions - completed_decisions)
+        require(not unpromoted,
+                f"{name}: promote partial human decisions into COMPLETED records before completing phase: {', '.join(unpromoted)}")
+        up = upstream or {}
+        has_pbb = up.get('pbb_id', 'none') != 'none' and up.get('artifact', 'none') != 'none'
+        active_kinds = {kind for kind, _ in active}
+        if phase == 'design':
+            require(has_pbb or {'functionality', 'pbi'}.issubset(active_kinds),
+                    'Design: persist functionality and pbi records or publish the PBB package before completing phase.')
+        if phase == 'synthesis' and proposed.get('design') == 'completed':
+            require(has_pbb,
+                    'Synthesis: materialize and publish the PBB package before completing Synthesis.')
 
 
 def preserve_active_phase(previous, proposed):
@@ -197,7 +223,10 @@ def publish(root, change, candidate, delta, expect):
         require(draft['id'] == change and draft.get('upstream'), 'Invalid checkpoint owner')
         if delta['phase'] == '07':
             preserve_active_phase(record['upstream'], draft['upstream'])
-        check_acceptance(record['upstream']['phases'], draft['upstream']['phases'], delta)
+        prior_rows = history(root, change, head, record['upstream']['checkpoint_revision'],
+                             record.get('initiative_revision'))
+        check_acceptance(record['upstream']['phases'], draft['upstream']['phases'], delta,
+                         prior_rows=prior_rows, upstream=draft['upstream'])
         rev = draft['upstream']['checkpoint_revision']
         key = digest(encoded(dict(owner=change, revision=rev, previous=previous, delta=delta)))
         updated = (body + f'\n\n<!-- initiative: {key} --> <!-- semantic-rev: {rev} -->\n').encode()
@@ -245,17 +274,95 @@ def create_bootstrap(root, change, prepared):
     return path
 
 
+def reconcile_baseline(root, change, *, local_only=False):
+    with graph.publication_lock(root):
+        record, token = state(root, change)
+        require(not record['archived'], 'Archived change')
+        plan = graph.change_plan(root, change)
+        require(not plan['domain_claim_conflicts'], 'Resolve domain claim conflicts before reconciling baseline')
+        bfp = plan['baseline_fingerprint']
+        require(bfp, 'Missing baseline fingerprint')
+        path = safe(root, record['path'])
+        old_bytes = path.read_bytes()
+        old_text = old_bytes.decode('utf8')
+        updated_text, count = re.subn(
+            r'(?m)^(- Last reconciled revision: ).+$',
+            rf'\g<1>{bfp}',
+            old_text,
+            count=1,
+        )
+        require(count == 1, 'Missing Last reconciled revision line')
+        if local_only:
+            if re.search(r'(?m)^- Sync: ', updated_text):
+                updated_text = re.sub(r'(?m)^(- Sync: ).+$', r'\g<1>local_only', updated_text, count=1)
+            else:
+                updated_text, ins = re.subn(
+                    r'(?m)^(- (?:Consolidation|Artifact availability): .+)$',
+                    r'\g<1>\n- Sync: local_only',
+                    updated_text,
+                    count=1,
+                )
+                require(ins == 1, 'Unable to insert Sync bullet')
+        current_rev = record['upstream']['checkpoint_revision']
+        if updated_text == old_text:
+            return dict(status='COMPLETED', change_id=change, revision=current_rev,
+                        baseline_fingerprint=bfp, updated=False, fingerprint=token)
+        new_rev = current_rev + 1
+        updated_text, rev_count = re.subn(
+            r'(?m)^(- Checkpoint revision: )\d+$',
+            rf'\g<1>{new_rev}',
+            updated_text,
+            count=1,
+        )
+        require(rev_count == 1, 'Missing Checkpoint revision line')
+        sync_note = ' (Sync: local_only)' if local_only else ''
+        entry = f'- TODAY [ai-agent]: Reconciled baseline revision to {bfp}{sync_note}.'
+        pointer_match = POINTER.search(updated_text)
+        if pointer_match:
+            before_ptr = updated_text[:pointer_match.start()].rstrip()
+            ptr_line = pointer_match.group(0)
+            updated_text = f'{before_ptr}\n{entry}\n\n{ptr_line}\n'
+        else:
+            updated_text = updated_text.rstrip() + f'\n{entry}\n'
+        updated_text = graph.stamp_history(old_text, updated_text)
+        require(read_pointer(updated_text) == (record.get('initiative_head'), record.get('initiative_revision')),
+                'Initiative pointer changed during baseline reconciliation')
+        body = POINTER.sub('', updated_text).rstrip()
+        draft = graph.read_record(root, path, content=body)
+        require(draft['id'] == change and draft.get('upstream'), 'Invalid reconciled checkpoint')
+        updated_bytes = updated_text.encode('utf8')
+        require(len(updated_text) <= graph.MARKDOWN_LIMIT, 'Checkpoint too large')
+
+        def unchanged():
+            require(state(root, change)[1] == token and path.read_bytes() == old_bytes, 'Concurrent edit')
+
+        graph.atomic_write(path, updated_bytes, unchanged, root=root)
+        try:
+            graph.publish_indexes(root)
+            _, new_token = state(root, change)
+            return dict(status='COMPLETED', change_id=change, revision=new_rev,
+                        baseline_fingerprint=bfp, updated=True, fingerprint=new_token)
+        except (OSError, ValueError, KeyboardInterrupt):
+            graph.atomic_write(path, old_bytes, lambda: require(path.read_bytes() == updated_bytes, 'Concurrent edit'), root=root)
+            graph.publish_indexes(root)
+            raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=['prepare-bootstrap','create-bootstrap','snapshot','retrieve','publish'])
+    parser.add_argument('operation', choices=['prepare-bootstrap','create-bootstrap','snapshot','retrieve','publish','reconcile-baseline'])
     parser.add_argument('root', type=Path)
     parser.add_argument('change')
     parser.add_argument('--candidate', type=Path)
     parser.add_argument('--delta', type=Path)
     parser.add_argument('--expect')
+    parser.add_argument('--local-only', action='store_true')
     args = parser.parse_args()
     root = args.root.resolve()
     try:
+        if args.operation == 'reconcile-baseline':
+            print(json.dumps(reconcile_baseline(root, args.change, local_only=args.local_only)))
+            return 0
         captured = None
         if args.operation in ('prepare-bootstrap', 'create-bootstrap', 'publish'):
             require(args.candidate, 'Missing --candidate')

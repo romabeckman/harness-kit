@@ -6,11 +6,24 @@ from pathlib import Path
 import sys
 
 
+SKIP_DESCENT_DIRS = {
+    ".git", "node_modules", ".venv", "venv", "__pycache__",
+    ".pytest_cache", ".mypy_cache", ".tox",
+}
+
+
 def is_business_memory_dir(path):
     return (
         (path / ".digest.md").is_file()
         and (path / "00-project-status" / "overview.md").is_file()
     )
+
+
+def is_reparse_or_symlink(path):
+    if path.is_symlink():
+        return True
+    is_junction = getattr(path, "is_junction", None)
+    return bool(is_junction and is_junction())
 
 
 def validate_destination(path, business_root=None):
@@ -44,9 +57,56 @@ def find_enclosed_business_memory(project_resolved, business_root=None):
     return None
 
 
-def validate_project_path(path, business_root=None, allow_workspace_root_as_project=False):
+def scan_subdirectories_for_aliases(root_resolved, business_root=None, *, allowed_child=None):
+    if not root_resolved.is_dir():
+        return
+    stack = [root_resolved]
+    seen = {root_resolved}
+    while stack:
+        current = stack.pop()
+        try:
+            entries = sorted(current.iterdir())
+        except OSError:
+            continue
+        for entry in entries:
+            if allowed_child is not None and entry == allowed_child:
+                continue
+            try:
+                is_link = is_reparse_or_symlink(entry)
+                is_dir = entry.is_dir()
+            except OSError:
+                continue
+            if not is_dir and not is_link:
+                continue
+            resolved_entry = entry.resolve()
+            redirected = is_link or not resolved_entry.is_relative_to(root_resolved)
+            if redirected:
+                validate_destination(entry, business_root)
+                continue
+            if is_dir:
+                if is_business_memory_dir(resolved_entry):
+                    raise ValueError(
+                        f"Project path '{root_resolved}' encloses business-memory '{resolved_entry}', "
+                        f"which is not a direct child. Use '{resolved_entry.parent}' as the workspace "
+                        f"and authorize a sibling software directory alongside '{resolved_entry.name}'."
+                    )
+                if entry.name in SKIP_DESCENT_DIRS:
+                    continue
+                if resolved_entry not in seen:
+                    seen.add(resolved_entry)
+                    stack.append(resolved_entry)
+
+
+def validate_project_path(
+    path,
+    business_root=None,
+    allow_workspace_root_as_project=False,
+    *,
+    scan_subdirs=True,
+):
     resolved = validate_destination(path, business_root)
     nested_memory = find_enclosed_business_memory(resolved, business_root)
+    allowed_child = None
     if nested_memory is not None:
         if nested_memory.parent != resolved:
             raise ValueError(
@@ -61,6 +121,22 @@ def validate_project_path(path, business_root=None, allow_workspace_root_as_proj
                 f"(for example, '{resolved / 'app'}'), or pass --allow-workspace-root-as-project only "
                 f"for an existing single-root repository explicitly confirmed by the operator."
             )
+        allowed_child = nested_memory
+    if scan_subdirs:
+        scan_subdirectories_for_aliases(resolved, business_root, allowed_child=allowed_child)
+    return resolved
+
+
+def validate_write_target(target_path, allowed_roots, business_root=None):
+    resolved = validate_destination(target_path, business_root)
+    absolute = target_path.absolute()
+    for parent in absolute.parents:
+        if any(parent.is_relative_to(root) for root in allowed_roots):
+            validate_destination(parent, business_root)
+    if not any(resolved.is_relative_to(root) for root in allowed_roots):
+        raise ValueError(
+            f"Write target '{target_path}' resolves to '{resolved}', outside authorized roots."
+        )
     return resolved
 
 
@@ -69,15 +145,33 @@ def validate_workspace(
     project_paths,
     business_root=None,
     allow_workspace_root_as_project=False,
+    target_paths=None,
 ):
     memory = business_root.resolve() if business_root is not None else None
     state = validate_destination(state_root, memory)
-    validate_destination(state / "docs" / "product", memory)
+    scan_subdirs = not bool(target_paths)
+    for sub in ("docs", "docs/product", "docs/specs", "docs/adr"):
+        validate_destination(state / sub, memory)
+    if scan_subdirs and (state / "docs").is_dir():
+        scan_subdirectories_for_aliases((state / "docs").resolve(), memory)
     projects = [
-        validate_project_path(path, memory, allow_workspace_root_as_project)
+        validate_project_path(
+            path,
+            memory,
+            allow_workspace_root_as_project,
+            scan_subdirs=scan_subdirs,
+        )
         for path in project_paths
     ]
-    return {"stateRoot": str(state), "projectPaths": [str(path) for path in projects]}
+    result = {"stateRoot": str(state), "projectPaths": [str(path) for path in projects]}
+    if target_paths:
+        allowed_roots = [state, *projects]
+        targets = [
+            validate_write_target(path, allowed_roots, memory)
+            for path in target_paths
+        ]
+        result["targetPaths"] = [str(path) for path in targets]
+    return result
 
 
 def nonempty_path(value):
@@ -96,6 +190,12 @@ def main():
         action="store_true",
         help="Allow a workspace root containing a direct-child business-memory as a project path (existing single-root repo only).",
     )
+    parser.add_argument(
+        "--target-path",
+        type=nonempty_path,
+        action="append",
+        help="Write destination path to validate against business-memory and authorized roots (repeatable; runs O(depth) target validation without full directory rescan).",
+    )
     args = parser.parse_args()
     try:
         print(
@@ -105,6 +205,7 @@ def main():
                     args.project_path,
                     args.business_root,
                     args.allow_workspace_root_as_project,
+                    args.target_path,
                 )
             )
         )

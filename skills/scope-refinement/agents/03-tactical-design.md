@@ -71,6 +71,7 @@ Then load accumulated domain context:
 READ ${specRoot}/docs/specs/${domain}/001-problem-space.md  → Event Storming, Ubiquitous Language (when present)
 READ ${specRoot}/docs/specs/${domain}/002-context-map.md    → Bounded Contexts, transport contracts, distributed workflows (when present)
 IF 001/002 were skipped (003/004-only run): rely on ${refinedScope}, ${refinementAnswers} and supplied ${orientation} / ARCHITECTURE.md context
+REUSE docs/adr/DATABASE.md, docs/adr/API-DESIGN.md, and supplied Business Memory 04-architecture/{domain-model,contracts/} refs when present — never contradict settled canonical field names, logical types, enums, PII/LGPD rules, or exchange contracts without flagging a conflict
 ```
 
 > CRITICAL: Do NOT force DDD architecture. Follow each project's docs/adr/ARCHITECTURE.md.
@@ -203,6 +204,10 @@ For each project in ${projectPaths}, open with the **Context Header**, write the
   ```
 
   <backend>
+  **Schema / Field Dictionary Delta** *(include only when persistence schemas change and fields are not already fully specified in `docs/adr/DATABASE.md`; Markdown table — exempt from `<code_snippet_rule>` line limits)*:
+  | Table / Collection | Field | Physical Type & Format | Null / Default | Constraints / FK / Index | PII / Canonical Ref |
+  |---|---|---|---|---|---|
+
   **Storage, Concurrency & Security Invariants** *(include when DB indexes/locks, retention, or cross-cutting security controls apply)*:
   | Store / Control | Keys / Indexes or Enforcement Point | Concurrency / Retention / Exact Rule |
   |---|---|---|

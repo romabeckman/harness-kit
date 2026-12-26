@@ -12,6 +12,22 @@ REVIEW_STATUS_LINE = re.compile(
     r'^\s*(?:-\s*)?(?:\*\*)?review_status(?::\*\*|\*\*:|:)\s*`?(pending_review|reviewed|changes_requested)`?\s*$',
     re.IGNORECASE,
 )
+ATTACHMENT_STATUS_LINE = re.compile(
+    r'^\s*(?:-\s*)?(?:\*\*)?Status(?::\*\*|\*\*:|:)\s*`?([a-z_]+)`?\s*$',
+    re.IGNORECASE,
+)
+
+
+def _attachment_status(path):
+    try:
+        lines = path.read_text(encoding='utf-8').splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        match = ATTACHMENT_STATUS_LINE.match(line)
+        if match:
+            return match.group(1).lower()
+    return None
 
 
 def _local_mapped_projects(root):
@@ -125,8 +141,62 @@ def validate_coverage(root, projects=()):
         if pid not in records or records[pid]['type'] != 'project':
             findings.append({'code': 'UNREGISTERED_LOCAL_PROJECT', 'project': pid})
 
+    testing_scopes = set()
+    has_global_testing = False
+    for record in records.values():
+        if not operational(record) or not record['path'].startswith('03-product/testing/'):
+            continue
+        covered = set(record['scopes']) | set(record.get('routing', {}).keys())
+        if covered:
+            testing_scopes.update(covered)
+        else:
+            has_global_testing = True
+
     for record in sorted(records.values(), key=lambda r: r['id']):
-        if record['type'] != 'change' or 'upstream' not in record:
+        if record['type'] != 'change':
+            continue
+        if record.get('archived') and record.get('state') == 'delivered':
+            name = record['id'].removeprefix('change:')
+            if 'upstream' in record:
+                phases = record['upstream'].get('phases', {})
+                cons = record['upstream'].get('consolidation')
+                if (
+                    any(phases.get(phase) == 'completed' for phase in ('vision', 'personas', 'design', 'synthesis'))
+                    and cons in {'not_applicable', 'pending'}
+                ):
+                    findings.append({
+                        'code': 'UNCONSOLIDATED_ARCHIVED_CHANGE',
+                        'change': record['id'],
+                        'consolidation': cons,
+                    })
+            arch_rel = f'00-project-status/architecture/{name}/ARCHITECTURE.md'
+            try:
+                arch_path = safe(root, arch_rel)
+            except ValueError:
+                arch_path = None
+            if arch_path and arch_path.is_file():
+                arch_status = _attachment_status(arch_path)
+                if arch_status not in {'consolidated', 'superseded'}:
+                    findings.append({
+                        'code': 'UNCONSOLIDATED_ARCHITECTURE_ATTACHMENT',
+                        'change': record['id'],
+                        'path': arch_rel,
+                        'actual': arch_status or 'missing',
+                    })
+            test_rel = f'00-project-status/testing/{name}/TEST-PLAN.md'
+            try:
+                test_path = safe(root, test_rel)
+            except ValueError:
+                test_path = None
+            if test_path and test_path.is_file() and _attachment_status(test_path) == 'completed' and record['scopes']:
+                if not has_global_testing and not (set(record['scopes']) & testing_scopes):
+                    findings.append({
+                        'code': 'MISSING_TEST_CATALOG_PROMOTION',
+                        'change': record['id'],
+                        'path': test_rel,
+                        'scopes': list(record['scopes']),
+                    })
+        if 'upstream' not in record:
             continue
         proto_detail = record['upstream'].get('prototype_detail') or {}
         proto_rel = proto_detail.get('path')

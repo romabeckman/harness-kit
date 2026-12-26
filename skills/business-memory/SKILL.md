@@ -76,7 +76,7 @@ For `setup`, inventory the resolved root read-only. Confirm unapproved restructu
 ### Read-only audit checklist (`review`)
 
 Audit the selected scope without writing files:
-1. Run `memory_graph.py --check`.
+1. Run `memory_graph.py --check` and `memory_graph.py --coverage` (verifying graph reachability plus staging-to-canonical promotion findings: `UNCONSOLIDATED_ARCHIVED_CHANGE`, `UNCONSOLIDATED_ARCHITECTURE_ATTACHMENT`, `MISSING_TEST_CATALOG_PROMOTION`, `UNREGISTERED_LOCAL_PROJECT`, `PROTOTYPE_REVIEW_STATUS_MISMATCH`).
 2. Check whole-file LF budgets (`<= 20,000`; `.digest.md <= 5,000` & `< 60` lines).
 3. Verify domain-wide `scopes: []` records are routed to governed scopes (`read: must | optional`).
 4. Verify evolved rules/policies/capabilities/requirements use numbered atomic clauses (`R1…`) with active/incoming obligations first.
