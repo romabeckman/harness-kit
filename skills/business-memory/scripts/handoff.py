@@ -271,6 +271,18 @@ def audit(root, change, *, artifact_root=None, persist_checklist=False):
     if up.get('consolidation') in {'conflict_blocked', 'failed'}:
         add(human_gaps, 'consolidation_blocked', f"Consolidation is {up.get('consolidation')}.",
             'Resolve consolidation conflict or failure before handoff.')
+    if (
+        any(phases.get(phase) == 'completed' for phase in ('vision', 'personas', 'design', 'synthesis'))
+        and up.get('consolidation') in {'not_applicable', 'pending'}
+    ):
+        add(
+            auto_gaps,
+            'upstream_consolidation_pending',
+            f"Completed upstream phases exist, but Consolidation is {up.get('consolidation')}.",
+            'Consolidate approved upstream knowledge (strategy/vision, capabilities/rules, processes, briefs, roadmap) '
+            'into 01-03 via business-memory consolidate, set Consolidation to partial or consolidated, '
+            'and then run reconcile-baseline.',
+        )
     if record.get('blocked') or record.get('archived') or set(phases.values()) & {'blocked', 'stale'}:
         add(human_gaps, 'blocked_or_stale_phase', 'Change is blocked, archived, or has blocked/stale phases.',
             'Resolve active blockers or re-validate stale phases before handoff.')

@@ -3993,7 +3993,8 @@ class UpstreamCheckpointTests(unittest.TestCase):
         auto_codes = {g['code'] for g in report['auto_gaps']}
         human_codes = {g['code'] for g in report['human_gaps']}
         self.assertTrue({'unpromoted_partial_decisions', 'missing_design_records',
-                         'missing_pbb_package', 'baseline_unreconciled'}.issubset(auto_codes), auto_codes)
+                         'missing_pbb_package', 'baseline_unreconciled',
+                         'upstream_consolidation_pending'}.issubset(auto_codes), auto_codes)
         self.assertTrue({'missing_handoff_target', 'missing_handoff_authorization'}.issubset(human_codes), human_codes)
         checklist_file = Path(report['checklist_path'])
         self.assertTrue(checklist_file.is_file())
@@ -4030,7 +4031,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
             'PBB ID': 'checkout-fast',
             'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
             'Artifact availability': 'local_only',
-            'Consolidation': 'not_applicable',
+            'Consolidation': 'consolidated',
         }, {
             'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
             'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
@@ -4221,6 +4222,7 @@ class UpstreamCheckpointTests(unittest.TestCase):
                 'Latest milestone': 'M07', 'PBB ID': 'pages-ui',
                 'Artifact': 'design-repo@abc1234:docs/pbb/pages-ui/PBB.md',
                 'Artifact availability': 'shared',
+                'Consolidation': 'consolidated',
             },
             {'Prototyping': ('completed', 'Reviewed')},
             [f'- Prototype: {proto} (low, static, reviewed)'],
@@ -4389,6 +4391,147 @@ class UpstreamCheckpointTests(unittest.TestCase):
         scope_ids = {r['id'] for r in plan['scope_index']}
         self.assertTrue({'domain-model:order', 'contract:checkout-orders-api'}.issubset(must_ids))
         self.assertTrue({'contract:order-confirmed-event', 'contract:order-export-data'}.issubset(scope_ids))
+
+    def test_handoff_audit_flags_unconsolidated_upstream_phases(self):
+        import handoff
+        import pbb_package
+
+        self.checkout_domain()
+        bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        package = self.root / '00-project-status/pbb/chg-001/checkout-fast'
+        package.mkdir(parents=True)
+        fixture = Path(__file__).parents[2] / 'pbb-design/tests/course.json'
+        document = json.loads(fixture.read_text(encoding='utf8'))
+        for row in document['records']:
+            if row['id'].startswith('PBI'):
+                row['fields']['Refinement state'] = 'ready_for_refinement'
+        (package / 'PBB.md').write_text(pbb_package.render(document, False), encoding='utf8')
+
+        for bad_consolidation in ('not_applicable', 'pending'):
+            with self.subTest(consolidation=bad_consolidation):
+                change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+                    'Mode': 'full', 'Current phase': 'handoff',
+                    'Baseline revision': 'unpinned:local-bootstrap',
+                    'Last reconciled revision': bfp,
+                    'Latest milestone': 'M08 — Synthesis reviewed',
+                    'PBB ID': 'checkout-fast',
+                    'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+                    'Artifact availability': 'local_only',
+                    'Consolidation': bad_consolidation,
+                }, {
+                    'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+                    'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+                    'Prototyping': ('skipped', 'API only'), 'Synthesis': 'completed', 'Handoff': 'pending',
+                }, extra_bullets=['- Sync: local_only', '- Selected PBIs: all']))
+                m.reconcile(self.root, write=True, active_change='change:chg-001')
+                report = handoff.audit(self.root, change)
+                self.assertIn('upstream_consolidation_pending', {g['code'] for g in report['auto_gaps']})
+                self.assertFalse(report['ready_for_handoff_proposal'])
+
+        for good_consolidation in ('partial', 'consolidated'):
+            with self.subTest(consolidation=good_consolidation):
+                change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+                    'Mode': 'full', 'Current phase': 'handoff',
+                    'Baseline revision': 'unpinned:local-bootstrap',
+                    'Last reconciled revision': bfp,
+                    'Latest milestone': 'M08 — Synthesis reviewed',
+                    'PBB ID': 'checkout-fast',
+                    'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+                    'Artifact availability': 'local_only',
+                    'Consolidation': good_consolidation,
+                }, {
+                    'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+                    'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+                    'Prototyping': ('skipped', 'API only'), 'Synthesis': 'completed', 'Handoff': 'pending',
+                }, extra_bullets=['- Sync: local_only', '- Selected PBIs: all']))
+                m.reconcile(self.root, write=True, active_change='change:chg-001')
+                report = handoff.audit(self.root, change)
+                self.assertNotIn('upstream_consolidation_pending', {g['code'] for g in report['auto_gaps']})
+                self.assertTrue(report['ready_for_handoff_proposal'])
+
+        # Early discovery-only change without completed Vision/Personas/Design/Synthesis does not trigger.
+        early = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Mode': 'discovery', 'Current phase': 'discovery',
+            'Baseline revision': 'unpinned:local-bootstrap',
+            'Last reconciled revision': bfp,
+            'Latest milestone': 'M01 — Discovery reviewed',
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+            'Consolidation': 'not_applicable',
+        }, {
+            'Discovery': 'completed', 'Vision': 'pending', 'Personas': 'pending',
+            'Design': 'pending', 'Assessment': 'pending', 'Sequencing': 'pending',
+            'Prototyping': 'pending', 'Synthesis': 'pending', 'Handoff': 'pending',
+        }, extra_bullets=['- Sync: local_only']))
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+        early_report = handoff.audit(self.root, early)
+        self.assertNotIn('upstream_consolidation_pending', {g['code'] for g in early_report['auto_gaps']})
+
+    def test_coverage_flags_unconsolidated_staging_on_archived_changes(self):
+        from graph_coverage import validate_coverage
+
+        self.checkout_domain()
+        cp = self.checkpoint_block({
+            'Mode': 'full', 'Scope': 'checkout', 'Current phase': 'handoff',
+            'Baseline revision': 'unpinned:local-bootstrap',
+            'Last reconciled revision': 'abc123',
+            'Latest milestone': 'M09 (partial) — Local handoff',
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+            'Consolidation': 'not_applicable',
+        }, {
+            'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+            'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+            'Prototyping': ('skipped', 'API only'), 'Synthesis': 'completed', 'Handoff': 'awaiting_review',
+        }, extra_bullets=['- Sync: local_only'])
+        archived = self.record(
+            '00-project-status/changes/archived/chg-001.md',
+            {
+                'id': 'change:chg-001', 'type': 'change', 'scopes': ['checkout'],
+                'state': 'delivered', 'blocked': False, 'projects': [],
+                'edges': [{'target': 'capability:checkout', 'relation': 'evolves'}],
+            },
+            ('OBJECTIVE', 'CURRENT STATE', 'TRACEABILITY', 'DELIVERY PROGRESS', 'NEXT ACTION', 'BLOCKERS', 'EVIDENCE', 'HISTORY'),
+        )
+        archived.write_text(
+            archived.read_text(encoding='utf-8').replace(
+                '## TRACEABILITY',
+                '## UPSTREAM CHECKPOINT\n' + cp + '\n\n## TRACEABILITY',
+            ),
+            encoding='utf-8',
+        )
+        arch_doc = self.root / '00-project-status/architecture/chg-001/ARCHITECTURE.md'
+        arch_doc.parent.mkdir(parents=True, exist_ok=True)
+        arch_doc.write_text('# Architecture\n\n- Status: approved\n', encoding='utf-8')
+        test_doc = self.root / '00-project-status/testing/chg-001/TEST-PLAN.md'
+        test_doc.parent.mkdir(parents=True, exist_ok=True)
+        test_doc.write_text('# Test Plan\n\n- Status: completed\n', encoding='utf-8')
+
+        m.reconcile(self.root, write=True)
+        report = validate_coverage(self.root)
+        self.assertEqual('FAIL', report['status'])
+        codes = {f['code'] for f in report['findings']}
+        self.assertTrue({
+            'UNCONSOLIDATED_ARCHIVED_CHANGE',
+            'UNCONSOLIDATED_ARCHITECTURE_ATTACHMENT',
+            'MISSING_TEST_CATALOG_PROMOTION',
+        }.issubset(codes), report['findings'])
+
+        # Resolve all three staging promotion gaps and re-check.
+        archived.write_text(
+            archived.read_text(encoding='utf-8').replace('- Consolidation: not_applicable', '- Consolidation: consolidated'),
+            encoding='utf-8',
+        )
+        arch_doc.write_text('# Architecture\n\n- Status: consolidated\n', encoding='utf-8')
+        self.record(
+            '03-product/testing/checkout.md',
+            {
+                'id': 'testing:checkout', 'type': 'testing', 'scopes': ['checkout'],
+                'edges': [{'target': 'capability:checkout', 'relation': 'supports'}],
+            },
+        )
+        m.reconcile(self.root, write=True)
+        clean = validate_coverage(self.root)
+        self.assertEqual('PASS', clean['status'], clean['findings'])
+        self.assertEqual([], clean['findings'])
 
 
 if __name__ == '__main__': unittest.main()
