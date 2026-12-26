@@ -25,6 +25,25 @@ HEADINGS = [f"## {i}. {name}" for i, name in enumerate(NAMES, 1)]
 TRACE = ("PBI", "Functionality", "Persona", "Problem", "Expectation", "Decisions")
 PLACEHOLDER = "<!-- ORIGINAL_SCOPE -->"
 ID = re.compile(r"([A-Z]+)(\d{2,})")
+VCS_NAMES = {".git", ".hg", ".svn", ".bzr", "cvs", "_darcs"}
+ALLOWED_ASSET_SUFFIXES = {
+    ".md", ".html", ".htm", ".css", ".svg",
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".avif",
+    ".woff", ".woff2", ".ttf", ".otf",
+    ".js", ".mjs", ".cjs", ".json", ".txt", ".csv", ".pdf", ".mmd",
+}
+SENSITIVE_DATA_STEMS = re.compile(
+    r"^(?:credentials|secrets?|service[-_]?account|auth|tokens?|apikeys?|api[-_]?keys?|env|dotenv)(?:[-_.].*)?$",
+    re.I,
+)
+SECRET_CONTENT = re.compile(
+    rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"
+    rb"|AKIA[0-9A-Z]{16}"
+    rb"|gh[pousr]_[A-Za-z0-9]{36}"
+    rb"|sk_live_[A-Za-z0-9]{20,}"
+    rb"|xox[baprs]-[A-Za-z0-9-]{10,}"
+)
+TEXT_SCAN_SUFFIXES = {".md", ".html", ".htm", ".css", ".svg", ".js", ".mjs", ".cjs", ".json", ".txt", ".csv", ".mmd"}
 MULTI = {"Problems": ("PR",), "Expectations": ("EX",), "Personas": ("PE",),
          "Additional problems": ("PR",), "Additional expectations": ("EX",),
          "Basis": ("S", "Q", "A"), "Decision refs": ("Q", "A"), "Supersedes": ("Q",),
@@ -245,9 +264,23 @@ def check_entry(text, sdk):
     return records
 
 
+def validate_asset(path, data=None):
+    parts = Path(path).parts
+    for part in parts:
+        require(part.lower() not in VCS_NAMES, f"VCS metadata not allowed: {path}")
+        require(not part.startswith("."), f"Hidden path not allowed: {path}")
+    suffix = Path(path).suffix.lower()
+    require(suffix in ALLOWED_ASSET_SUFFIXES, f"Disallowed file type: {path}")
+    if suffix in {".json", ".txt", ".csv"}:
+        require(not SENSITIVE_DATA_STEMS.fullmatch(Path(path).stem), f"Sensitive file name not allowed: {path}")
+    if data is not None and suffix in TEXT_SCAN_SUFFIXES:
+        require(not SECRET_CONTENT.search(data), f"Potential credential or private key in {path}")
+
+
 def safe(root, path):
     parts = path.split("/")
     require(all(part not in ("", ".", "..") and "\\" not in part and ":" not in part
+                and part.lower() not in VCS_NAMES and not part.startswith(".")
                 and part == part.rstrip(". ") and not Path(part).is_reserved() for part in parts),
             f"Invalid relative path: {path}")
     return root.joinpath(*parts)
@@ -256,12 +289,15 @@ def safe(root, path):
 def files(root):
     require(not root.is_symlink() and root.is_dir(), f"Invalid root {root}")
     for child in sorted(root.iterdir()):
+        require(child.name.lower() not in VCS_NAMES, f"VCS metadata not allowed: {child}")
+        require(not child.name.startswith("."), f"Hidden path not allowed: {child}")
         require(not child.is_symlink() and child.resolve().is_relative_to(root.resolve()),
                 f"Unsafe file: {child}")
         if child.is_dir():
             yield from files(child)
         else:
             require(child.is_file(), f"Not a regular file: {child}")
+            validate_asset(child.name, child.read_bytes())
             yield child
 
 

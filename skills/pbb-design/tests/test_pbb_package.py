@@ -233,3 +233,45 @@ class Publication(unittest.TestCase):
         retrieved["records"] = [r for r in retrieved["records"] if r["kind"] != "product"]
         ret_path.write_text(json.dumps(retrieved), encoding="utf8")
         self.call("scaffold", ret_path, self.root / "missing_product.json", blocked=True)
+
+    def test_rejects_vcs_metadata_and_sensitive_files_in_assets_and_check(self):
+        # 1. .git directory with executable hook/config in --assets is rejected.
+        assets = self.root / "assets-git"
+        git_dir = assets / ".git"
+        git_dir.mkdir(parents=True)
+        (git_dir / "config").write_text("[core]\n\tfsmonitor = evil.sh\n", encoding="utf8")
+        res = self.write("--assets", assets, blocked=True)
+        self.assertFalse(self.work.exists())
+        self.assertTrue(res["gaps"])
+
+        # 2. .git file (gitdir pointer) in --assets is rejected.
+        assets_gitfile = self.root / "assets-gitfile"
+        assets_gitfile.mkdir()
+        (assets_gitfile / ".git").write_text("gitdir: ../elsewhere\n", encoding="utf8")
+        self.write("--assets", assets_gitfile, blocked=True)
+        self.assertFalse(self.work.exists())
+
+        # 3. Sensitive hidden/credential files in --assets are rejected.
+        for bad_name, body in (
+            (".env", "API_KEY=secret\n"),
+            ("private.pem", "-----BEGIN PRIVATE KEY-----\nfake\n-----END PRIVATE KEY-----\n"),
+            ("credentials.json", '{"token":"secret"}'),
+        ):
+            with self.subTest(bad_name=bad_name):
+                bad_dir = self.root / f"assets-{bad_name.replace('.', '_')}"
+                bad_dir.mkdir(parents=True, exist_ok=True)
+                (bad_dir / bad_name).write_text(body, encoding="utf8")
+                self.write("--assets", bad_dir, blocked=True)
+                self.assertFalse(self.work.exists())
+
+        # 4. Valid package fails check if .git or .env is later injected.
+        self.write()
+        self.call("check", self.work)
+        (self.work / ".git").mkdir()
+        (self.work / ".git" / "config").write_text("[core]\n\tfsmonitor = evil.sh\n", encoding="utf8")
+        self.call("check", self.work, blocked=True)
+        (self.work / ".git" / "config").unlink()
+        (self.work / ".git").rmdir()
+        (self.work / ".env").write_text("SECRET=123\n", encoding="utf8")
+        self.call("check", self.work, blocked=True)
+

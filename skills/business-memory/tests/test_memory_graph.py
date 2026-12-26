@@ -2215,6 +2215,122 @@ class UpstreamCheckpointTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Missing structural specification'):
                 design.verify(self.root, 'change:chg-001')
 
+    def test_publish_and_verify_enforce_static_behavior_and_block_embedded_active_content(self):
+        import business_design as design
+        self.checkout_domain()
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+        }))
+        args = (self.root, 'change:chg-001', 'none')
+        payloads = [
+            ('script-tag', '<script>alert(1)</script>'),
+            ('srcdoc-encoded', '<iframe srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"></iframe>'),
+            ('iframe-data-url', '<iframe src="data:text/html,<script>alert(1)</script>"></iframe>'),
+            ('anchor-data-url', '<a href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">open</a>'),
+            ('object-data-url', '<object data="data:text/html,<script>alert(1)</script>"></object>'),
+            ('svg-slash-handler', '<svg/onload=alert(1)></svg>'),
+            ('entity-js-href', '<a href="&#106;avascript:alert(1)">go</a>'),
+            ('meta-refresh', '<meta http-equiv="refresh" content="0;url=javascript:alert(1)">'),
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder) / 'work'
+            variant = work / 'ui-prototype/static-check'
+            variant.mkdir(parents=True)
+            candidate = work.parent / 'draft.md'
+            content = change.read_text(encoding='utf8').replace('Checkpoint revision: 7', 'Checkpoint revision: 8')
+            content = content.replace(
+                '- Consolidation:',
+                '- Prototype: 03-product/design/prototypes/chg-001/static-check/README.md (high, static, pending_review)\n- Consolidation:',
+            )
+            candidate.write_text(
+                content.replace('docs/pbb/checkout-fast/PBB.md', '01-business/capabilities/checkout.md'),
+                encoding='utf8',
+            )
+            (variant / 'README.md').write_text(
+                'Behavior: static\n[Open](index.html)\n## Structural Specification\nScreen\n',
+                encoding='utf8',
+            )
+            for label, html in payloads:
+                with self.subTest(payload=label):
+                    (variant / 'index.html').write_text(html, encoding='utf8')
+                    with self.assertRaisesRegex(ValueError, 'Static'):
+                        design.publish(*args, work, candidate, design.snapshot(*args))
+
+            # Mismatched README behavior vs checkpoint behavior is rejected on publish.
+            (variant / 'index.html').write_text('<main>Clean</main>', encoding='utf8')
+            (variant / 'README.md').write_text(
+                'Behavior: scripted\n[Open](index.html)\n## Structural Specification\nScreen\n',
+                encoding='utf8',
+            )
+            with self.assertRaisesRegex(ValueError, 'Behavior'):
+                design.publish(*args, work, candidate, design.snapshot(*args))
+
+            # Clean static prototype publishes successfully.
+            (variant / 'README.md').write_text(
+                'Behavior: static\n[Open](index.html)\n## Structural Specification\nScreen\n',
+                encoding='utf8',
+            )
+            design.publish(*args, work, candidate, design.snapshot(*args))
+            design.verify(self.root, 'change:chg-001')
+
+            # Tampering published static HTML or adding a script fails verify().
+            published_html = self.root / '03-product/design/prototypes/chg-001/static-check/index.html'
+            for label, html in payloads[:3]:
+                with self.subTest(verify_payload=label):
+                    published_html.write_text(html, encoding='utf8')
+                    with self.assertRaisesRegex(ValueError, 'Static'):
+                        design.verify(self.root, 'change:chg-001')
+            published_html.write_text('<main>Clean</main>', encoding='utf8')
+            (published_html.parent / 'app.js').write_text('console.log(1);', encoding='utf8')
+            with self.assertRaisesRegex(ValueError, 'Static'):
+                design.verify(self.root, 'change:chg-001')
+
+    def test_business_design_blocks_dotfiles_vcs_and_sensitive_files(self):
+        import business_design as design
+        self.checkout_domain()
+        change = self.write_upstream_change()
+        args = (self.root, 'change:chg-001', 'checkout-fast')
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder) / 'package'
+            work.mkdir()
+            (work / 'PBB.md').write_text('# Checkout\nPBB-Contract: 2\n', encoding='utf8')
+            candidate = Path(folder) / 'candidate.md'
+            content = change.read_text(encoding='utf8').replace('docs/pbb/', '00-project-status/pbb/chg-001/')
+            candidate.write_text(content.replace('Checkpoint revision: 7', 'Checkpoint revision: 8'), encoding='utf8')
+
+            for bad_name, body in (
+                ('.env', 'API_SECRET=fake_value\n'),
+                ('.git', 'gitdir: ../elsewhere\n'),
+                ('credentials.json', '{"secret": "fake"}\n'),
+                ('server.key', '-----BEGIN PRIVATE KEY-----\nfake\n-----END PRIVATE KEY-----\n'),
+                ('notes.txt', '-----BEGIN RSA PRIVATE KEY-----\nfake\n-----END RSA PRIVATE KEY-----\n'),
+            ):
+                with self.subTest(publish_blocked=bad_name):
+                    bad = work / bad_name
+                    bad.write_text(body, encoding='utf8')
+                    try:
+                        with self.assertRaises(ValueError):
+                            design.publish(*args, work, candidate, design.snapshot(*args))
+                    finally:
+                        bad.unlink()
+
+            # Clean package publishes and exposes manifest via CLI.
+            script = Path(__file__).parents[1] / 'scripts/business_design.py'
+            res = subprocess.run(
+                [sys.executable, '-B', script, 'publish', *map(str, args),
+                 '--work', str(work), '--candidate', str(candidate), '--expect', design.snapshot(*args)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertIn('00-project-status/pbb/chg-001/checkout-fast/PBB.md', payload.get('files', []))
+
+            # Injecting .env into canonical PBB folder fails verify().
+            leaked = self.root / '00-project-status/pbb/chg-001/checkout-fast/.env'
+            leaked.write_text('API_SECRET=fake_value\n', encoding='utf8')
+            with self.assertRaises(ValueError):
+                design.verify(self.root, 'change:chg-001')
+
     def test_design_cli_scoped_check_rejects_legacy_but_retrieval_allows_migration(self):
         self.checkout_domain()
         self.write_upstream_change()
