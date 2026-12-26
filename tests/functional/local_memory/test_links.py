@@ -5,7 +5,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).parents[1] / 'scripts/local_memory.py'
+from helpers.paths import skill_script
+
+SCRIPT = skill_script('local-memory', 'local_memory.py')
 
 
 class LinkTests(unittest.TestCase):

@@ -2,19 +2,17 @@
 import hashlib
 import json
 from pathlib import Path
-import sys
-
 import pytest
 
-import test_memory_graph
+from helpers.business_memory import MemoryGraphTestCase
+from helpers.paths import load_skill_module
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
-import change_lifecycle as lifecycle
+lifecycle = load_skill_module("business-memory", "change_lifecycle")
 
 
 @pytest.fixture
 def memory():
-    fixture = test_memory_graph.GraphTests()
+    fixture = MemoryGraphTestCase()
     fixture.setUp()
     try:
         yield fixture

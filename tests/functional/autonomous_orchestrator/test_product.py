@@ -5,8 +5,10 @@ import sys
 import tempfile
 import unittest
 
-SCRIPT = Path(__file__).with_name("product.py")
-CONFIG_SCRIPT = SCRIPT.with_name("bootstrap_config.py")
+from helpers.paths import skill_script
+
+SCRIPT = skill_script("autonomous-orchestrator", "product.py")
+CONFIG_SCRIPT = skill_script("autonomous-orchestrator", "bootstrap_config.py")
 
 
 class ProductTest(unittest.TestCase):

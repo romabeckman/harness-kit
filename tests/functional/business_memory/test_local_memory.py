@@ -6,8 +6,10 @@ import tomllib
 import unittest
 from pathlib import Path
 
+from helpers.paths import skill_script
 
-SCRIPT = Path(__file__).parents[1] / 'scripts/local_memory.py'
+
+SCRIPT = skill_script('business-memory', 'local_memory.py')
 
 
 class LocalMemoryTests(unittest.TestCase):

@@ -6,8 +6,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from helpers.paths import skill_scripts_dir
 
-SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
+
+SCRIPTS = skill_scripts_dir('business-memory')
 
 
 class SetupTests(unittest.TestCase):

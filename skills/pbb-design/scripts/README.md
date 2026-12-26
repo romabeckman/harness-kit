@@ -15,7 +15,7 @@ Project the reconciled records available at the selected revision. A discovery c
 
 ## Projection
 
-Use [course.json](../tests/course.json) as the minimal complete example. Follow the [document contract](../references/output-contract.md) for field names, values, provenance and semantics. Use actual JSON arrays for ID lists, integers for known ranks and steps, null for unknown scalars. The writer derives traceability and the companion index. Preserve record order and assigned IDs.
+Use [course.json](../../../tests/fixtures/pbb-design/course.json) as the minimal complete example. Follow the [document contract](../references/output-contract.md) for field names, values, provenance and semantics. Use actual JSON arrays for ID lists, integers for known ranks and steps, null for unknown scalars. The writer derives traceability and the companion index. Preserve record order and assigned IDs.
 
 | Key | Value |
 | --- | --- |
