@@ -56,6 +56,8 @@ def verify_selection(upstream, records):
         selected = sorted(items)
     require(selected, 'Missing Selected PBIs')
     deferred = set(upstream.get('deferred_pbis', []))
+    missing = sorted(deferred.difference(items))
+    require(not missing, 'Deferred PBIs missing from active PBB: ' + ', '.join(missing))
     invalid = [key for key in selected if key in deferred or items.get(key) != 'ready_for_refinement']
     require(not invalid, 'Missing, deferred or unready PBIs: ' + ', '.join(invalid))
     return selected

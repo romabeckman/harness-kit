@@ -2881,6 +2881,20 @@ class UpstreamCheckpointTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'other'):
             handoff.verify_selection(up, records)
 
+    def test_handoff_preflight_checks_deferred_ids_without_requiring_readiness(self):
+        import handoff
+        records = {'PBI01': {'Refinement state': 'ready_for_refinement'},
+                   'PBI02': {'Refinement state': 'needs_clarification'}}
+        up = dict(pbb_id='checkout', selected_pbis=['pbb:checkout:PBI01'],
+                  deferred_pbis=['pbb:checkout:PBI02'])
+        self.assertEqual(handoff.verify_selection(up, records), up['selected_pbis'])
+        up['deferred_pbis'] += ['pbb:checkout:PBI99', 'pbb:other:PBI02']
+        with self.assertRaises(ValueError) as error:
+            handoff.verify_selection(up, records)
+        self.assertIn('pbb:checkout:PBI99', str(error.exception))
+        self.assertIn('pbb:other:PBI02', str(error.exception))
+        self.assertNotIn('pbb:checkout:PBI02', str(error.exception))
+
     def test_handoff_preflight_rejects_answered_next_action(self):
         import handoff
         sections = {'INTERVIEW': ['| Q05 | 09 | answered | Proceed? | Yes | decision:1 |'],
@@ -2950,12 +2964,14 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertFalse(packet['reconciliation']['handoff_stale'])
 
         # Promoting the whole change while PBI02 is deferred is rejected.
-        self.write_upstream_change(
-            state='in_development',
-            checkpoint=self.handoff_checkpoint(bfp, 'pbb:checkout-fast:PBI01', 'pbb:checkout-fast:PBI02'),
-        )
-        with self.assertRaisesRegex(ValueError, 'Deferred PBIs remain in discovery'):
-            m.build(self.root)
+        for state in ('in_development', 'validated', 'delivered'):
+            with self.subTest(state=state):
+                self.write_upstream_change(
+                    state=state,
+                    checkpoint=self.handoff_checkpoint(bfp, 'pbb:checkout-fast:PBI01', 'pbb:checkout-fast:PBI02'),
+                )
+                with self.assertRaisesRegex(ValueError, 'Deferred PBIs remain in discovery'):
+                    m.build(self.root)
 
         # 2. Downstream delivery evidence returns via business-memory sync on the same change (slice-level progress).
         self.write_upstream_change(
@@ -3006,6 +3022,22 @@ class UpstreamCheckpointTests(unittest.TestCase):
         ]))
         with self.assertRaisesRegex(ValueError, 'requires PBB package and Selected PBIs'):
             m.build(self.root)
+
+    def test_downstream_partial_closeout_routes_to_slice_progress(self):
+        downstream = Path(__file__).parents[2] / 'run-downstream'
+        messages = (downstream / 'templates/participant-messages.md').read_text(encoding='utf8')
+        phase = next(line for line in messages.splitlines() if '[Phase 04 - Reconciliation]' in line)
+        self.assertIn('../references/execution.md#reconciliation', phase)
+        execution = (downstream / 'references/execution.md').read_text(encoding='utf8')
+        closeout = execution.split('## Reconciliation')[1].split('## Delivery feedback')[0]
+        for term in ('Deferred PBIs', 'discovery', 'DELIVERY PROGRESS', 'validated', 'delivered'):
+            self.assertIn(term, closeout)
+        self.assertIn('**ALWAYS** present one explicit choice unless already answered and **STOP**', closeout)
+        partial, complete = closeout.split('**No deferred PBIs', 1)
+        for branch in (partial, complete, phase):
+            self.assertEqual(branch.count('**(a)**'), 1)
+            self.assertEqual(branch.count('**(b)**'), 1)
+            self.assertLess(branch.index('**(a)**'), branch.index('**(b)**'))
 
     def test_consumer_skills_declare_upstream_handoff_intake(self):
         skills_root = Path(__file__).parents[2]
