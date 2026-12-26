@@ -234,6 +234,47 @@ class Publication(unittest.TestCase):
         ret_path.write_text(json.dumps(retrieved), encoding="utf8")
         self.call("scaffold", ret_path, self.root / "missing_product.json", blocked=True)
 
+    def test_scaffold_resolves_priority_by_refs_fallback(self):
+        retrieved = {
+            "status": "COMPLETED",
+            "change_id": "change:chg-003",
+            "revision": 5,
+            "records": [
+                {
+                    "id": "product:catalog", "kind": "product", "authority": "human", "refs": [],
+                    "content": {"intent": "Catálogo de livros.", "scope": "Cadastro e consulta."},
+                },
+                {
+                    "id": "pbi:book-01", "kind": "pbi", "authority": "human", "refs": [],
+                    "content": {"description": "Cadastrar livro", "outcome": "Livro salvo",
+                                "readiness": "ready_for_refinement"},
+                },
+                {
+                    "id": "pbi:book-02", "kind": "pbi", "authority": "human", "refs": [],
+                    "content": {"description": "Consultar livro", "outcome": "Livro consultado",
+                                "readiness": "ready_for_refinement"},
+                },
+                {
+                    "id": "prio:book-01", "kind": "priority", "authority": "human", "refs": ["pbi:book-01"],
+                    "content": {"rank": 1, "status": "confirmed", "reason": "Base do catálogo."},
+                },
+                {
+                    "id": "pbi:book-02", "kind": "priority", "authority": "human", "refs": [],
+                    "content": {"rank": 2, "status": "confirmed", "reason": "Consulta imediata."},
+                },
+            ],
+        }
+        ret_path = self.root / "retrieved-refs.json"
+        out_path = self.root / "scaffold-refs.json"
+        ret_path.write_text(json.dumps(retrieved), encoding="utf8")
+
+        self.call("scaffold", ret_path, out_path)
+        self.call("write", out_path, self.work)
+        self.call("check", self.work)
+        pbb_text = (self.work / "PBB.md").read_text(encoding="utf8")
+        self.assertIn("Delivery rank: 1\nPriority status: confirmed\nPriority reason: Base do catálogo.", pbb_text)
+        self.assertIn("Delivery rank: 2\nPriority status: confirmed\nPriority reason: Consulta imediata.", pbb_text)
+
     def test_rejects_vcs_metadata_and_sensitive_files_in_assets_and_check(self):
         # 1. .git directory with executable hook/config in --assets is rejected.
         assets = self.root / "assets-git"

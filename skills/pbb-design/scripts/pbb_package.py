@@ -450,6 +450,10 @@ def scaffold(data, dest):
     fn_list = alloc("functionality", "FN")
     pbi_list = alloc("pbi", "PBI")
     priorities = {r["id"]: r["content"] for r in by_kind.get("priority", [])}
+    priority_by_ref = {}
+    for r in by_kind.get("priority", []):
+        for ref in r.get("refs") or ():
+            priority_by_ref.setdefault(ref, r["content"])
     decisions = [r for r in by_kind.get("decision", []) if "accepted_phase" not in (r.get("content") or {})]
 
     if pbi_list and not pe_list:
@@ -568,7 +572,7 @@ def scaffold(data, dest):
         pe_ref = (resolve_refs(rec.get("refs"), fn_personas[fn_ref]) or fn_personas[fn_ref])[0]
         pr_ref = (resolve_refs(rec.get("refs"), pr_ids) or [None])[0]
         ex_ref = (resolve_refs(rec.get("refs"), ex_ids) or [None])[0]
-        prio = priorities.get(rec["id"]) or {}
+        prio = priorities.get(rec["id"]) or priority_by_ref.get(rec["id"]) or {}
         rank = prio.get("rank") if type(prio.get("rank")) is int and prio.get("rank") > 0 else None
         p_status = prio.get("status") if prio.get("status") in ("confirmed", "proposed", "pending") else ("confirmed" if rank else "pending")
         if p_status == "pending":
