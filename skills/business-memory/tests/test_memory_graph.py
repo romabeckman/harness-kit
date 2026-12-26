@@ -4252,5 +4252,143 @@ class UpstreamCheckpointTests(unittest.TestCase):
         self.assertEqual('PASS', report['status'])
         self.assertEqual([], report['findings'])
 
+    def test_domain_model_and_exchange_contracts_index_and_do_not_stale_handoff(self):
+        import handoff
+        import pbb_package
+
+        self.checkout_domain()
+        fp_c = m.read_record(self.root, self.root / '01-business/capabilities/checkout.md')['fingerprint']
+        fp_r = m.read_record(self.root, self.root / '01-business/rules/checkout-eligibility.md')['fingerprint']
+        bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        package = self.root / '00-project-status/pbb/chg-001/checkout-fast'
+        package.mkdir(parents=True)
+        fixture = Path(__file__).parents[2] / 'pbb-design/tests/course.json'
+        document = json.loads(fixture.read_text(encoding='utf8'))
+        for row in document['records']:
+            if row['id'].startswith('PBI'):
+                row['fields']['Refinement state'] = 'ready_for_refinement'
+        (package / 'PBB.md').write_text(pbb_package.render(document, False), encoding='utf8')
+
+        self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Mode': 'full', 'Current phase': 'handoff',
+            'Baseline revision': 'unpinned:no-vcs',
+            'Last reconciled revision': bfp,
+            'Latest milestone': 'M09 (partial) — Handoff recorded (local_only)',
+            'PBB ID': 'checkout-fast',
+            'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+            'Artifact availability': 'local_only',
+            'Consolidation': 'not_applicable',
+        }, {'Handoff': 'awaiting_review'}, extra_bullets=[
+            f'- Baseline snapshots: capability:checkout={fp_c}, rule:checkout-eligibility={fp_r}',
+            '- Sync: local_only',
+            '- Selected PBIs: all',
+            '- Handoff target: run-downstream',
+            '- Handoff authorization: authorized (decision:handoff-local-01 — local_only accepted)',
+        ]))
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+
+        # Canonical entities/attributes under 04-architecture/domain-model/
+        order_model = self.record(
+            '04-architecture/domain-model/order.md',
+            {
+                'id': 'domain-model:order',
+                'type': 'domain-model',
+                'scopes': ['checkout'],
+                'routing': {'checkout': {'read': 'must'}},
+                'edges': [{'target': 'capability:checkout', 'relation': 'supports'}],
+            },
+        )
+        order_model.write_text(
+            order_model.read_text(encoding='utf-8').replace(
+                '## KNOWLEDGE\nExample.',
+                '## KNOWLEDGE\n'
+                '| Entity.Attribute | Logical Type & Format | Required | Domain / Enum / Invariant | PII / LGPD | Owner (project:*) | Retention |\n'
+                '| --- | --- | --- | --- | --- | --- | --- |\n'
+                '| Order.id | UUID v4 | Yes | Unique order key | None | project:order-service | 5 years |\n'
+                '| Order.totalCents | int64 (minor units) | Yes | > 0 | None | project:order-service | 5 years |',
+            ),
+            encoding='utf-8',
+        )
+        # Shared exchange contracts under 04-architecture/contracts/{apis,events,data}/
+        orders_api = self.record(
+            '04-architecture/contracts/apis/checkout-orders.md',
+            {
+                'id': 'contract:checkout-orders-api',
+                'type': 'contract',
+                'scopes': ['checkout'],
+                'routing': {'checkout': {'read': 'must'}},
+                'edges': [
+                    {'target': 'domain-model:order', 'relation': 'references'},
+                    {'target': 'capability:checkout', 'relation': 'supports'},
+                ],
+                'knowledge': {
+                    'schema_version': 1,
+                    'claims': [
+                        {
+                            'id': 'claim:exposes-orders-api',
+                            'subject': 'capability:checkout',
+                            'relation': 'exposes',
+                            'object': 'contract:checkout-orders-api',
+                            'statement': 'Checkout capability exposes the orders intake API.',
+                            'kind': 'requirement',
+                            'status': 'supported',
+                            'evidence': [{'kind': 'decision', 'source': 'decision:api-01', 'locator': 'TD01', 'snapshot': None}],
+                            'derived_from': [],
+                            'gap': None,
+                        },
+                        {
+                            'id': 'claim:api-constrained-by-eligibility',
+                            'subject': 'contract:checkout-orders-api',
+                            'relation': 'constrained_by',
+                            'object': 'rule:checkout-eligibility',
+                            'statement': 'Orders API enforces checkout eligibility rules.',
+                            'kind': 'requirement',
+                            'status': 'supported',
+                            'evidence': [{'kind': 'decision', 'source': 'decision:api-01', 'locator': 'TD02', 'snapshot': None}],
+                            'derived_from': [],
+                            'gap': None,
+                        },
+                    ],
+                },
+            },
+        )
+        orders_api.write_text(
+            orders_api.read_text(encoding='utf-8').replace(
+                '## KNOWLEDGE\nExample.',
+                '## KNOWLEDGE\n'
+                '- **R1** `[Effective]` `[claim:exposes-orders-api]`\n'
+                '- **R2** `[Effective]` `[claim:api-constrained-by-eligibility]`',
+            ),
+            encoding='utf-8',
+        )
+        self.record(
+            '04-architecture/contracts/events/order-confirmed.md',
+            {
+                'id': 'contract:order-confirmed-event',
+                'type': 'contract',
+                'scopes': ['checkout'],
+                'edges': [{'target': 'domain-model:order', 'relation': 'references'}],
+            },
+        )
+        self.record(
+            '04-architecture/contracts/data/order-export.md',
+            {
+                'id': 'contract:order-export-data',
+                'type': 'contract',
+                'scopes': ['checkout'],
+                'edges': [{'target': 'domain-model:order', 'relation': 'references'}],
+            },
+        )
+
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+        plan = m.change_plan(self.root, 'change:chg-001')
+        self.assertEqual(bfp, plan['baseline_fingerprint'])
+        self.assertFalse(plan['reconciliation']['handoff_stale'])
+        self.assertFalse(plan['reconciliation']['scope_baseline_drifted'])
+        must_ids = {r['id'] for r in plan['must_read']}
+        scope_ids = {r['id'] for r in plan['scope_index']}
+        self.assertTrue({'domain-model:order', 'contract:checkout-orders-api'}.issubset(must_ids))
+        self.assertTrue({'contract:order-confirmed-event', 'contract:order-export-data'}.issubset(scope_ids))
+
 
 if __name__ == '__main__': unittest.main()

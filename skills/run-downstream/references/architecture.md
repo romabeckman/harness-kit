@@ -4,7 +4,7 @@
 
 Work per authorized project and affected component. Reuse verified context from Preparation.
 
-1. Identify explicit operator decisions and the requested boundary. For linked work follow applicable Business Memory guardrails and shared contracts, then the change, Lean Inception synthesis, assessment, selected PBB items and reviewed prototype sources. Keep the revision, decision IDs, approved Qxx answers, atomic rules, exceptions, exclusions, dependencies and acceptance evidence. Preserve unknowns and proposals.
+1. Identify explicit operator decisions and the requested boundary. For linked work follow applicable Business Memory guardrails (`01-business/strategy/`, `01-business/glossary/`), canonical domain models (`04-architecture/domain-model/`), and shared exchange contracts (`04-architecture/contracts/{apis,events,data}/`), then the change, Lean Inception synthesis, assessment, selected PBB items and reviewed prototype sources. Keep the revision, decision IDs, approved Qxx answers, atomic rules, exceptions, exclusions, dependencies and acceptance evidence. Flag `missing` or `conflict` on shared entities, attributes, enums, PII/LGPD classification, data owners, or exchange contracts. Preserve unknowns and proposals.
 2. Read `docs/.digest.md`, then `docs/.graph.json` for one-hop routes. Read applicable `must_read` and matching optional documents. Use targeted `docs/adr/ARCHITECTURE.md`, `docs/adr/TESTS.md`, manifests, entrypoints, configuration, implementation and tests when detail is missing, stale or disputed. Missing optional documents never block or lower the assessment.
 3. Compare evidence by scope, authority and revision. Record the decision, status, source and impact in working context. A working implementation establishes observed behavior. Check for conflicts with approved direction before adopting it.
 
@@ -46,6 +46,7 @@ ALWAYS run Level 1 before closing `01 Analysis`. Run Level 2 ONLY when at least 
 | --- | --- |
 | Edge & network | API Gateway / Ingress / Gateway API, load balancing, WAF/rate limit, CDN, VPC/egress, DNS or TLS/mTLS |
 | Data & scale | New DB/cache/broker, schema or tenancy boundary, connection pooling, sharding/replicas, peak-load targets, HA/DR or RPO/RTO |
+| Data model & API contracts | New or modified canonical entities, attributes, enums, PII/LGPD fields, or shared API/event/data exchange contracts |
 | Security & identity | Auth/JWT/IdP flow, IAM/Workload Identity, secrets rotation, LGPD/PCI/sensitive data boundary or trust-zone change |
 | Messaging & resilience | Async topics/queues, outbox, DLQ/replay, ordering, idempotency, timeouts, circuit breakers, fallback or degraded mode |
 | Platform & ops | GKE/Kubernetes workloads, HPA/autoscaling, probes/PDB, CI/CD, canary/rollback, observability/SLOs or FinOps limits |
@@ -54,7 +55,7 @@ ALWAYS run Level 1 before closing `01 Analysis`. Run Level 2 ONLY when at least 
 - **No trigger fires:** Record one concise note (`Quick Check: no macro triggers fired`) with verified reuse from `01.1`/`01.2` and close `01 Analysis` for [02 Design](design.md).
 - **Any trigger fires:** Present the triggered domains and **offer the operator a focus choice with a grounded recommendation** (do NOT force infra/platform questioning without confirmation):
   - **A. Architecture & Platform** — run `Level 2` focused on macro topology, edge/network, Kubernetes, data/scale, security/IAM, CI/CD, observability, FinOps and rollout/rollback. *(Naturally recommend when memory/`04-architecture/`/`docs/adr/` is empty, greenfield, or baseline platform is missing.)*
-  - **B. App & Integrations** — defer infra/platform discussion (record existing/assumed platform and deferred concerns as **explicit settled scope boundaries** — never treat deferred items as unresolved blockers in `02 Design` path selection) and move to cross-project app contracts and [02 Design](design.md). *(Naturally recommend for ongoing projects whose infrastructure is already established or MVP waves deferring infra.)*
+  - **B. App & Integrations** — defer infra/platform discussion (record existing/assumed platform and deferred concerns as **explicit settled scope boundaries** — never treat deferred items as unresolved blockers in `02 Design` path selection) and move to cross-project app/data/API contracts and [02 Design](design.md). *(Naturally recommend for ongoing projects whose infrastructure is already established, MVP waves deferring infra, or when only data model/API contract triggers fire.)*
   - **C. Both (Macro first, then App)** — run `Level 2`, then move into [02 Design](design.md) and `infra/platform` slices. *(Naturally recommend for large new multi-service + platform changes.)*
   Ask once and WAIT for the operator's choice before running `Level 2`. Honour explicit overrides and record any deferred infra/platform assumptions explicitly.
 
@@ -69,11 +70,12 @@ ALWAYS run Level 1 before closing `01 Analysis`. Run Level 2 ONLY when at least 
    - **Topology (Mermaid):** runtime flow across entry, platform, services, data stores and external systems.
    - **Options & trade-offs:** 2–3 viable options for material structural choices (cost, lock-in, complexity, risk, recommended choice).
    - **Boundary contracts:** per-hop table (`Caller → Target`, protocol/route/event, payload/contract, auth/identity, error/timeout, data owner).
+   - **Data & API Dictionary (Delta)** *(when touching shared entities, PII/LGPD, or cross-project contracts)*: new or modified canonical entities, attributes, logical types/formats, enums, PII/LGPD, owners (`project:*`), and shared exchange contracts aligned with [Business Memory area 04](../../business-memory/references/DOCUMENT-CONTRACT.md#area-specific-ownership-rules); defer service-local physical DBMS DDL and internal DTOs to [02 Design](design.md).
    - **NFRs & operations:** peak scale, pool/cache/HPA sizing assumptions, SLOs/telemetry/trace propagation, secret/IAM boundaries and FinOps ceiling.
    - **Rollout & rollback:** migration strategy (e.g., expand-and-contract), canary/smoke verification and rollback trigger.
    - **Slice split:** classify each deliverable slice as `app` (service/BFF/frontend) or `infra/platform` (IaC, manifests, gateway, CI/CD, alerts).
 4. Run an optional interactive stress-test of the draft Macro Discovery summary with [`the-grumpy-tech-lead`](../../the-grumpy-tech-lead/SKILL.md) (**Design Stress-Test** focus, Markdown — no numeric score, no code-line requirement) to catch hidden production, security, scale or rollback blind spots before locking decisions (`in_review → approved`).
-5. With explicit authority, consolidate approved durable cross-project decisions, shared contracts, bounded contexts and topology into `04-architecture/` via `business-memory` (`consolidate`) — marking the `00-project-status/architecture/<change-id>/ARCHITECTURE.md` attachment `consolidated` with links to canonical owners — and project-local ADRs into `docs/adr/` via `project-memory`. Otherwise retain pending consolidation status and mark persistence pending.
+5. With explicit authority, consolidate approved durable cross-project decisions, canonical entities (`domain-model/`), shared exchange contracts (`contracts/{apis,events,data}/`), bounded contexts and topology into `04-architecture/` via `business-memory` (`consolidate`) — marking the `00-project-status/architecture/<change-id>/ARCHITECTURE.md` attachment `consolidated` with links to canonical owners — and project-local ADRs into `docs/adr/` via `project-memory`. Otherwise retain pending consolidation status and mark persistence pending.
 6. Forward the resolved Technical Discovery summary (settled decisions, boundary contracts, explicitly deferred scope boundaries, exclusions, open tactical gaps and slice split) to [02 Design](design.md) so settled macro decisions are **not** re-asked.
 
 ### Technical Discovery Exit Gate

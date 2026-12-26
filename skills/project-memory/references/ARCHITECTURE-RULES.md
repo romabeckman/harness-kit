@@ -14,12 +14,12 @@ ALLOWED: Within an authorized documentation update, create a suggested ADR witho
 | `TESTS.md` | Required | Records the test strategy, configured test commands, and applicable coverage rules. |
 | `OBSERVABILITY.md` | Suggested | Records logging, metrics, tracing, and alerting decisions. |
 | `SECURITY.md` | Suggested | Records trust boundaries, access controls, and how sensitive data and secrets are handled. |
-| `DATABASE.md` | Suggested | Records data ownership, persistence decisions, and migration rules. |
-| `API-DESIGN.md` | Suggested | Records API contracts, versioning, compatibility, and error conventions. |
+| `DATABASE.md` | Suggested | Records data ownership, physical data dictionary (tables/fields/constraints), persistence decisions, and migration rules. |
+| `API-DESIGN.md` | Suggested | Records API contracts, endpoints/DTOs, versioning, compatibility, and error conventions. |
 | `DEPLOYMENT.md` | Suggested | Records deployment environments, release controls, and rollback procedures. |
 | `RESILIENCE.md` | Suggested | Records how the system handles failures, including timeouts, retries, and recovery. |
 
-Use [TESTS-RULES.md](TESTS-RULES.md) for `TESTS.md` and the [standard document template](DOCUMENT-TEMPLATE.md) for complementary ADRs.
+Use [TESTS-RULES.md](TESTS-RULES.md) for `TESTS.md`, [DATA-API-RULES.md](DATA-API-RULES.md) for `DATABASE.md` and `API-DESIGN.md`, and the [standard document template](DOCUMENT-TEMPLATE.md) for other complementary ADRs.
 
 ---
 
