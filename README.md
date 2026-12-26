@@ -1,6 +1,6 @@
 # 🔧 HarnessKit
 
-![HarnessKit - Upstream & Downstream Agentic Engineering](docs/assets/harness-cycle-banner.png)
+![The operator starts run-downstream after an authorized upstream handoff. Technical Discovery selects the delivery route. Runtime acceptance QA is available separately through hrns qa.](docs/assets/harness-cycle-banner.png)
 
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/romabeckman?style=flat&logo=githubsponsors&label=Sponsor)](https://github.com/sponsors/romabeckman)
 
@@ -63,19 +63,21 @@ AI models suffer from context drift across sessions. HarnessKit treats memory as
 
 ## ⚙️ Run Downstream (`run-downstream`)
 
-`run-downstream` prepares the workspace and compares all three routes for each independent delivery. It recommends one and explains each option's benefits, risks and relative time and token cost. You choose an eligible route or explicitly delegate the choice. A handoff alone leaves the choice open.
+`run-downstream` prepares the workspace and runs Technical Discovery. For each application delivery, it compares the eligible `Refined` and `Direct` paths, explains their risks and costs, and asks the operator to choose. Infrastructure and platform slices go to `developer-devops`.
 
 | Route | When to use it | Execution |
 | --- | --- | --- |
 | Direct | A localized fix or change with clear behavior and verification | `tdd-orchestrator` |
 | Refined | Bounded work that still needs technical design or test scenarios | `scope-refinement`, then `tdd-orchestrator` |
-| Complete | Coordinated delivery, substantial integration risk, difficult rollback or required independent review | `autonomous-orchestrator`, which owns the product state and review loop |
+| Infrastructure / platform | Infrastructure as code, CI/CD, observability or other platform changes | `developer-devops` |
 
 Bootstrap validates the checkouts and verifies or saves authorized links through `local-memory` before deciding whether a handoff is eligible. It reuses architecture and test evidence from Project Memory and asks about unresolved technical decisions. Linked delivery results are reconciled with Business Memory under separate sync authorization. See the [Agentic SDLC guide](docs/workflow/SDLC.md).
 
 ---
 
 ## 🏛️ The Downstream Foundation Triad
+
+![Project Memory supplies context to both paths. Direct goes to TDD, and Refined prepares design and test scenarios first. Delivery evidence feeds back into Project Memory.](docs/assets/triad.png)
 
 Whether invoked through `run-downstream` or used individually in daily pair-programming, these three skills cover technical context, refinement when needed, and implementation:
 
@@ -99,7 +101,7 @@ Invoke only the smallest skill that covers your task:
 
 ### Mode B: Downstream delivery and autonomous execution
 
-Invoke `/harness-kit:run-downstream` with a change ID or explicitly authorized independent scope and the project paths. The complete route uses the Autonomous Orchestrator skill. The SDK also exposes its own CLI workflow through `hrns run`. See the [Agentic SDLC guide](docs/workflow/SDLC.md).
+Invoke `/harness-kit:run-downstream` with a change ID or explicitly authorized independent scope and the project paths. For autonomous delivery, invoke `/harness-kit:autonomous-orchestrator` separately or use the SDK workflow through `hrns run`. See the [Agentic SDLC guide](docs/workflow/SDLC.md).
 
 ---
 
