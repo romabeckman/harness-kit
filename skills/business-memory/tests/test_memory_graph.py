@@ -1620,7 +1620,8 @@ class UpstreamCheckpointTests(unittest.TestCase):
                 '5. After semantic confirmation', '#progressive-pbb-canvas',
                 '#terminal-handoff', '#autonomous-continuation')
         ordered('run-downstream/SKILL.md', 'references/bootstrap.md', 'references/architecture.md',
-                'references/selection.md', '#analysis-handback', 'references/execution.md)',
+                '#analysis-handback', 'references/design.md', 'references/selection.md',
+                'references/execution.md)', 'references/testing.md)',
                 'references/execution.md#reconciliation')
 
     def test_initiative_index_uses_only_persisted_prototype_attachments(self):
@@ -3026,8 +3027,10 @@ class UpstreamCheckpointTests(unittest.TestCase):
     def test_downstream_partial_closeout_routes_to_slice_progress(self):
         downstream = Path(__file__).parents[2] / 'run-downstream'
         messages = (downstream / 'templates/participant-messages.md').read_text(encoding='utf8')
-        phase = next(line for line in messages.splitlines() if '[Phase 04 - Reconciliation]' in line)
+        phase = next(line for line in messages.splitlines() if '[Phase 05 - Reconciliation]' in line)
         self.assertIn('../references/execution.md#reconciliation', phase)
+        design_msg = next(line for line in messages.splitlines() if '[Phase 02 - Design]' in line)
+        self.assertIn('code-design.md', design_msg)
         execution = (downstream / 'references/execution.md').read_text(encoding='utf8')
         closeout = execution.split('## Reconciliation')[1].split('## Delivery feedback')[0]
         for term in ('Deferred PBIs', 'discovery', 'DELIVERY PROGRESS', 'validated', 'delivered'):
@@ -3045,10 +3048,13 @@ class UpstreamCheckpointTests(unittest.TestCase):
         downstream = skills_root / 'run-downstream'
         entry = (downstream / 'SKILL.md').read_text(encoding='utf-8')
         self.assertIn('(references/bootstrap.md)', entry)
+        self.assertIn('(references/design.md)', entry)
         self.assertIn('(references/execution.md#reconciliation)', entry)
         intake = (downstream / 'references/bootstrap.md').read_text(encoding='utf-8')
         self.assertLess(intake.index('`link`'), intake.index('[handoff eligibility]'))
         self.assertLess(intake.index('`check`'), intake.index('[handoff eligibility]'))
+        design = (downstream / 'references/design.md').read_text(encoding='utf-8')
+        selection = (downstream / 'references/selection.md').read_text(encoding='utf-8')
         execution = (downstream / 'references/execution.md').read_text(encoding='utf-8')
         phase_records = (downstream / 'references/phase-records.md').read_text(encoding='utf-8')
         testing = (downstream / 'references/testing.md').read_text(encoding='utf-8')
@@ -3060,13 +3066,19 @@ class UpstreamCheckpointTests(unittest.TestCase):
                       'Do not copy or mirror `UPSTREAM CHECKPOINT`',
                       'Follow `run-upstream`', 'Continue directly in `run-downstream`',
                       '02-processes/<scope>/')),
+            (design, ('Fast-pass (Inherit)', 'Full Code Design', 'Hexagonal', 'Clean Architecture',
+                      'Feature-Sliced Design', 'docs/adr/ARCHITECTURE.md', 'docs/adr/TESTS.md',
+                      'selection.md', 'scope-refinement', 'Design Exit Gate')),
+            (selection, ('02 Design', 'explicitly deferred as a settled scope boundary',
+                         'NEVER** mark `Direct` `Unavailable` solely because a repository is greenfield',
+                         'PROHIBITED:** mention internal skill or prompt rules')),
             (execution, ('## Reconciliation', '#sync-and-slice-continuity', 'linked memory sync',
                          '02-processes/<scope>/<process>.md',
                          'docs/product/DECISIONS.md', 'COMPLETED', 'BLOCKED', 'FAILED', 'pending')),
             (phase_records, ('## Linked memory sync', 'automatically authorizes', '03-product/testing/<scope>.md',
                              'Process-scoped mode', '02-processes/<scope>/<process>.md',
-                             'Separate explicit operator authority', 'NEVER')),
-            (testing, ('linked memory sync', '03-product/testing/<scope>.md', 'delivery checkpoint')),
+                             'Separate explicit operator authority', 'NEVER', '02 Design', '05 Reconciliation')),
+            (testing, ('linked memory sync', '03-product/testing/<scope>.md', 'delivery checkpoint', '04 Testing')),
         ):
             for needle in required:
                 self.assertIn(needle, text_)
