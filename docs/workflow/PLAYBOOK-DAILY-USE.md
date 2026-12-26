@@ -22,10 +22,12 @@ Choose the entry point based on whether you need product discovery or project-le
 | Situation | Start with | Then |
 | --- | --- | --- |
 | New product or project with no existing services or meaningful repository context | `run-upstream` directly | Let its Bootstrap create or connect the Business Memory initiative, then continue product discovery. `memory-setup` can wait until a repository has technical structure to document. |
-| Existing product with independent services whose project memory or Business Memory is missing, partial, or no longer reliable | `memory-setup` (`project` per repo, `business` for domain reverse-engineering, or `both`) | Point to the destination root and explicit source project paths; after approval and construction, invoke `run-upstream` or `run-downstream` for the change you want to work on. |
-| Existing product whose service project memories are already usable | `run-upstream` directly (or `memory-setup` `business` to reverse-engineer Business Memory first) | Bootstrap retrieves or resumes the Business Memory initiative and can consult project context when needed. |
+| Existing service whose technical memory is missing, partial, or stale | `memory-setup` with `project` once per affected repository | [Initialize Project Memory](#flow-1-initialize-project-memory-when-needed), then use it in product discovery or delivery. |
+| Existing product whose shared domain knowledge needs to be recovered from service repositories or business documents | `memory-setup` with `business` | [Initialize Business Memory](#flow-2-initialize-business-memory-when-needed), then use `run-upstream` for the initiative or `run-downstream` for a delivery. |
+| Existing product that needs both levels of memory | `memory-setup` with explicit `both`, or `project` per affected repository followed by `business` | With `both`, setup reviews Project Memory for source repositories that lack it and includes all supplied sources in Business Memory discovery. |
+| Existing product with usable memory for the task | `run-upstream` directly for product discovery | Bootstrap retrieves or resumes the Business Memory initiative and can consult project context when needed. |
 
-Do not invoke `business-memory` directly as a substitute for the upstream workflow. It is the persistence and retrieval capability that `run-upstream`, `run-downstream`, and `memory-setup` (`business` / `both`) coordinate. For `memory-setup` with `target: project`, run once per independent project root; for `target: business` or `both`, provide the dedicated `businessRoot` destination and explicit `sourceProjects` list.
+Use `business-memory` directly for repository setup or knowledge maintenance. Use `run-upstream` to structure an initiative and capture product decisions.
 
 ## Decision guide
 
@@ -34,7 +36,7 @@ Choose the smallest skill that covers the task. Invoke it with `/harness-kit:<sk
 | Need | Skill | Provide |
 | --- | --- | --- |
 | Get help with installation, project setup, or skills | `help` | Your question and coding tool or project context |
-| Initialize or reverse-engineer Project Memory or Business Memory | `memory-setup` | Target (`project`, `business`, or `both`), destination root (`projectRoot` and/or `businessRoot`), explicit `sourceProjects` (for `business`/`both`), and optional business docs. See [Flow 1](#flow-1-initialize-project-memory-when-needed). |
+| Initialize or reverse-engineer Project Memory or Business Memory | `memory-setup` | Choose `project` or `business`, or explicitly request `both`. See [Flow 1](#flow-1-initialize-project-memory-when-needed) for project inputs and [Flow 2](#flow-2-initialize-business-memory-when-needed) for workspace and source paths. |
 | Retrieve or maintain business knowledge | `business-memory` | Business Memory root, domain or change, and requested operation. See [Flow 2](#flow-2-initialize-business-memory-when-needed) for setup. |
 | Update technical project documentation | `project-memory` | Project root, affected feature or documents, and evidence. See [Flow 1](#flow-1-initialize-project-memory-when-needed). |
 | Discover a product or resume an initiative | `run-upstream` | Product goal, Business Memory path, and change ID when resuming. See [Flow 3](#flow-3-run-upstream). |
@@ -62,17 +64,24 @@ For an unknown failure that needs root-cause investigation, use the `developer-d
 
 ## Flow 1: initialize project memory when needed
 
-Use this flow when an existing software project needs its technical memory initialized or repaired (`target: project`), or when you want to reverse-engineer/reconstruct a dedicated Business Memory repository from existing projects and business documents (`target: business` or `both`). For an empty new product, skip this flow and start with `run-upstream` in Flow 3. For `target: business` or `both`, always specify the dedicated `businessRoot` destination and the exact `sourceProjects` paths to read.
+Choose `project` to initialize or rebuild the technical memory in one repository's `docs/`. Run from that repository or provide its `projectRoot`. Use [Flow 2](#flow-2-initialize-business-memory-when-needed) for shared domain knowledge.
 
 ![Project Memory layers and Dream memory consolidation process](../assets/project-memory-dream-banner.png)
 
 ```text
 /harness-kit:memory-setup
-/harness-kit:memory-setup Reverse-engineer business-memory into <business-root> from <project-1>, <project-2>
-/harness-kit:memory-setup Run in autonomous mode.
+/harness-kit:memory-setup Set up Project Memory for <project-root> in autonomous mode.
 ```
 
-By default, `memory-setup` inventories the authorized sources read-only and proposes the structure, coverage matrix, epistemic qualifiers (distinguishing `observed` code behavior from approved business rules for `business`), and main routes. Approve the proposal to start building, or request changes to review a revised proposal. Construction is delegated to `project-memory` (`project`) and/or `business-memory` + `local-memory` (`business`/`both`).
+### Review the setup proposal
+
+In interactive mode, `memory-setup` explains the two memory types and asks you to choose before collecting paths or inspecting repositories. If you supplied a type, it confirms the selection and proceeds. For `project`, discovery and proposal review are read-only. For `business` or `both`, see [what setup can write before approval](#flow-2-initialize-business-memory-when-needed).
+
+Review the proposed documents, coverage matrix, and gaps. Approve to start construction, request revisions, or cancel. Request **read-only** or **proposal-only** to stop at the proposal with zero writes in either mode. An explicit autonomous request runs without review prompts when the required inputs are clear. At the end, check the report for structural validation results and evidence gaps separately.
+
+See the [phased setup workflow](../../skills/memory-setup/SKILL.md) for the full procedure.
+
+### Maintain existing Project Memory
 
 For a targeted update or consolidation, invoke `/harness-kit:project-memory` directly. State the project path, selected documents or domain, desired outcome, allowed writes, and relevant evidence. For example:
 
@@ -101,7 +110,7 @@ Providing a directory does not request a full review. A read-only request produc
 
 Only `ARCHITECTURE.md` and `TESTS.md` are mandatory ADRs. Additional ADRs require an explicit request or necessary architecture decomposition under the document contract. Incremental consolidation may report unrelated missing baselines without creating them.
 
-Execution follows six stages: select scope, ground knowledge, update canonical documents, consolidate once, curate the digest, then validate and synchronize.
+`project-memory` selects the scope, grounds and updates canonical documents, consolidates once, curates the digest, then validates and synchronizes.
 
 ### Dream: consolidate project memory
 
@@ -109,15 +118,17 @@ Use `project-memory` to reconcile selected knowledge after changes or conflicts.
 
 ## Flow 2: initialize Business Memory when needed
 
-Keep Business Memory in a dedicated repository for the product or domain. Project Memory stays inside each software repository and is set up in [Flow 1](#flow-1-initialize-project-memory-when-needed).
+Choose `memory-setup` with `business` to build or reconstruct shared domain knowledge from existing software projects. Run from the product workspace (`entryRoot`) and supply the exact source checkout paths (`sourceProjects`) and any relevant business documents. Reuse a verified Business Memory repository. For a new one, use a dedicated directory directly under the workspace, such as `business-memory/`. In interactive mode, setup proposes a destination if needed. For autonomous setup, provide the destination (`businessRoot`) explicitly.
 
-1. Choose the Business Memory repository and its local path. Reuse it if the domain already has one. For a new domain, prepare a dedicated checkout or local repository alongside the software projects.
-2. To initialize it separately, invoke `business-memory` with the `setup` operation, the domain, the repository path, and any existing business documents to consider. Review proposed restructuring when prompted.
-3. Once the Business Memory path is known, provide it to `run-upstream` in [Flow 3](#flow-3-run-upstream). If you start directly with integrated upstream discovery, its preparation step can initialize the authorized Business Memory location when needed.
+1. **Before proposal approval**, setup verifies or initializes the Business Memory orientation and the workspace `.local-memory.toml`. It verifies the supplied checkouts and records local mappings in the workspace and each checkout. Read-only or proposal-only setup lists these actions in the proposal and skips the writes.
+2. **At proposal review**, check coverage across the applicable Business Memory areas (`00`–`05`). Check which claims are backed by business documents, which behaviors were observed in code, and which claims are hypotheses. Code-derived rules require explicit human confirmation. Follow the [setup review steps](#review-the-setup-proposal).
+3. **After approval**, `business-memory` populates the agreed content. Setup validates navigation and checks that each local mapping matches a canonical `00-project-status/projects/<id>.md` record. Use the Business Memory path in [Flow 3](#flow-3-run-upstream) when you are ready to plan an initiative.
 
 ```text
-/harness-kit:business-memory Set up Business Memory for the e-commerce domain in business-memory/. Use the existing product documents as context.
+/harness-kit:memory-setup Set up Business Memory in business-memory/ from storefront/, catalog-api/, and orders-api/.
 ```
+
+For repository scaffolding alone, invoke `business-memory` with the `setup` operation and the destination path. For a new product initiative, `run-upstream` can initialize the authorized Business Memory location during Bootstrap.
 
 See [Business Memory setup and repository layout](LONG-TERM-MEMORY.md#2-business-memory-business-memory--upstream-domain-truth).
 
@@ -125,7 +136,7 @@ See [Business Memory setup and repository layout](LONG-TERM-MEMORY.md#2-business
 
 For a product with several repositories, open your coding agent in their common parent folder. In this e-commerce example, `ecommerce/` is the workspace. Business Memory is a separate checkout, and each application or service keeps its own Project Memory in its `docs/` folder.
 
-Keep Business Memory and independent service checkouts as sibling directories under the workspace. The entry-root `.local-memory.toml` maps the Business Memory path; link each service checkout separately and pass the workspace root as `--entry-root` so its reverse project mapping is saved there. If the workspace root itself is the project being linked, Business Memory may be its direct-child directory and both mappings stay in the same cache.
+Keep Business Memory and independent service checkouts as sibling directories under the workspace. When linking a checkout separately from `memory-setup`, supply the workspace root as `--entry-root` so the workspace `.local-memory.toml` records the reverse project mapping. If the workspace root itself is the project being linked, Business Memory may be its direct-child directory and both mappings stay in the same cache.
 
 ```mermaid
 flowchart TB
