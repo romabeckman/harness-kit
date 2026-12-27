@@ -45,8 +45,8 @@ Archive automatically during `consolidate` or `sync`, or run `archive` explicitl
 3. Any unimplemented or split PBI/work slice has been moved to a separate `pending`/`in_progress` change or given a supported exclusion — never bury pending work inside an archived file.
 
 **Pre-archival consistency closeout (REQUIRED before moving to `archived/`):**
-- Update `## CURRENT STATE`, `## NEXT ACTION` (e.g., `None — archived as delivered.`), `## EVIDENCE`, and `## DOWNSTREAM PHASE SUMMARY` so no stale pre-archival text (`waived`, `deferred`, unresolved platform/scope, or active `run-downstream` next action) contradicts the terminal state.
-- Run `memory_graph.py <business-root> --coverage` and resolve staging/parity findings (`UNCONSOLIDATED_ARCHIVED_CHANGE`, `UNCONSOLIDATED_ARCHITECTURE_ATTACHMENT`, `MISSING_TEST_CATALOG_PROMOTION`, `UNREGISTERED_LOCAL_PROJECT`, `PROTOTYPE_REVIEW_STATUS_MISMATCH`); propose creating any missing canonical `project:<id>` record and linking it in `change.projects`, or explicitly report federation as unlinked.
+- Update `## CURRENT STATE`, `## NEXT ACTION` (e.g., `None — archived as delivered.`), `## EVIDENCE`, `## DOWNSTREAM PHASE SUMMARY`, and — whenever completed upstream phases exist — `Consolidation: consolidated` (or explicit `waived` if the operator waived consolidation) in `## UPSTREAM CHECKPOINT` so no stale pre-archival text (`waived`, `deferred`, unresolved platform/scope, `Consolidation: not_applicable|pending`, or active `run-downstream` next action) contradicts the terminal state.
+- Run `memory_graph.py <business-root> --coverage --change change:<id>`: resolve all blocking `findings` (graph integrity and this change's staging/parity findings) before archival, proposing any missing canonical `project:<id>` record or reporting federation as unlinked. Non-blocking `external_findings` from other changes do **not** block archiving `change:<id>` — surface them as an alert and offer quick [pending sanitization](#pending-sanitization) now or later.
 
 ### Prototype Archival Gate and removal triggers
 
@@ -84,6 +84,21 @@ When an existing feature, rule, or capability is revisited (e.g., modifying an o
 3. Update `## OBJECTIVE` and `## NEXT ACTION` for the new iteration.
 4. **Add or reopen active work slice row(s) in `## DELIVERY PROGRESS`** (an active/reopened change cannot leave every slice in `delivered`/`cancelled`).
 5. Record the reopening rationale in `## HISTORY` while retaining prior delivery evidence. Keep previously delivered behavior marked operational in `01`–`04` until the reopened change re-delivers. When an archived prototype is needed again, restore it from the immutable SHA in `## PROTOTYPE HISTORY` / `## EVIDENCE` (with operator authorization) and set its row back to `active`.
+
+### Pending sanitization
+
+Use `sanitize` (standalone or as quick triage after `archive` / `review` / downstream reconciliation) to close pending items that are already resolved, consolidated, or no longer exist — directly in their canonical sources without creating a separate pending ledger:
+
+1. Run `python scripts/memory_graph.py <business-root> --pending [--scope <scope>] [--change change:<id>]`. If `counts.total == 0`, report a clean state and stop.
+2. Present the grouped active items (`hygiene`, `active_changes`, `domain_gaps`) and confirm per-item or batch dispositions with the operator: **resolved/consolidated**, **no longer exists / waive**, or **keep open**. **PROHIBITED:** auto-dismiss or edit without explicit operator confirmation.
+3. Under write authorization, use the `fingerprint` returned by `--pending` with `--expect <id>=<fingerprint>` and apply only confirmed closures to the owning source:
+   - `UNCONSOLIDATED_ARCHIVED_CHANGE`: set `Consolidation: consolidated` (when already promoted) or `Consolidation: waived` (when explicitly dismissed) + 1 dated `## HISTORY` entry with canonical role and reason.
+   - `UNCONSOLIDATED_ARCHITECTURE_ATTACHMENT` / `MISSING_TEST_CATALOG_PROMOTION`: promote to canonical owners or set attachment `Status: consolidated` / `waived` / `superseded`.
+   - `UNREGISTERED_LOCAL_PROJECT` / `PROTOTYPE_REVIEW_STATUS_MISMATCH`: register or unlink the local mapping / align `review_status`.
+   - `active_changes` (`blocker`, `interview`, `deferred_pbi`, `phase`): clear resolved/obsolete rows or blockers on the active change and record the rationale in `## HISTORY`.
+   - `domain_gaps` (`open_question`, `claim_gap`): remove resolved/obsolete `## OPEN QUESTIONS` items, resolve/supersede `knowledge` claims with evidence, or mark an abandoned record `lifecycle.status: retired` (no successor) / `superseded` with `superseded-by` edge (replaced by another same-type record) per [knowledge lifecycle](KNOWLEDGE-LIFECYCLE.md).
+4. **Surgical closeout on archived changes (without reopening):** Permitted **exclusively** for hygiene metadata/status closures above (`Consolidation: consolidated | waived` + `## HISTORY` entry, or attachment `Status: consolidated | waived | superseded`). Preserve `Checkpoint revision` unchanged alongside `state`, `DELIVERY PROGRESS`, delivered scope, and `<!-- initiative: <sha256> --> <!-- semantic-rev: <N> -->`.
+5. Run `--write`, `--check`, and `--pending` to verify index health and confirm the chosen items are cleared. In read-only or autonomous mode, report `--pending` output without editing files.
 
 ## Change record
 
@@ -159,7 +174,7 @@ Use the example's `## INTERVIEW` table for integrated upstream changes. Legacy r
 
 For linked initiatives needing macro/platform architecture discovery, `business-memory` owns the change-scoped working attachment at `00-project-status/architecture/<change-id>/ARCHITECTURE.md` (no `memory` JSON block; excluded from `.graph.json`). Neither `run-upstream` nor `run-downstream` writes this file directly.
 
-- **Status lifecycle:** `draft` → `in_review` → `approved` → `consolidated` (or `superseded`).
+- **Status lifecycle:** `draft` → `in_review` → `approved` → `consolidated` (or `superseded` / `waived`).
 - **Contents:** Origin `change:<id>` and reviewed revision, affected `project:*` IDs, `## Technical Interview` (`TD01`, `TD02`, … with `planned|asked|partial|answered|deferred|unknown|retired` — preserving retired IDs and reasons), Mermaid topology, options/trade-offs, boundary contracts, conditional `## Data & API Dictionary (Delta)` (new or modified canonical entities, attributes, enums, PII/LGPD, owners, and shared exchange contracts when the change touches data models or APIs), NFRs/observability/FinOps, rollout/rollback, slice split (`app` vs. `infra/platform`), and `observed` vs. `planned` notes once implemented.
 - **Link to the change:** Reference `00-project-status/architecture/<change-id>/ARCHITECTURE.md` from `## DOWNSTREAM PHASE SUMMARY` (under `phase-summary` sync authority, supplied automatically by `run-downstream` [linked memory sync](../../run-downstream/references/phase-records.md#linked-memory-sync)) without copying the full architecture or `TDxx` table into `changes/<id>.md`.
 - **Consolidation & archival:** Under `run-downstream` [linked memory sync](../../run-downstream/references/phase-records.md#linked-memory-sync) (or explicit `business-memory consolidate`), promote approved durable decisions, canonical entities/attributes (`04-architecture/domain-model/`), shared exchange contracts (`04-architecture/contracts/{apis,events,data}/`), bounded contexts, and topology to living `04-architecture/` records marked `[Planned: change:<id>]` upon `01 Analysis` approval, then reconcile them to `[Observed]` (incorporating implementation/contract refinements) and mark the attachment `Status: consolidated` with links to those canonical owners at `05 Reconciliation` before archiving. Keep the attachment path stable and read-only after archival (matching `00-project-status/pbb/<change-id>/`); reopen the owning change before revising it.
@@ -169,7 +184,7 @@ For linked initiatives needing macro/platform architecture discovery, `business-
 
 For linked initiatives entering `04 Testing`, `business-memory` owns the change-scoped working attachment at `00-project-status/testing/<change-id>/TEST-PLAN.md` (no `memory` JSON block; excluded from `.graph.json`). Neither `run-upstream` nor `run-downstream` writes this file directly.
 
-- **Status lifecycle:** `draft` → `approved` → `executed` → `completed` (or `superseded`).
+- **Status lifecycle:** `draft` → `approved` → `executed` → `completed` (or `superseded` / `waived`).
 - **Contents:** Origin `change:<id>` and reviewed revision, target/surface overview (no secrets), preconditions/out-of-scope limits, and the scenario table (`ID` `TC01…` | `Surface` | `Priority` | `Scenario (Given/When/Expected)` | `Source` | `Status` `PENDING|PASS|FAIL|BLOCKED|SKIPPED` | `Evidence`). Keep evidence concise and portable; never store raw logs, HTTP dumps, credentials or binary screenshots.
 - **Link to the change:** Reference `00-project-status/testing/<change-id>/TEST-PLAN.md` from `## DOWNSTREAM PHASE SUMMARY` (`04 Testing`, under `phase-summary` sync authority supplied automatically by `run-downstream` [linked memory sync](../../run-downstream/references/phase-records.md#linked-memory-sync)). On verified completion, summarize accepted validation evidence in `## DELIVERY PROGRESS` / `## EVIDENCE` via automatic `delivery sync`.
 - **Promotion & archival:** Validated durable scenarios **must not** stay locked in an archived change: once the operator approves `04 Testing`, promote durable validated `PASS` scenarios *in place* into living `03-product/testing/<scope>.md` (`Active` / `Superseded`, indexed by the Scope Graph) under `run-downstream` [linked memory sync](../../run-downstream/references/phase-records.md#linked-memory-sync) authority (or explicit standalone `business-memory consolidate` authority). Keep `00-project-status/testing/<change-id>/TEST-PLAN.md` (including its `## Run history` of `FAIL → fix → PASS` rounds) stable and read-only after archival; reopen the owning change before revising it.
@@ -214,7 +229,7 @@ A `change` record optionally includes `## UPSTREAM CHECKPOINT` (typically after 
 | `PBB ID` | Required | `none` or valid slug (`<= 20` chars, lowercase ASCII/digits/hyphens). Independent from `change-id`; list secondary packages in `## TRACEABILITY` without ambiguity. |
 | `Artifact` | Required | `none` or `[repo:]<repo>@<rev>:<path>` / `unpinned:<path>`; when `PBB ID` is set, reference `00-project-status/pbb/<change-id>/<pbb-id>/PBB.md`. Use `none` without a PBB. Read historical `03-product/design/backlogs/` locators at their recorded revision. Legacy `docs/pbb/` checkpoints require migration. |
 | `Artifact availability` | Required | `none` (requires `Artifact: none` and `PBB ID: none`) \| `shared` (requires immutable `[repo:]<repo>@<rev>:<path>`, never `unpinned:`/`HEAD`/`local`/`provisional`) \| `local_only` \| `unavailable` |
-| `Consolidation` | Required | `not_applicable` \| `pending` \| `partial` \| `consolidated` \| `conflict_blocked` \| `failed` |
+| `Consolidation` | Required | `not_applicable` \| `pending` \| `partial` \| `consolidated` \| `waived` \| `conflict_blocked` \| `failed` |
 | `Baseline snapshots` | Optional | `none` or comma-separated `<record-id>=<16-hex-fingerprint>` for selective `stale` detection |
 | `Sync` | Optional | `not_applicable` \| `local_only` \| `pending` \| `synced` \| `failed` |
 | `Prototype` | Optional | `none` \| `waived (<justification>)` \| `<locator> (<low\|medium\|high>, <static\|scripted\|functional>[, <pending_review\|reviewed\|changes_requested>])`. Resolve the Business Design README independently of `Artifact`. |

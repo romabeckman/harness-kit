@@ -1,33 +1,13 @@
 """Validate reachability of operational Business Memory records in persisted graphs."""
 import json
 from pathlib import Path
-import re
 import tomllib
 
 from document_lifecycle import operational
+from macro_graph import identifier, require
 from memory_graph import INITIATIVE_INDEX, compile_domain, safe, valid_index
-
-
-REVIEW_STATUS_LINE = re.compile(
-    r'^\s*(?:-\s*)?(?:\*\*)?review_status(?::\*\*|\*\*:|:)\s*`?(pending_review|reviewed|changes_requested)`?\s*$',
-    re.IGNORECASE,
-)
-ATTACHMENT_STATUS_LINE = re.compile(
-    r'^\s*(?:-\s*)?(?:\*\*)?Status(?::\*\*|\*\*:|:)\s*`?([a-z_]+)`?\s*$',
-    re.IGNORECASE,
-)
-
-
-def _attachment_status(path):
-    try:
-        lines = path.read_text(encoding='utf-8').splitlines()
-    except OSError:
-        return None
-    for line in lines:
-        match = ATTACHMENT_STATUS_LINE.match(line)
-        if match:
-            return match.group(1).lower()
-    return None
+from pending_items import attachment_status as _attachment_status
+from pending_items import prototype_readme_statuses as _prototype_readme_statuses
 
 
 def _local_mapped_projects(root):
@@ -57,22 +37,101 @@ def _local_mapped_projects(root):
     return []
 
 
-def _prototype_readme_statuses(path):
-    try:
-        lines = path.read_text(encoding='utf-8').splitlines()
-    except OSError:
-        return []
-    return [
-        m.group(1).lower()
-        for line in lines
-        for m in (REVIEW_STATUS_LINE.match(line),)
-        if m
-    ]
+def collect_hygiene_findings(root, records):
+    """Collect staging-to-canonical promotion and parity findings across the domain."""
+    root = Path(root).resolve()
+    findings = []
+    for pid in _local_mapped_projects(root):
+        if pid not in records or records[pid]['type'] != 'project':
+            findings.append({'code': 'UNREGISTERED_LOCAL_PROJECT', 'project': pid})
+
+    testing_scopes = set()
+    has_global_testing = False
+    for record in records.values():
+        if not operational(record) or not record['path'].startswith('03-product/testing/'):
+            continue
+        covered = set(record['scopes']) | set(record.get('routing', {}).keys())
+        if covered:
+            testing_scopes.update(covered)
+        else:
+            has_global_testing = True
+
+    for record in sorted(records.values(), key=lambda r: r['id']):
+        if record['type'] != 'change':
+            continue
+        if record.get('archived') and record.get('state') == 'delivered':
+            name = record['id'].removeprefix('change:')
+            if 'upstream' in record:
+                phases = record['upstream'].get('phases', {})
+                cons = record['upstream'].get('consolidation')
+                if (
+                    any(phases.get(phase) == 'completed' for phase in ('vision', 'personas', 'design', 'synthesis'))
+                    and cons in {'not_applicable', 'pending'}
+                ):
+                    findings.append({
+                        'code': 'UNCONSOLIDATED_ARCHIVED_CHANGE',
+                        'change': record['id'],
+                        'consolidation': cons,
+                    })
+            arch_rel = f'00-project-status/architecture/{name}/ARCHITECTURE.md'
+            try:
+                arch_path = safe(root, arch_rel)
+            except ValueError:
+                arch_path = None
+            if arch_path and arch_path.is_file():
+                arch_status = _attachment_status(arch_path)
+                if arch_status not in {'consolidated', 'superseded', 'waived'}:
+                    findings.append({
+                        'code': 'UNCONSOLIDATED_ARCHITECTURE_ATTACHMENT',
+                        'change': record['id'],
+                        'path': arch_rel,
+                        'actual': arch_status or 'missing',
+                    })
+            test_rel = f'00-project-status/testing/{name}/TEST-PLAN.md'
+            try:
+                test_path = safe(root, test_rel)
+            except ValueError:
+                test_path = None
+            if test_path and test_path.is_file() and _attachment_status(test_path) == 'completed' and record['scopes']:
+                if not has_global_testing and not (set(record['scopes']) & testing_scopes):
+                    findings.append({
+                        'code': 'MISSING_TEST_CATALOG_PROMOTION',
+                        'change': record['id'],
+                        'path': test_rel,
+                        'scopes': list(record['scopes']),
+                    })
+        if 'upstream' not in record:
+            continue
+        proto_detail = record['upstream'].get('prototype_detail') or {}
+        proto_rel = proto_detail.get('path')
+        expected_status = proto_detail.get('review_status')
+        if not proto_rel or not expected_status:
+            continue
+        try:
+            proto_path = safe(root, proto_rel)
+        except ValueError:
+            continue
+        if not proto_path.is_file():
+            continue
+        declared = _prototype_readme_statuses(proto_path)
+        mismatch = next((s for s in declared if s != expected_status), None)
+        if mismatch is not None:
+            findings.append({
+                'code': 'PROTOTYPE_REVIEW_STATUS_MISMATCH',
+                'change': record['id'],
+                'path': proto_rel,
+                'expected': expected_status,
+                'actual': mismatch,
+            })
+    return findings
 
 
-def validate_coverage(root, projects=()):
+def validate_coverage(root, projects=(), change_id=None):
     root = Path(root).resolve()
     records, expected = compile_domain(root)
+    if change_id is not None:
+        require(identifier(change_id), f'Invalid change ID: {change_id} (expected qualified ID like change:<slug>)')
+        require(change_id in records and records[change_id]['type'] == 'change', f'Unknown change record: {change_id}')
     findings = []
     persisted = {}
     for rel, graph in expected.items():
@@ -137,88 +196,7 @@ def validate_coverage(root, projects=()):
             if record_id in records and not operational(records[record_id]):
                 findings.append({'code': 'OBSOLETE_OPERATIONAL_ENTRY', 'id': record_id, 'path': rel})
 
-    for pid in _local_mapped_projects(root):
-        if pid not in records or records[pid]['type'] != 'project':
-            findings.append({'code': 'UNREGISTERED_LOCAL_PROJECT', 'project': pid})
-
-    testing_scopes = set()
-    has_global_testing = False
-    for record in records.values():
-        if not operational(record) or not record['path'].startswith('03-product/testing/'):
-            continue
-        covered = set(record['scopes']) | set(record.get('routing', {}).keys())
-        if covered:
-            testing_scopes.update(covered)
-        else:
-            has_global_testing = True
-
-    for record in sorted(records.values(), key=lambda r: r['id']):
-        if record['type'] != 'change':
-            continue
-        if record.get('archived') and record.get('state') == 'delivered':
-            name = record['id'].removeprefix('change:')
-            if 'upstream' in record:
-                phases = record['upstream'].get('phases', {})
-                cons = record['upstream'].get('consolidation')
-                if (
-                    any(phases.get(phase) == 'completed' for phase in ('vision', 'personas', 'design', 'synthesis'))
-                    and cons in {'not_applicable', 'pending'}
-                ):
-                    findings.append({
-                        'code': 'UNCONSOLIDATED_ARCHIVED_CHANGE',
-                        'change': record['id'],
-                        'consolidation': cons,
-                    })
-            arch_rel = f'00-project-status/architecture/{name}/ARCHITECTURE.md'
-            try:
-                arch_path = safe(root, arch_rel)
-            except ValueError:
-                arch_path = None
-            if arch_path and arch_path.is_file():
-                arch_status = _attachment_status(arch_path)
-                if arch_status not in {'consolidated', 'superseded'}:
-                    findings.append({
-                        'code': 'UNCONSOLIDATED_ARCHITECTURE_ATTACHMENT',
-                        'change': record['id'],
-                        'path': arch_rel,
-                        'actual': arch_status or 'missing',
-                    })
-            test_rel = f'00-project-status/testing/{name}/TEST-PLAN.md'
-            try:
-                test_path = safe(root, test_rel)
-            except ValueError:
-                test_path = None
-            if test_path and test_path.is_file() and _attachment_status(test_path) == 'completed' and record['scopes']:
-                if not has_global_testing and not (set(record['scopes']) & testing_scopes):
-                    findings.append({
-                        'code': 'MISSING_TEST_CATALOG_PROMOTION',
-                        'change': record['id'],
-                        'path': test_rel,
-                        'scopes': list(record['scopes']),
-                    })
-        if 'upstream' not in record:
-            continue
-        proto_detail = record['upstream'].get('prototype_detail') or {}
-        proto_rel = proto_detail.get('path')
-        expected_status = proto_detail.get('review_status')
-        if not proto_rel or not expected_status:
-            continue
-        try:
-            proto_path = safe(root, proto_rel)
-        except ValueError:
-            continue
-        if not proto_path.is_file():
-            continue
-        declared = _prototype_readme_statuses(proto_path)
-        mismatch = next((s for s in declared if s != expected_status), None)
-        if mismatch is not None:
-            findings.append({
-                'code': 'PROTOTYPE_REVIEW_STATUS_MISMATCH',
-                'change': record['id'],
-                'path': proto_rel,
-                'expected': expected_status,
-                'actual': mismatch,
-            })
+    findings.extend(collect_hygiene_findings(root, records))
 
     federation = []
     for project_id, docs_root in projects:
@@ -284,6 +262,32 @@ def validate_coverage(root, projects=()):
             'mapped_business_refs': len(actual),
             'historical_business_refs': sorted(historical),
         })
+
+    if change_id is not None:
+        change_projects = set(records[change_id].get('projects', ()))
+        scoped_findings = []
+        external_findings = []
+        for finding in findings:
+            is_external = (
+                ('change' in finding and finding['change'] != change_id)
+                or (finding['code'] == 'UNREGISTERED_LOCAL_PROJECT' and finding['project'] not in change_projects)
+            )
+            if is_external:
+                external_findings.append(finding)
+            else:
+                scoped_findings.append(finding)
+        return {
+            'status': 'PASS' if not scoped_findings else 'FAIL',
+            'change': change_id,
+            'eligible_documents': sum(1 for r in records.values() if r['type'] not in {'change', 'project', 'status'} and operational(r)),
+            'macro_nodes': len(macro_ids),
+            'scope_graphs': sum(rel.startswith('02-processes/') for rel in persisted),
+            'initiative_links': len(initiative_docs),
+            'graph_bytes': sum(safe(root, rel).stat().st_size for rel in persisted),
+            'federation': federation,
+            'findings': scoped_findings,
+            'external_findings': external_findings,
+        }
 
     result = {
         'status': 'PASS' if not findings else 'FAIL',

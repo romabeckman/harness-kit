@@ -4,7 +4,7 @@ Ask [business-memory](../../business-memory/SKILL.md) for the authorized scope, 
 
 | Event | Required action |
 | --- | --- |
-| Start or resume | Retrieve current semantic records, pending questions, evidence and historical decisions for the selected change. If a legacy initiative lacks essential records, report a migration gap. NEVER infer missing decisions from a published package or search project PBB directories. |
+| Start or resume | Retrieve current semantic records, pending questions, evidence and historical decisions for the selected change. If a legacy initiative lacks essential records, report a migration gap. NEVER infer missing decisions from a published package or search project PBB directories. If `pending_counts` reports hygiene or domain gaps, note them in one informational line pointing to `business-memory sanitize` without pausing the phase. |
 | Phase 01–08 or participant decision | Take a semantic snapshot before edits. Submit the [phase result](phase-contract.md) and [milestone delta](milestone-contract.md) as one guarded initiative publication. Include exact answers and provenance. Keep prior checkpoint pointers in drafts. Failed and blocked results preserve partial evidence without replacing verified records. |
 | Phase 07 | Apply [prototype publication](#prototype-publication) before publishing semantic results with new prototype references. |
 | Review or handoff | Verify scope, semantic coverage, authority, asset availability and baseline. Check the last verified canvas against affected records and the requested destination. |

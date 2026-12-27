@@ -38,6 +38,7 @@ Default to `retrieve` for information requests and targeted `consolidate` for ex
 | **Sync verified project progress** — reconcile progress for an existing project and change from verified checkout evidence. | `sync` | Write (authorized). Requires a matching project record and a change or clearly scoped verified progress. Do not create a missing project record as part of sync. For verified results follow [Sync and slice continuity](references/STATE-RULES.md#sync-and-slice-continuity) and [INDEX-RULES](references/INDEX-RULES.md). |
 | **Set up memory** — create missing orientation, indexes, and the local workspace map; does not create business baseline or project records. | `setup` | Write (confirm restructuring interactively). Reuse existing structure and records. Load [DOCUMENT-CONTRACT](references/DOCUMENT-CONTRACT.md), [INDEX-RULES](references/INDEX-RULES.md). |
 | **Archive or reopen a change** — update lifecycle for a terminal or revisited change. | `archive` | Write (authorized). Apply Archival Gate and Prototype Archival Gate; remove only authorized Git-pinned prototypes. Load [STATE-RULES](references/STATE-RULES.md), [CONSOLIDATION-RULES](references/CONSOLIDATION-RULES.md). |
+| **Sanitize pending items** — list active hygiene, change, and domain pending items and close resolved or obsolete ones directly in their canonical sources. | `sanitize` | Write (authorized). Run `memory_graph.py <root> --pending`, confirm dispositions with the operator, apply targeted source closures per [pending sanitization](references/STATE-RULES.md#pending-sanitization), then regenerate and verify indexes. Load [STATE-RULES](references/STATE-RULES.md), [INDEX-RULES](references/INDEX-RULES.md). |
 | **Delete a change** — permanently remove one change and its owned status attachments. | `delete` | Write (explicit permanent removal). Apply [change deletion](references/CHANGE-DELETION.md). |
 | **Other** — describe the outcome you want. | Route after clarification | Ask one material question if the operation is still unclear. |
 
@@ -76,7 +77,7 @@ For `setup`, inventory the resolved root read-only. Confirm unapproved restructu
 ### Read-only audit checklist (`review`)
 
 Audit the selected scope without writing files:
-1. Run `memory_graph.py --check` and `memory_graph.py --coverage` (verifying graph reachability plus staging-to-canonical promotion findings: `UNCONSOLIDATED_ARCHIVED_CHANGE`, `UNCONSOLIDATED_ARCHITECTURE_ATTACHMENT`, `MISSING_TEST_CATALOG_PROMOTION`, `UNREGISTERED_LOCAL_PROJECT`, `PROTOTYPE_REVIEW_STATUS_MISMATCH`).
+1. Run `memory_graph.py --check`, `memory_graph.py --coverage`, and `memory_graph.py --pending` (verifying graph reachability, staging-to-canonical promotion findings: `UNCONSOLIDATED_ARCHIVED_CHANGE`, `UNCONSOLIDATED_ARCHITECTURE_ATTACHMENT`, `MISSING_TEST_CATALOG_PROMOTION`, `UNREGISTERED_LOCAL_PROJECT`, `PROTOTYPE_REVIEW_STATUS_MISMATCH`, plus open change/domain pending items).
 2. Check whole-file LF budgets (`<= 20,000`; `.digest.md <= 5,000` & `< 60` lines).
 3. Verify domain-wide `scopes: []` records are routed to governed scopes (`read: must | optional`).
 4. Verify evolved rules/policies/capabilities/requirements use numbered atomic clauses (`R1…`) with active/incoming obligations first.
@@ -101,7 +102,8 @@ Return an operation-specific summary without implying implementation authorizati
   4. *Uncertainty routing & project references:* Business, UX, and Technical uncertainties, `project:*` federation pointers and revisions, evidence gaps.
 - **`consolidate`:** Changed paths, dispositions (reused, created, updated, superseded, conflicted), evidence-backed state updates, auto-archived/reopened change IDs, local project-link status (`linked`, `not_authorized`, or `blocked`) with reason and risk when registering or reconciling a project, `--write`/`--check` results, remaining gaps.
 - **`sync`:** Assessed change/project IDs, reconciled states and slice checkpoints, auto-archived change IDs, checked source revisions, blockers, unavailable sources, index check results.
-- **`archive`:** Archived/reopened change IDs, Archival Gate or reopening rationale check, moved paths, `--write`/`--check` results.
-- **`review`:** Audit findings by severity, structural (`--check`) vs. semantic/evidence gaps, archival candidates, stale/conflicted records, recommended repairs.
+- **`archive`:** Archived/reopened change IDs, Archival Gate or reopening rationale check, moved paths, any non-blocking `external_findings` offered for quick `sanitize`, `--write`/`--check` results.
+- **`sanitize`:** Assessed scope/change, closed/removed/waived pending items by source path and disposition, remaining `--pending` counts, `--write`/`--check` results.
+- **`review`:** Audit findings by severity, structural (`--check`) vs. semantic/evidence gaps, `--pending` summary, archival candidates, stale/conflicted records, recommended repairs.
 
 For discovery consolidation, evaluation or cross-layer traceability use [semantic ownership and routes](references/DISCOVERY.md).

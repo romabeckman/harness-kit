@@ -52,6 +52,7 @@ from scope_graph import (  # noqa: E402
     verify_change_live_baseline,
 )
 from document_lifecycle import validate_lifecycle, validate_replacements  # noqa: E402
+from pending_items import extract_record_signals  # noqa: E402
 from project_federation import (  # noqa: E402
     validate_project_record,
     validate_project_references,
@@ -102,7 +103,7 @@ UPSTREAM_PHASE_STATES = {
     'skipped', 'deferred', 'blocked', 'stale',
 }
 UPSTREAM_AVAILABILITY = {'none', 'shared', 'local_only', 'unavailable'}
-UPSTREAM_CONSOLIDATION = {'not_applicable', 'pending', 'partial', 'consolidated', 'conflict_blocked', 'failed'}
+UPSTREAM_CONSOLIDATION = {'not_applicable', 'pending', 'partial', 'consolidated', 'waived', 'conflict_blocked', 'failed'}
 UPSTREAM_SYNC = {'not_applicable', 'local_only', 'pending', 'synced', 'failed'}
 UPSTREAM_HANDOFF_TARGETS = {'none', 'pause', 'scope-refinement', 'run-downstream', 'direct-development'}
 UPSTREAM_REQUIRED_KEYS = (
@@ -942,6 +943,9 @@ def read_record(root, path, snapshot=None, *, content=None):
         refs = sorted(set(PROTOTYPE_PATH_RE.findall(content)))
         if refs:
             out['prototype_refs'] = refs
+    signals = extract_record_signals(root, out, sections)
+    if signals:
+        out['_pending'] = signals
     return out
 
 
@@ -1297,13 +1301,14 @@ def main():
     modes.add_argument('--retrieve', action='store_true', help='scoped/change/impact retrieval plan; scope catalog without selectors (read-only)')
     modes.add_argument('--find', nargs='+', metavar='TERM', help='match records by id, title, type, tags or scopes (read-only)')
     modes.add_argument('--coverage', action='store_true', help='check persisted graph reachability and report graph size (read-only)')
+    modes.add_argument('--pending', action='store_true', help='list active pending items across hygiene, active changes, and domain gaps (read-only)')
     parser.add_argument('--prune', action='store_true', help='with --write, remove recognized obsolete Scope Graph indexes')
     history = parser.add_mutually_exclusive_group()
     history.add_argument('--history', action='store_true', help='include archived reopening candidates in scope or change retrieval')
     history.add_argument('--history-only', nargs='?', const='', metavar='CONTEXT_FINGERPRINT',
                          help='return archive fields for matching context, otherwise full retrieval with history')
-    parser.add_argument('--scope', action='append', default=[], help='with --retrieve, filter by scope slug (repeatable)')
-    parser.add_argument('--change', default=None, help='resume context with --retrieve, or verify active change handoff baseline parity with --check/--write')
+    parser.add_argument('--scope', action='append', default=[], help='with --retrieve or --pending, filter by scope slug (repeatable)')
+    parser.add_argument('--change', default=None, help='filter or verify a change with --retrieve, --check, --write, --coverage, or --pending')
     parser.add_argument('--impact', action='append', default=[], help='with --retrieve, list impacted changes/records for a canonical record ID (repeatable)')
     parser.add_argument('--expect', action='append', default=[], metavar='ID=FINGERPRINT',
                         help='verify expected 16-hex content fingerprint for optimistic concurrency (repeatable)')
@@ -1314,14 +1319,18 @@ def main():
         parser.error('history requires --retrieve with --scope or --change, without --impact')
     if args.prune and not args.write:
         parser.error('--prune requires --write')
-    if (args.scope or args.impact) and not args.retrieve:
-        parser.error('--scope and --impact require --retrieve')
+    if args.scope and not (args.retrieve or args.pending):
+        parser.error('--scope requires --retrieve or --pending')
+    if args.impact and not args.retrieve:
+        parser.error('--impact requires --retrieve')
     if args.change and args.find:
         parser.error('--change cannot be combined with --find')
     if args.change and args.impact:
         parser.error('--change and --impact cannot be combined')
-    if args.expect and args.find:
-        parser.error('--expect cannot be combined with --find')
+    if args.expect and (args.find or args.pending):
+        parser.error('--expect cannot be combined with --find or --pending')
+    if args.project_docs and not args.coverage:
+        parser.error('--project-docs requires --coverage')
     try:
         if args.coverage:
             from graph_coverage import validate_coverage
@@ -1331,11 +1340,14 @@ def main():
                 if not separator or not project_id or not docs_path:
                     parser.error('--project-docs requires PROJECT_ID=DOCS_PATH')
                 project_paths.append((project_id, Path(docs_path)))
-            result = validate_coverage(args.root, project_paths)
+            result = validate_coverage(args.root, project_paths, change_id=args.change)
             print(json.dumps(result, ensure_ascii=False, separators=(',', ':')))
             return 0 if result['status'] == 'PASS' else 1
-        if args.project_docs:
-            parser.error('--project-docs requires --coverage')
+        if args.pending:
+            from pending_items import collect_pending
+            result = collect_pending(args.root, scopes=args.scope, change_id=args.change)
+            print(json.dumps(result, ensure_ascii=False, separators=(',', ':')))
+            return 0
         if args.retrieve or args.find:
             if args.find:
                 result = find_plan(args.root, args.find)
