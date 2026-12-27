@@ -5,7 +5,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from red_orientation import Conflict, apply_handoff, guidance_section
+from helpers.paths import load_skill_module
+
+_red_orientation = load_skill_module("project-dreaming", "red_orientation")
+Conflict = _red_orientation.Conflict
+apply_handoff = _red_orientation.apply_handoff
+guidance_section = _red_orientation.guidance_section
 
 
 class RedOrientationTest(unittest.TestCase):
@@ -65,9 +70,10 @@ class RedOrientationTest(unittest.TestCase):
             guidance_section(section + '\n' + section)
 
     def test_publish_and_retry_same_id(self):
+        initial_bytes = self.feature.read_bytes()
         self.assertEqual(apply_handoff(self.root, self.handoff)["result"], "written")
         published = self.feature.read_bytes()
-        self.assertTrue(published.startswith(self.initial.encode()))
+        self.assertTrue(published.startswith(initial_bytes))
         self.assertEqual(self.entries(), {"verified-retry-test": self.handoff["orientation"]})
         self.assertEqual(apply_handoff(self.root, self.handoff)["result"], "already_current")
         self.assertEqual(self.feature.read_bytes(), published)

@@ -1,0 +1,7 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+markers = [
+    "unit: fast in-process tests without subprocess or git",
+    "functional: CLI, filesystem, git, cross-skill and contract tests",
+]

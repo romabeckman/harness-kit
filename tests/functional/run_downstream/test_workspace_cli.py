@@ -4,15 +4,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from workspace import validate_workspace
+from helpers.paths import skill_script
 
-
-SCRIPT = Path(__file__).resolve().with_name("workspace.py")
+SCRIPT = skill_script("run-downstream", "workspace.py")
 
 
-class WorkspaceTest(unittest.TestCase):
+class WorkspaceCliTest(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -23,6 +21,12 @@ class WorkspaceTest(unittest.TestCase):
     def run_cli(self, *args):
         return subprocess.run([sys.executable, "-B", str(SCRIPT), *map(str, args)],
                               cwd=self.root, capture_output=True, text=True, encoding="utf-8")
+
+    def _create_business_memory_markers(self, root=None):
+        target = root or self.memory
+        (target / "00-project-status").mkdir(parents=True, exist_ok=True)
+        (target / ".digest.md").write_text("# Digest\n", encoding="utf-8")
+        (target / "00-project-status" / "overview.md").write_text("# Overview\n", encoding="utf-8")
 
     def test_technical_digest_keeps_software_workspace_eligible(self):
         docs = self.app / "docs"
@@ -42,34 +46,12 @@ class WorkspaceTest(unittest.TestCase):
         self.assertIn(str(self.memory), result.stderr)
         self.assertIn("authorize a separate software directory", result.stderr)
 
-    def test_resolved_destination_and_product_state_cannot_enter_business_memory(self):
-        project_alias = self.root / "alias"
-        product_state = self.app / "docs" / "product"
-        resolve = Path.resolve
-
-        for redirected_path in (project_alias, product_state):
-            with self.subTest(path=redirected_path):
-                def resolve_with_alias(path):
-                    if path == redirected_path:
-                        return self.memory / "redirected"
-                    return resolve(path)
-
-                with patch.object(Path, "resolve", resolve_with_alias):
-                    with self.assertRaisesRegex(ValueError, "inside business-memory"):
-                        validate_workspace(self.app, [project_alias], self.memory)
-
     def test_blank_destination_cannot_fall_back_to_current_directory(self):
         for state, project in (("", self.app), (self.app, ""), (self.app, " ")):
             with self.subTest(state=state, project=project):
                 result = self.run_cli("--state-root", state, "--project-path", project)
                 self.assertEqual(result.returncode, 2, result.stdout or result.stderr)
                 self.assertIn("expected a nonempty path", result.stderr)
-
-    def _create_business_memory_markers(self, root=None):
-        target = root or self.memory
-        (target / "00-project-status").mkdir(parents=True, exist_ok=True)
-        (target / ".digest.md").write_text("# Digest\n", encoding="utf-8")
-        (target / "00-project-status" / "overview.md").write_text("# Overview\n", encoding="utf-8")
 
     def test_workspace_parent_rejected_as_project_path_with_explicit_business_root(self):
         result = self.run_cli(
@@ -136,37 +118,6 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("direct child", result.stderr)
 
-    def test_subdirectory_alias_into_business_memory_is_rejected(self):
-        (self.app / "src").mkdir(parents=True)
-        (self.app / "packages" / "web" / "src").mkdir(parents=True)
-        (self.memory / "04-architecture").mkdir(parents=True)
-        resolve = Path.resolve
-
-        for redirected_dir in (self.app / "src", self.app / "packages" / "web" / "src"):
-            with self.subTest(redirected=redirected_dir):
-                def resolve_with_sub_alias(path, target=redirected_dir):
-                    if path == target:
-                        return self.memory / "04-architecture"
-                    return resolve(path)
-
-                with patch.object(Path, "resolve", resolve_with_sub_alias):
-                    with self.assertRaisesRegex(ValueError, "inside business-memory"):
-                        validate_workspace(self.app, [self.app], self.memory)
-
-    def test_state_docs_specs_and_adr_aliases_into_business_memory_are_rejected(self):
-        resolve = Path.resolve
-        for sub in ("specs", "adr"):
-            redirected = self.app / "docs" / sub
-            with self.subTest(sub=sub):
-                def resolve_with_docs_alias(path, target=redirected):
-                    if path == target:
-                        return self.memory / "04-architecture"
-                    return resolve(path)
-
-                with patch.object(Path, "resolve", resolve_with_docs_alias):
-                    with self.assertRaisesRegex(ValueError, "inside business-memory"):
-                        validate_workspace(self.app, [self.app], self.memory)
-
     def test_write_target_validation_blocks_business_memory_and_outside_escape(self):
         (self.app / "src").mkdir(parents=True)
         (self.memory / "04-architecture").mkdir(parents=True)
@@ -199,47 +150,6 @@ class WorkspaceTest(unittest.TestCase):
         )
         self.assertEqual(outside.returncode, 1, outside.stdout)
         self.assertIn("outside authorized", outside.stderr)
-
-    def test_build_and_output_subdirectory_aliases_are_rejected_at_preflight(self):
-        (self.app / "build" / "generated").mkdir(parents=True)
-        (self.app / "dist" / "out").mkdir(parents=True)
-        (self.memory / "04-architecture").mkdir(parents=True)
-        resolve = Path.resolve
-
-        for redirected_dir in (self.app / "build" / "generated", self.app / "dist" / "out"):
-            with self.subTest(redirected=redirected_dir):
-                def resolve_with_output_alias(path, target=redirected_dir):
-                    if path == target:
-                        return self.memory / "04-architecture"
-                    return resolve(path)
-
-                with patch.object(Path, "resolve", resolve_with_output_alias):
-                    with self.assertRaisesRegex(ValueError, "inside business-memory"):
-                        validate_workspace(self.app, [self.app], self.memory)
-
-    def test_target_path_blocks_redirected_build_or_dependency_descendant_without_full_scan(self):
-        (self.app / "build" / "generated").mkdir(parents=True)
-        (self.app / "node_modules" / "pkg" / "out").mkdir(parents=True)
-        (self.memory / "04-architecture").mkdir(parents=True)
-        resolve = Path.resolve
-
-        for redirected_dir, target_file in (
-            (self.app / "build" / "generated", self.app / "build" / "generated" / "schema.py"),
-            (self.app / "node_modules" / "pkg" / "out", self.app / "node_modules" / "pkg" / "out" / "index.js"),
-        ):
-            with self.subTest(target=target_file):
-                def resolve_with_alias(path, bad=redirected_dir):
-                    if path == bad:
-                        return self.memory / "04-architecture"
-                    return resolve(path)
-
-                with patch.object(Path, "resolve", resolve_with_alias):
-                    with patch("workspace.scan_subdirectories_for_aliases") as scan_mock:
-                        with self.assertRaisesRegex(ValueError, "inside business-memory"):
-                            validate_workspace(
-                                self.app, [self.app], self.memory, target_paths=[target_file]
-                            )
-                        scan_mock.assert_not_called()
 
 
 if __name__ == "__main__":

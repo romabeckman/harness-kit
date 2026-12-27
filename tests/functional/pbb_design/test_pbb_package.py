@@ -6,8 +6,9 @@ import sys
 import tempfile
 import unittest
 
-HERE = Path(__file__).resolve().parent
-SCRIPT = HERE.parent / "scripts/pbb_package.py"
+from helpers.paths import fixture_path, skill_script
+
+SCRIPT = skill_script("pbb-design", "pbb_package.py")
 
 
 class Publication(unittest.TestCase):
@@ -17,7 +18,7 @@ class Publication(unittest.TestCase):
         self.root = Path(temp.name)
         self.work = self.root / "package"
         self.src = self.root / "projection.json"
-        self.doc = json.loads((HERE / "course.json").read_text(encoding="utf8"))
+        self.doc = json.loads(fixture_path("pbb-design", "course.json").read_text(encoding="utf8"))
 
     def call(self, *args, blocked=False):
         result = subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True)

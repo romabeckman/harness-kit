@@ -6,6 +6,7 @@ ignore_paths = [
   "sdk/.env.example",
   "sdk/src/**/__tests__/*",
   "sdk/tests/**/*",
+  "tests/**/*",
   "sdk/src/agent-runner/AgentRunnerError.ts",
 ]
 

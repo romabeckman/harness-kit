@@ -3,7 +3,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from validate_ontology import Validator, knowledge_block
+from helpers.paths import load_skill_module
+
+_validate_ontology = load_skill_module("project-memory", "validate_ontology")
+Validator = _validate_ontology.Validator
+knowledge_block = _validate_ontology.knowledge_block
 
 
 def entity(identifier, kind):
@@ -212,7 +216,7 @@ class OntologyTests(unittest.TestCase):
             Validator(self.docs).validate()
 
     def test_macro_graph_does_not_copy_nested_knowledge(self):
-        from generate_docs_graph import build_docs_graph
+        build_docs_graph = load_skill_module("project-memory", "generate_docs_graph").build_docs_graph
         data = knowledge_block((self.docs / "feature/payments.md").read_text(encoding="utf-8"))
         graph = build_docs_graph(self.docs)
         self.assertEqual({node['id'] for node in graph['nodes']},
