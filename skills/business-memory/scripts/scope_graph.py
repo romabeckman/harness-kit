@@ -26,6 +26,7 @@ from macro_graph import (  # noqa: E402
     unique_strings,
     valid_rel_path,
 )
+from pending_items import pending_counts_from_records  # noqa: E402
 from project_federation import federated_project_entries  # noqa: E402
 
 UPSTREAM_PHASES = (
@@ -342,13 +343,16 @@ def _scoped_plan(records, graphs, selected, history, targets=(), *, focus=None):
         'one_hop_related': [entry(records, i, 'title', 'path') for i in sorted(neighbor_ids)],
         'related_scopes': sorted(related_scopes - set(selected)),
         'projects': federated_project_entries(records, project_ids, {focus} if focus else pending_ids | in_progress_ids),
+        'pending_counts': pending_counts_from_records(records, scopes=selected),
     }
 
 
 def retrieve_plan_from_compiled(records, graphs, requested_scopes=(), *, history=False):
     available = [r['id'] for r in graphs['.graph.json']['scopes']]
     if not requested_scopes:
-        return catalog_plan(records, graphs)
+        plan = catalog_plan(records, graphs)
+        plan['pending_counts'] = pending_counts_from_records(records)
+        return plan
     for s in requested_scopes:
         require(slug(s), f'Invalid scope slug: {s}')
         require(s in available, f"Unknown scope: {s}; available scopes: {', '.join(available) or 'none'}")
@@ -522,6 +526,7 @@ def change_plan_from_compiled(records, graphs, change_id, requested_scopes=(), *
         'cross_change_relations': cross_change_relations,
         'concurrent_changes': concurrent,
         'domain_claim_conflicts': domain_claim_conflicts,
+        **({} if selected else {'pending_counts': pending_counts_from_records(records, change_id=change_id)}),
         **{k: v for k, v in scoped.items() if k != 'mode'},
     }, records)
     summaries = {
