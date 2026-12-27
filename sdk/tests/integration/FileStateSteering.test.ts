@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { join } from 'node:path'
 import { writeFileSync, rmSync, mkdirSync } from 'node:fs'
-import { FileStateManager } from '../../src/file-state/FileStateManager'
+import { FileStateManager } from '../../src/infrastructure/file-state/FileStateManager'
 
 describe('FileStateSteering', () => {
   const tmpDir = join(__dirname, 'tmp-steering-test')

@@ -20,13 +20,16 @@ NO CODE — scenarios are specifications only, not executable tests.
 NAMING  — "Should [expected behavior] when [condition/context]"
 FORMAT  — Given / When / Then for every scenario
 SOURCE  — derive ONLY from Aggregates, VOs, Use Cases, and Events
-          in 003-*-tactical-design.md of that project.
+          in 003-*-tactical-design.md of that project, plus accepted frontend UX criteria
+          in the tactical design under the frontend UX contract.
           Do NOT invent scenarios not traceable to the Tactical Design.
 LANGUAGE — use Ubiquitous Language terms exclusively — no generic placeholders.
 APPLICABILITY — every checklist item below is a candidate, not a mandatory scenario.
                 Include it only when traceable to the Tactical Design or an existing project contract.
                 Mark an inapplicable subsection N/A with one-line justification; never invent behavior.
 ```
+
+For frontend UX, apply the [frontend UX contract](../references/frontend-ux-traceability.md#specification).
 
 </spec_rules>
 
@@ -50,12 +53,13 @@ read all `related_docs.must_read`, evaluate applicable
 
 Then load accumulated domain context:
 ```
-READ docs/specs/${domain}/001-problem-space.md       → Ubiquitous Language
-READ docs/specs/${domain}/002-context-map.md         → integration boundaries
-READ docs/specs/${domain}/003-*-tactical-design.md   → source of truth for all scenarios
+READ ${specRoot}/docs/specs/${domain}/001-problem-space.md       → Ubiquitous Language (when present)
+READ ${specRoot}/docs/specs/${domain}/002-context-map.md         → integration boundaries & distributed workflows (when present)
+READ ${specRoot}/docs/specs/${domain}/003-*-tactical-design.md   → source of truth for all scenarios
      (load the file corresponding to each project being analyzed)
      → treat its Refinement Questions and Answers as requirements for that project
 ```
+*(If `001`/`002` were skipped in a `003`/`004`-only run, rely on `003-*-tactical-design.md`, `${refinedScope}` and supplied `${orientation}` / `ARCHITECTURE.md` context.)*
 
 Confirmed refinement answers are traceable requirements. Deferred or unknown answers must not become invented expected behavior.
 
@@ -173,7 +177,7 @@ For each Use Case in the project's Tactical Design:
 
 <subsection id="2.3" name="External Integrations">
 
-> Only for integrations mapped in `002-context-map.md` for this project. Mark N/A if none.
+> Only for sync/async integrations mapped in `002-context-map.md` and Section 4 of `003-*-tactical-design.md` for this project. Mark N/A if none.
 
 For each external integration:
 - [ ] Should return expected result on successful integration call
@@ -256,7 +260,8 @@ For EACH project in ${projectPaths}:
     Extract ${PROJECT_NAME} from last folder of the project path
     e.g. /home/user/projects/my-service → my-service
 
-    Save to: docs/specs/${domain}/004-${PROJECT_NAME}-test-scenarios.md
+    Save to: ${specRoot}/docs/specs/${domain}/004-${PROJECT_NAME}-test-scenarios.md
+    (If ${specRoot} is not supplied, default to the first project in ${projectPaths}.)
 ```
 
 **Confirm ALL saved paths.**

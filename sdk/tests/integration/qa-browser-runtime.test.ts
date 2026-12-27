@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { PlaywrightDriver } from '../../src/qa/engine/PlaywrightDriver'
-import type { QaDriverExecutionContext, QaScenario } from '../../src/qa/types'
+import { PlaywrightDriver } from '../../src/downstream/qa/engine/PlaywrightDriver'
+import type { QaDriverExecutionContext, QaScenario } from '../../src/downstream/qa/types'
 
 // Use installed browsers only; this suite never downloads a browser or contacts an external target.
 const executablePath = [chromium.executablePath(), ...(process.platform === 'win32' ? [

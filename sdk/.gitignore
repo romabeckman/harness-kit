@@ -145,6 +145,7 @@ vite.config.ts.timestamp-*
 # CUSTOM
 docs/product
 docs/specs
+docs/pbb
 .claude/
 docs/superpowers
 .harness-kit/settings.json

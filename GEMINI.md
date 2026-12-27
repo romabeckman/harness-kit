@@ -4,20 +4,31 @@ This document references the core skills and supporting documentation for the ha
 
 ## Core Skills
 
+### Help
+@./skills/help/SKILL.md
+
 ### Adversarial QA
 @./skills/adversarial-qa/SKILL.md
 
-### Read UI Prototype
+### UI Prototype
+@./skills/ui-prototype/SKILL.md
+
+### Read UI Prototype (read-only)
 @./skills/read-ui-prototype/SKILL.md
 
-### Autonomous Orchestrator
-@./skills/autonomous-orchestrator/SKILL.md
+### Run Upstream
+@./skills/run-upstream/SKILL.md
+@./skills/local-memory/SKILL.md
+
+### Run Downstream
+@./skills/run-downstream/SKILL.md
 
 ### Harness Evaluator
 @./skills/harness-evaluator/SKILL.md
 
 ### Harness Tracer
 @./skills/harness-tracer/SKILL.md
+@./skills/troubleshooting/SKILL.md
 
 ### Meta-Harness
 @./skills/meta-harness/SKILL.md
@@ -33,6 +44,9 @@ This document references the core skills and supporting documentation for the ha
 @./skills/project-memory/references/DOCUMENT-TEMPLATE.md
 @./skills/project-memory/references/README-RULES.md
 @./skills/project-memory/references/TESTS-RULES.md
+
+### Business Memory
+@./skills/business-memory/SKILL.md
 
 ### Scope Refinement
 @./skills/scope-refinement/SKILL.md

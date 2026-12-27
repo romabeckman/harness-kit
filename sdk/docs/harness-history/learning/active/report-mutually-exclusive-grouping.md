@@ -3,6 +3,8 @@ schema_version: 1
 id: report-mutually-exclusive-grouping
 revision: 1
 status: candidate
+kind: red-guidance
+tags: [cli, report, grouping]
 feature_node_id: "feature:sdk_cli"
 phase: before-red
 applies_when: "A CLI report option selects one of multiple mutually exclusive output groupings."
@@ -22,4 +24,8 @@ review_trigger: "Next distinct task changing a CLI report option that selects an
 
 ## Outcome
 
-Candidate; evaluate on a distinct qualifying task.
+Candidate awaiting Mode A paired evaluation.
+
+## Triage
+
+- 2026-12-17, rev 1: Classified as `kind: red-guidance` (`Mode A`). Verified origin suite `report-service.test.ts` passes (5/5). Mode A Verification & Validation Plan ready (derived fault-injection: append secondary grouping when exclusive CLI flag is passed); awaiting paired baseline/variant TDD arms.

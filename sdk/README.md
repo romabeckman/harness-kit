@@ -40,13 +40,7 @@ Scope Review stores its findings in `docs/product/SCOPE_REVIEW.md` and keeps a s
 
 ## Prerequisites
 
-```bash
-# 1. Claude Code CLI installed and authenticated
-claude --version
-
-# 2. harness-kit plugin installed
-/plugin marketplace add romabeckman/harness-kit
-```
+Use **Node.js 24 with npm** and Git to build the SDK from source. `hrns run` needs an [authenticated runner](#agent-runners) and the target project's build and test tools. For the Claude Code example below, follow the [plugin installation steps](../README.md#claude-code). Make **Python 3.11+** available in the agent's shell for [skill helpers](../README.md#plugin-prerequisites).
 
 ---
 
@@ -65,14 +59,16 @@ npx @romabeckman/hrns run
 ```bash
 git clone https://github.com/romabeckman/harness-kit.git
 cd harness-kit/sdk
-npm install && npm run build
+npm ci
+npm run build
 npm install -g .
+hrns version
 ```
 
-Then from any project directory:
+Open the root of the project you want to develop and select the configured runner. This example uses Claude Code:
 
 ```bash
-hrns run
+hrns run --agent claude-cli
 ```
 
 > To uninstall: `npm uninstall -g @romabeckman/hrns`
@@ -82,9 +78,12 @@ hrns run
 ```bash
 git clone https://github.com/romabeckman/harness-kit.git
 cd harness-kit/sdk
-npm install && npm run build
-node dist/cli/run.js
+npm ci
+npm run build
+node dist/cli/run.js help
 ```
+
+To start orchestration without a global install, open the target project root and call the built CLI by its absolute path, for example `node "/path/to/harness-kit/sdk/dist/cli/run.js" run --agent claude-cli`.
 
 ---
 
@@ -409,7 +408,7 @@ The global file is created automatically on first run. You can also set `HARNESS
 }
 ```
 
-This compact example shows the settings shape. See [src/settings/DefaultSettings.ts](./src/settings/DefaultSettings.ts) for every built-in runner, phase, model, effort, and timeout default.
+This compact example shows the settings shape. See [src/infrastructure/settings/DefaultSettings.ts](./src/infrastructure/settings/DefaultSettings.ts) for every built-in runner, phase, model, effort, and timeout default.
 
 ### Example — override Phase B for a project
 
@@ -454,7 +453,7 @@ Values of at least one million tokens are abbreviated using `M`. Cache savings a
 
 ```bash
 cd harness-kit/sdk
-npm install
+npm ci
 npm run build      # compiles TypeScript → dist/
 npm test           # runs Vitest (250+ tests)
 npm run typecheck  # zero-error type check

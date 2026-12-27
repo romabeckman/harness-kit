@@ -21,7 +21,7 @@ business decisions still affect the outcome.
 
 - For a review-only request, review the supplied idea, feature scope, or backlog
   directly, even if the material is incomplete. Record material gaps and their
-  impact in the review. Return it without invoking `pbb-design` or `autonomous-orchestrator`.
+  impact in the review. Return it without invoking `pbb-design` or `run-downstream`.
 - When asked to build or refine a business backlog, invoke `pbb-design` from
   `skills/pbb-design/SKILL.md`. Follow its discovery and output contract, then
   review the resulting scope. Follow the requested phase when an existing
@@ -29,7 +29,7 @@ business decisions still affect the outcome.
 - When implementation is requested, review any supplied business scope. Reuse a
   traceable backlog. Use `pbb-design` first when a product idea, underspecified
   feature, or behavior-changing refactor still needs business refinement.
-  Invoke `autonomous-orchestrator` for the supported, independent scope that can
+  Invoke `run-downstream` for the supported, independent scope that can
   advance. A technical-only refactor can go directly to the orchestrator.
 - For analysis, metrics, or strategy requests, answer within the scope requested.
 

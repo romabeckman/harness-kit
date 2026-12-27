@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { join } from 'node:path'
-import { cmdInit } from '../../src/cli/services/init-service'
+import { cmdInit } from '../../src/frontend/cli/services/init-service'
 
 // Mock dependencies
 const mockInput = vi.fn()
@@ -13,7 +13,7 @@ vi.mock('@inquirer/prompts', () => ({
 const mockEnsureProductFiles = vi.fn()
 const mockLoadBootstrapConfig = vi.fn()
 const mockSaveBootstrapConfig = vi.fn()
-vi.mock('../../src/file-state/FileStateManager', () => {
+vi.mock('../../src/infrastructure/file-state/FileStateManager', () => {
   return {
     FileStateManager: class {
       ensureProductFiles = mockEnsureProductFiles
@@ -32,22 +32,26 @@ vi.mock('node:fs', async (importOriginal) => {
 })
 
 const mockCmdRun = vi.fn()
-vi.mock('../../src/cli/services/run-service', () => ({
+vi.mock('../../src/frontend/cli/services/run-service', () => ({
   cmdRun: (cwd: string, args: string[], isFromInit?: boolean) => mockCmdRun(cwd, args, isFromInit)
 }))
 
-const mockCreateLocalSettings = vi.fn().mockReturnValue('/mock/cwd/.harness-kit/settings.json')
-vi.mock('../../src/settings/HarnessSettings', () => ({
+const { mockCreateLocalSettings, mockGetProjectSettingsPath } = vi.hoisted(() => ({
+  mockCreateLocalSettings: vi.fn().mockReturnValue('/mock/cwd/.harness-kit/settings.json'),
+  mockGetProjectSettingsPath: vi.fn((cwd: string) => `${cwd}/.harness-kit/settings.json`),
+}))
+vi.mock('../../src/infrastructure/settings/HarnessSettings', () => ({
   HarnessSettings: {
-    createLocalSettings: mockCreateLocalSettings
+    createLocalSettings: mockCreateLocalSettings,
+    getProjectSettingsPath: mockGetProjectSettingsPath,
   }
 }))
 
 // Mock UI helpers to reduce noise
-vi.mock('../../src/ui/StartupBanner', () => ({
+vi.mock('../../src/frontend/ui/StartupBanner', () => ({
   StartupBanner: { render: () => 'MOCK BANNER' }
 }))
-vi.mock('../../src/ui/AnsiHelpers', () => ({
+vi.mock('../../src/frontend/ui/AnsiHelpers', () => ({
   AnsiHelpers: {
     blue: (t: string) => t,
     green: (t: string) => t,

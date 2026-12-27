@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { DeployHandler } from '../../../src/orchestrator/phases/DeployHandler'
-import { Phase } from '../../../src/orchestrator/types'
+import { DeployHandler } from '../../../src/downstream/orchestrator/phases/DeployHandler'
+import { Phase } from '../../../src/downstream/orchestrator/types'
 
 vi.mock('node:child_process', () => ({
   execFileSync: vi.fn(),

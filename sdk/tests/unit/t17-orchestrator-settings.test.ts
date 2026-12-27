@@ -2,11 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { join } from 'path'
 import { existsSync, rmSync, writeFileSync, mkdirSync } from 'fs'
 import { tmpdir } from 'os'
-import { HarnessOrchestrator } from '../../src/orchestrator/HarnessOrchestrator'
-import { HarnessSettings } from '../../src/settings/HarnessSettings'
+import { HarnessOrchestrator } from '../../src/downstream/orchestrator/HarnessOrchestrator'
+import { HarnessSettings } from '../../src/infrastructure/settings/HarnessSettings'
 import { FakeAgentRunner } from '../helpers/FakeAgentRunner'
-import type { AgentInvocation, AgentOutput } from '../../src/agent-runner/types'
-import { Complexity } from '../../src/orchestrator/types'
+import type { AgentInvocation, AgentOutput } from '../../src/infrastructure/agent-runner/types'
+import { Complexity } from '../../src/downstream/orchestrator/types'
 
 describe('T17 — Orchestrator Settings Overrides', () => {
   let tmpDir: string

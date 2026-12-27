@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { resolveMode } from '../../src/cli/services/run-service'
-import { RunMode, Complexity } from '../../src/orchestrator/types'
+import { resolveMode } from '../../src/frontend/cli/services/run-service'
+import { RunMode, Complexity } from '../../src/downstream/orchestrator/types'
 
 describe('resolveMode', () => {
   it('returns enableRefinement true for DEEP_THINKING mode', () => {

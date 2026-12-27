@@ -3,6 +3,8 @@ schema_version: 1
 id: audit-after-file-replacement
 revision: 1
 status: candidate
+kind: red-guidance
+tags: [orchestrator, persistence, ordering]
 feature_node_id: "feature:sdk_core"
 phase: before-red
 applies_when: "A change records a successful operation that depends on replacing a persisted file."
@@ -26,4 +28,8 @@ No independent evaluation yet.
 
 ## Outcome
 
-Candidate awaiting the next applicable change.
+Candidate awaiting Mode A paired evaluation.
+
+## Triage
+
+- 2026-12-17, rev 1: Classified as `kind: red-guidance` (`Mode A`). Verified origin suites `PhaseBHandler.test.ts` (27/27) and `ScopeReviewHandler.test.ts` (18/18) pass. Mode A Verification & Validation Plan ready (derived fault-injection: emit success decision before persisted-file replacement); awaiting paired baseline/variant TDD arms.

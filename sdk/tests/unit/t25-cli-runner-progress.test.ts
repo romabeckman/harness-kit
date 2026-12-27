@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { defaultProgress, extractJsonOrNull } from '../../src/agent-runner/CliRunnerProgress'
+import { defaultProgress, extractJsonOrNull } from '../../src/infrastructure/agent-runner/CliRunnerProgress'
 
 describe('T25 — CliRunnerProgress', () => {
   let stderrSpy: any

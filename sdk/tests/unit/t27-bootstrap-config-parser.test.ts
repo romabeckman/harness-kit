@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { BootstrapConfigParser } from '../../src/file-state/parsers/BootstrapConfigParser'
+import { BootstrapConfigParser } from '../../src/infrastructure/file-state/parsers/BootstrapConfigParser'
 
 describe('T27 — BootstrapConfigParser', () => {
   it('preserves review policy blocks across a reload', () => {

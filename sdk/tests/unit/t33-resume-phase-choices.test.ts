@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { buildResumePhaseChoices } from '../../src/cli/services/run-service'
-import { Phase } from '../../src/orchestrator/types'
+import { buildResumePhaseChoices } from '../../src/frontend/cli/services/run-service'
+import { Phase } from '../../src/downstream/orchestrator/types'
 
 describe('buildResumePhaseChoices', () => {
   it('returns only "continue" for PLANNING phase (no earlier phases)', () => {

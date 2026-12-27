@@ -1,0 +1,30 @@
+{
+  "title": "Course catalogue",
+  "product": {
+    "Intent": "Help learners select courses.",
+    "In scope": "Show the level in course lists.",
+    "Boundaries": "No filtering or level inference.",
+    "Sources": {"S01": "Catalogue brief §2: show known levels in the first release."}
+  },
+  "complexity": "Low — one local display change",
+  "detail": "**Prototype:** not needed — labels already validated.",
+  "records": [
+    {"id":"PR01","title":"Level requires opening each course","fields":{"Basis":["S01"]}},
+    {"id":"EX01","title":"Identify level from the list","fields":{"Problems":["PR01"],"Basis":["S01"]}},
+    {"id":"PE01","title":"Learner","fields":{"Current activity":"Open each course.","Desired activity":"Compare levels.","Problems":["PR01"],"Expectations":["EX01"],"Basis":["S01"]}},
+    {"id":"FN01","title":"Browse by level","fields":{"Personas":["PE01"],"Problems":["PR01"],"Expectations":["EX01"],"Benefit":"Avoid repeated navigation.","Basis":["S01"]}},
+    {"id":"PBI01","title":"Show known levels","fields":{
+      "Functionality":"FN01","Persona":"PE01","Problem":"PR01","Expectation":"EX01",
+      "Outcome":"The learner sees each known level beside the course title.",
+      "Benefit":"FN01","Journey step":1,"Delivery rank":1,
+      "Priority status":"confirmed","Priority reason":"S01 requires this for release one.",
+      "Basis":["S01"],"Decision refs":["Q01"],"Refinement state":"ready_for_refinement",
+      "Next action":"Refine presentation for unknown levels."
+    },"detail":"**Acceptance:** A course with no level has no badge."},
+    {"id":"Q01","title":"What happens when the level is unknown?","fields":{
+      "Suggested answer":"Omit the badge.","Rationale":"Avoid misleading labels.",
+      "Resolved answer":"Omit the badge.","Answered by":"human",
+      "Status":"Human validated","Affects":["PBI01"],"Impact":"Only known levels have badges."
+    }}
+  ]
+}

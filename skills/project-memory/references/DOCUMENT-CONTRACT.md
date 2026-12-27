@@ -8,6 +8,7 @@ Read before any canonical edit, including consolidation or digest demotion. Read
 |---|---|---|
 | `docs/adr/ARCHITECTURE.md` | [ARCHITECTURE-RULES.md](ARCHITECTURE-RULES.md) | Architecture, layers, patterns, integrations; keep module summaries to name, purpose, and feature link |
 | `docs/adr/TESTS.md` | [TESTS-RULES.md](TESTS-RULES.md) | Actual test strategy, configuration, and commands |
+| `docs/adr/DATABASE.md`, `docs/adr/API-DESIGN.md` | [DATA-API-RULES.md](DATA-API-RULES.md) | Conditional service-level physical data dictionary and API contract ADR; link shared Business Memory IDs via `business_refs` |
 | Other `docs/adr/**/*.md` | [DOCUMENT-TEMPLATE.md](DOCUMENT-TEMPLATE.md) | One architectural decision or technical responsibility |
 | `docs/feature/**/*.md` | [DOCUMENT-TEMPLATE.md](DOCUMENT-TEMPLATE.md); [ONTOLOGY-RULES.md](ONTOLOGY-RULES.md) for consequential knowledge | One feature/domain; canonical concepts and claims |
 | `docs/business/**/*.md` | [BUSINESS-RULES.md](BUSINESS-RULES.md) | Business purpose, goals, and other supported business topics. Macro graph entries only. |
@@ -17,7 +18,7 @@ Read before any canonical edit, including consolidation or digest demotion. Read
 
 - REQUIRED: Only `ARCHITECTURE.md` and `TESTS.md` are mandatory ADRs. Follow the [architecture catalog](ARCHITECTURE-RULES.md#document-catalog) for when to create additional ADRs, including a suggested ADR for an evidence-backed rule or decision within authorized scope. Compact existing ADRs before proposing a size-driven split beyond that scope.
 - REQUIRED: Keep specialized ADRs linked to architecture. Subfolders are allowed inside `docs/adr/`, `docs/feature/`, and `docs/business/`; do not introduce other documentation trees through this skill.
-- REQUIRED: `docs/business/intent.md` is the only mandatory business document; apply the business reference to create other business documents when justified.
+- REQUIRED: `docs/business/intent.md` is the only mandatory business document; apply the business reference to create other business documents when justified. External Business Memory does not waive this baseline — summarize the owning project's local purpose and scope boundary and reference canonical Business Memory IDs via `business_refs`.
 - REQUIRED: Apply the whole-file limits in [TOTAL CONTEXT BUDGET](../SKILL.md#total-context-budget) to each generated or updated Markdown file.
 
 ## Metadata and routing
@@ -29,6 +30,21 @@ Read before any canonical edit, including consolidation or digest demotion. Read
 - REQUIRED: Every feature has exactly one fenced `graph` JSON object directly after YAML. Include `node_id`, `domain`, `implements`, `tested_by`, and routing arrays `entrypoints`, `registration_files`, `reference_files`, `code_files`, `test_files`. Use project-relative existing files, each in exactly one array; use empty arrays for inapplicable roles.
 - REQUIRED: Put consequential feature knowledge only in that object's `knowledge`, using the existing ontology schema. ADRs contain evidence in prose and omit the entire graph. README and digest contain no feature graph or knowledge.
 - PROHIBITED: Copy implementation paths, ontology records, or evidence into macro graph nodes. Global indexes route to canonical documents; they do not duplicate their contents.
+
+## WRITING RULES
+
+- REQUIRED: Maximize semantic density.
+- REQUIRED: State facts directly.
+- REQUIRED: Express one assertion per sentence.
+- REQUIRED: Use canonical domain terms.
+- REQUIRED: Make conditions and exceptions explicit.
+- REQUIRED: Preserve evidence and uncertainty.
+- REQUIRED: Reference canonical knowledge by ID.
+- REQUIRED: Prefer short, descriptive headings.
+- PROHIBITED: Introductory and transitional filler.
+- PROHIBITED: Redundant explanations.
+- PROHIBITED: Duplicate semantic claims.
+- PROHIBITED: Remove information solely to reduce tokens.
 
 ## Presentation
 

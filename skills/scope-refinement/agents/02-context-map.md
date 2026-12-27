@@ -28,7 +28,7 @@ read all `related_docs.must_read`, evaluate applicable
 
 Then load accumulated domain context:
 ```
-READ docs/specs/${domain}/001-problem-space.md
+READ ${specRoot}/docs/specs/${domain}/001-problem-space.md
      → Event Storming, Subdomain classification, Ubiquitous Language
      → This is the single source of truth for this phase — do not re-derive what is already there
 ```
@@ -47,11 +47,12 @@ Execute the four sections below **in order**. Output is machine-consumed by the 
 
 For each Bounded Context derived from the Problem Space, produce:
 
-| Bounded Context | Responsibility | Boundary (excluded) | Team Ownership | Key Entities |
-|---|---|---|---|---|
+| Bounded Context | Project | Responsibility | Boundary (excluded) | Team Ownership | Key Entities |
+|---|---|---|---|---|---|
 
 Rules:
 - Name uses Ubiquitous Language from `001-problem-space.md`
+- `Project`: exact `${PROJECT_NAME}` from `${projectPaths}` (or `External` for out-of-scope systems); for single-service modular monoliths, map each context to the project's internal module
 - Responsibility: one sentence — what it knows how to do
 - Boundary: what explicitly stays out (prevents scope creep)
 - Key Entities: Aggregate Roots and core data models only
@@ -77,10 +78,21 @@ For each relationship:
 
 ```
 [Context A] → [Context B]
-Pattern   : <pattern name>
-Direction : upstream / downstream / bidirectional
+Pattern      : <pattern name>
+Direction    : upstream / downstream / bidirectional
+Transport    : sync (REST | gRPC | GraphQL) | async (topic / queue) | in-process
+Contract     : <endpoint, schema, or topic/channel + owner + version>
 Justification: <one-line rationale based on domain constraints>
 ```
+
+**Envelope Standard** *(REQUIRED whenever any async relationship exists — single- or multi-service; omit otherwise)*: `<mandatory metadata fields (e.g., eventId, correlationId, causationId, schemaVersion, occurredAt) and header-vs-body rule>`
+
+### Distributed Workflows / Sagas *(REQUIRED only when a business flow spans ≥2 stateful services; omit otherwise)*
+
+Define the cross-service coordination contract once here as the single source of truth so individual `003` documents reference it instead of duplicating the full sequence:
+
+| Step | Trigger / Event | Owner Service | Action / Command | Failure / Race Compensation |
+|---|---|---|---|---|
 
 </section>
 
@@ -122,9 +134,9 @@ Focus on decisions that affect integration boundaries, data ownership, and team 
 
 Write the complete analysis to:
 ```
-docs/specs/${domain}/002-context-map.md
+${specRoot}/docs/specs/${domain}/002-context-map.md
 ```
-Path is relative to the first project in ${projectPaths}.
+If `${specRoot}` is not supplied, default to the first project in `${projectPaths}`.
 
 **Confirm with full saved path.**
 

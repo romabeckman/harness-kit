@@ -1,0 +1,10 @@
+# Structural analysis
+
+1. Use one [screen template](../templates/structural-specification.md) per distinct screen or state, separated by a horizontal rule inside the same output block. Keep the screen heading unique by including the state when needed.
+2. Walk from root to containers, rows, columns, groups and atoms. Use bracketed PascalCase names and four spaces per nesting level. Names describe observed roles, not verified implementation identifiers. Include visible labels, semantic text hierarchy, content order and source IDs for layout and styling.
+3. Apply the [evidence rules](../SKILL.md#visual-evidence) per container. Distinguish relative placement from declared Flex or Grid. Record sizing, wrapping, clipping, truncation, overflow, sticky behavior and centering only where supported. For each breakpoint, identify its target, condition, layouts on both sides and nested groups that remain stable.
+4. Separate visible landmarks from verified accessibility semantics. Report ARIA attributes only from inspectable semantics. Distinguish an apparent action from demonstrated behavior. Map evidenced links, route or frame targets, exit points, primary and secondary flows. Describe selected, active, hover, focus, disabled, validation, expanded and collapsed states only where shown.
+5. For collections, record visible fields, ordering, pagination, selection and bulk actions when evidenced. Record keys only when declared. For forms, distinguish visible labels from verified input types, required flags, grouping, validation and submit/reset behavior. Mark verified changing values as `{dynamic data}`. Never infer an API or a data source from repeated examples.
+6. For collections and searches, account for empty, loading and error coverage. Group unshown states under gaps. Do not prescribe skeletons, messages, retry buttons or routes. Apply the same rule to missing viewport, density, reading flow and interaction evidence.
+
+Example: a screenshot shows three cards in one row. Record that relationship as observed. Leave the CSS layout model, mobile columns and loading behavior unresolved unless another supplied source demonstrates them.

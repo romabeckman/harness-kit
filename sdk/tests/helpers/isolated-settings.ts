@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { afterAll } from 'vitest'
-import { DEFAULT_SETTINGS } from '../../src/settings/DefaultSettings'
+import { DEFAULT_SETTINGS } from '../../src/infrastructure/settings/DefaultSettings'
 
 // Each isolated test file owns its global settings; never read or create the developer's configuration.
 const directory = mkdtempSync(join(tmpdir(), 'hrns-test-settings-'))

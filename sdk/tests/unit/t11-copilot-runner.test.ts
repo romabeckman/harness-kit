@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { CopilotSDKRunner } from '../../src/agent-runner/copilot-sdk/CopilotSDKRunner'
+import { CopilotSDKRunner } from '../../src/infrastructure/agent-runner/copilot-sdk/CopilotSDKRunner'
 
 const startMock = vi.fn()
 const stopMock = vi.fn()

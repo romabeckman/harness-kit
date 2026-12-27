@@ -170,6 +170,7 @@ MANIFEST
 # CUSTOM
 docs/product
 docs/specs
+docs/pbb
 .claude/
 .vscode
 docs/superpowers

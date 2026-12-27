@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import contextmanager
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ import re
 import stat
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "project-memory" / "scripts"))
 from document_graph import graph_block, unique_object, validate_canonical_document_size
@@ -121,6 +123,40 @@ def guidance_section(document):
 
 @contextmanager
 def lock_directory(directory):
+    if os.name == "nt":
+        import msvcrt
+
+        key = hashlib.sha256(os.path.normcase(str(directory.resolve())).encode("utf-8")).hexdigest()[:16]
+        lock_path = Path(tempfile.gettempdir()) / f"red-orientation-{key}.lock"
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR)
+        locked = False
+        try:
+            deadline = time.monotonic() + 30.0
+            while True:
+                try:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    locked = True
+                    break
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(f"Timed out waiting for directory lock: {directory}")
+                    time.sleep(0.05)
+            yield
+        finally:
+            if locked:
+                try:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+            os.close(fd)
+            try:
+                lock_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        return
+
     import fcntl
 
     fd = os.open(directory, os.O_RDONLY)
@@ -133,17 +169,20 @@ def lock_directory(directory):
 
 def replace_document(path, original, updated):
     mode = stat.S_IMODE(path.stat().st_mode)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
-        temporary = Path(output.name)
-        try:
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
+            temporary = Path(output.name)
             output.write(updated.encode("utf-8"))
             output.flush()
-            os.fchmod(output.fileno(), mode)
+            if hasattr(os, "fchmod"):
+                os.fchmod(output.fileno(), mode)
             os.fsync(output.fileno())
-            if path.read_bytes() != original:
-                raise Conflict("Feature changed during publication")
-            os.replace(temporary, path)
-        finally:
+        if path.read_bytes() != original:
+            raise Conflict("Feature changed during publication")
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
             temporary.unlink(missing_ok=True)
 
 

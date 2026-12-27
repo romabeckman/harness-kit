@@ -2,11 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, appendFileSync, existsSync, readFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { HarnessOrchestrator } from '../../src/orchestrator/HarnessOrchestrator'
+import { HarnessOrchestrator } from '../../src/downstream/orchestrator/HarnessOrchestrator'
 import { FakeAgentRunner } from '../helpers/FakeAgentRunner'
-import { FileStateManager } from '../../src/file-state/FileStateManager'
-import { Complexity } from '../../src/orchestrator/types'
-import { AgentRunnerError, AgentRunnerErrorCode } from '../../src/agent-runner/AgentRunnerError'
+import { FileStateManager } from '../../src/infrastructure/file-state/FileStateManager'
+import { Complexity } from '../../src/downstream/orchestrator/types'
+import { AgentRunnerError, AgentRunnerErrorCode } from '../../src/infrastructure/agent-runner/AgentRunnerError'
 
 let tmpDir: string
 let productDir: string

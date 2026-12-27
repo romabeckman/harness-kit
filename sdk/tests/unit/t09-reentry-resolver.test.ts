@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { ReentryResolver } from '../../src/orchestrator/ReentryResolver'
-import { Phase } from '../../src/orchestrator/types'
-import type { OnDiskState } from '../../src/orchestrator/types'
-import type { Feature, Task, BootstrapConfig } from '../../src/file-state/types'
+import { ReentryResolver } from '../../src/downstream/orchestrator/ReentryResolver'
+import { Phase } from '../../src/downstream/orchestrator/types'
+import type { OnDiskState } from '../../src/downstream/orchestrator/types'
+import type { Feature, Task, BootstrapConfig } from '../../src/infrastructure/file-state/types'
 
 const defaultConfig: BootstrapConfig = {
   scoreThresholdTL: 0.70,

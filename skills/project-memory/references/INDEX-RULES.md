@@ -22,7 +22,7 @@ Every created or updated digest must contain `DOCUMENTATION INDEX`, `ROUTING`, a
 | `TESTS` | Verified framework, configured run commands, and actual coverage gates; label targets as targets |
 | `CONSTRAINTS` | Selected cross-cutting rules and durable findings; qualified warnings where material |
 | `DOCUMENTATION INDEX` | Only `docs/adr/ARCHITECTURE.md` and `docs/adr/TESTS.md`, each with one-line description; mark a missing baseline explicitly rather than implying it exists; then the exact pointer below |
-| `ROUTING` | Exact supplied path first; otherwise graph tags/one-hop edges, selected feature's top graph, then relevant knowledge/evidence or routed implementation files. Other prose only for needed design context |
+| `ROUTING` | Exact supplied path first; otherwise graph tags/one-hop edges, selected feature's top graph, then relevant knowledge/evidence or routed implementation files. Apply [diagnostic routing](../../troubleshooting/SKILL.md#digest-routing) for this project. Other prose only for needed design context |
 | `LAST UPDATED` | Date the digest content actually changed; do not refresh merely because maintenance ran |
 
 Required index pointer: "Required read `docs/.graph.json` for the complete document list, tags, and relations."

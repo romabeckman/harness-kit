@@ -71,7 +71,7 @@ The percentage divides total cached input by total input across records. Codex C
 REQUIRED: Write token metrics only inside `tokenUsage` in new JSONL records.
 REQUIRED: Normalize legacy flat token metrics when reading existing ledgers.
 REQUIRED: Handle QUOTA_EXCEEDED errors gracefully by persisting the active phase state and halting.
-REQUIRED: Print cumulative token savings reports via `rtk gain` and `ledger.printReport()`.
+REQUIRED: Print cumulative token savings reports via `gain` and `ledger.printReport()`.
 PROHIBITED: Duplicate token metrics at the event root and inside `tokenUsage`.
 PROHIBITED: Execute orchestrator loops without an active `TokenLedger` tracking backend.
 

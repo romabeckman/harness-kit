@@ -13,11 +13,12 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 
 | Goal | Guide |
 | --- | --- |
+| Understand the end-to-end Agentic SDLC, memory routing, and execution guardrails | [SDLC.md](SDLC.md) |
+| Understand Long-Term Memory (`business-memory` + `project-memory`) | [LONG-TERM-MEMORY.md](LONG-TERM-MEMORY.md) |
+| Understand Short-Term Working Memory (`pbb-design`, `scope-refinement`, and `docs/product/`) | [SHORT-TERM-MEMORY.md](SHORT-TERM-MEMORY.md) |
 | Choose and invoke skills for daily work | [PLAYBOOK-DAILY-USE.md](PLAYBOOK-DAILY-USE.md) |
-| Run the sovereign skill-driven loop | [AUTONOMOUS-ORCHESTRATOR.md](AUTONOMOUS-ORCHESTRATOR.md) |
 | Record and improve harness behavior | [META-HARNESS.md](META-HARNESS.md) |
-| Memory as part of the engineering harness rather than as a property of the underlying language model | [Project Memory](PROJECT-MEMORY.md) |
-| Turn lessons from a delivery into tested guidance for future work | [Project Dreaming](PROJECT-DREAMING.md) |
+| Turn lessons from a delivery into tested guidance for future work | [PROJECT-DREAMING.md](PROJECT-DREAMING.md) |
 
 ## Skill groups
 
@@ -25,7 +26,9 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 
 | Skill | Use when | Primary output |
 | --- | --- | --- |
-| `memory-setup` | Initialize project memory or complete a partial setup | Macro proposal and validated project memory after approval, or in one run in autonomous mode |
+| `help` | Get practical guidance on installation, project workflows, or skill selection | Steps and links to the relevant README or workflow guide |
+| `memory-setup` | Initialize or reverse-engineer `project-memory` (`project`), `business-memory` (`business`), or `both` from existing repos and docs | Macro proposal + coverage matrix and validated memory built via `project-memory` and/or `business-memory` + `local-memory` |
+| `business-memory` | Maintain persistent upstream business-domain memory across products | Canonical domain records (`00`–`05`), the `UPSTREAM CHECKPOINT`, and Macro, Scope, and Initiative Graphs |
 | `project-memory` | Create, update, or consolidate evidence-backed project documentation | Canonical ADRs/features, navigation, digest, and routing graph; targeted root README edits |
 | `pbb-design` | Optionally refine business intent before technical design | Markdown backlog with `PBB-Contract: 2`, evidence, commercial order, and decisions by PBI |
 | `scope-refinement` | Optionally refine complex scope into DDD design and executable scenarios; required in the autonomous planning phase | `docs/specs/{domain}/001-*` through `004-*` |
@@ -35,8 +38,13 @@ The source of truth for exact behavior is each file under `skills/*/SKILL.md` an
 
 | Skill | Use when | Primary output |
 | --- | --- | --- |
-| `autonomous-orchestrator` | Drive a backlog through planning, implementation, review, memory, and authorized deployment | Product state under `docs/product/` |
-| `read-ui-prototype` | Translate supplied screens or frames into a frontend implementation specification | Semantic UI specification for `developer-frontend` |
+| `run-upstream` | Orchestrate collaborative, resumable upstream discovery, Lean Inception vision/MVP sequencing, PBB, and prototyping | Progressive updates in `business-memory` (`00-project-status/changes/<id>.md` `UPSTREAM CHECKPOINT` and `01`–`05`), published backlogs under `00-project-status/pbb/` and prototypes under `03-product/design/prototypes/`, and authorized handoffs |
+| `run-downstream` | Validate technical intake and workspace, choose a delivery route, and reconcile evidence | Confirmed route and delivery evidence |
+| `autonomous-orchestrator` | Execute the complete delivery route with persisted phases and review gates | Product state under `docs/product/` |
+| `local-memory` (internal) | Called by orchestrators and other skills to resolve and save authorized checkout links | Local `.local-memory.toml` files |
+| `troubleshooting` (internal) | Called by orchestrators and other skills to look up or record diagnostics for shared failures | Applicable checks and reusable diagnostic records |
+| `ui-prototype` | Try a feature before implementation, or analyze a supplied mockup | Static, scripted, or explicitly functional local prototype, or a structural frontend specification |
+| `read-ui-prototype` | Use the existing read-only entry point for supplied screens or frames | Semantic UI specification for `developer-frontend` |
 
 ### Quality gates
 
@@ -76,9 +84,10 @@ Runtime acceptance QA requires runner readiness, a command preview, and explicit
 ## Core artifact boundaries
 
 - `project-memory` owns durable project documents and their derived indexes. Its Dream-inspired consolidation reconciles selected evidence and curates the digest during an invocation; it does not retrain models or schedule background work. It must not touch `docs/harness-history/` or manage `docs/specs/` and `docs/workflow/`.
+- `business-memory` owns persistent upstream domain knowledge (`01`–`05`) and `change` continuity (`00-project-status/changes/`). `run-upstream` orchestrates collaborative discovery through those canonical records without creating standalone upstream state folders or files.
 - `pbb-design` defines business scope without designing architecture. Pass validated decisions, provisional assumptions, and open questions explicitly into technical refinement.
 - `scope-refinement` owns specification documents created during its four DDD phases.
-- `autonomous-orchestrator` owns product state and delegates technical work.
+- `run-downstream` coordinates technical delivery. `autonomous-orchestrator` owns product state on the complete route.
 - `harness-tracer`, `harness-evaluator`, and `meta-harness` own traces and skill evaluation history. `project-dreaming` owns proposals in `docs/harness-history/learning/`; `dream-evaluator` records evaluations and publication outcomes there. `tdd-orchestrator` reads published guidance from the routed feature and `project-memory` owns its canonical publication.
 - Human approval is required before a meta-harness candidate replaces an active skill.
 

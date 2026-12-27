@@ -2,7 +2,7 @@
 
 ## Structure
 
-Produce one Markdown document with the nine headings below in order.
+Produce one entry document (`PBB.md`) with these nine H2 headings in exact order across both standalone and linked layouts:
 
 1. `## 1. Product`
 2. `## 2. Problems`
@@ -14,112 +14,172 @@ Produce one Markdown document with the nine headings below in order.
 8. `## 8. Assumptions`
 9. `## 9. Open Questions`
 
-The first section contains the literal line `PBB-Contract: 2`. Use
-`### ID — Title` for records and the English field labels below. Write
-descriptive values in the language of the scope.
-
-Read fields from the Markdown source, one field per line. The first colon
-after the label separates it from the value. Later punctuation belongs to the
-value. When reading, accept a plain label, `**Label:**`, or `**Label**:`.
-
-Use `null` for an unknown scalar and `[]` for an empty relationship. Keep
-required fields present. Write lists of IDs as `[ID, ID]`. IDs use the section's
-prefix and a positive number padded to at least two digits. IDs are unique
-within a document. Preserve them across revisions and retain document
-identity when combining products. When splitting a PBI, give each successor a
-new ID, set `Origin` to the retired PBI ID, and update live references before
-publishing. Reserve retired IDs. `Origin` is historical.
+- **REQUIRED:** Place literal `PBB-Contract: 2` inside `## 1. Product`. Format record headings as `### ID — Title` using English field labels below and descriptive values in the scope language.
+- **Field syntax:** One field per line; the first colon after the label separates label and value (later colons belong to the value). Readers accept `Label:`, `**Label:**`, or `**Label**:`.
+- **Scalars, lists & IDs:** Use `null` for unknown scalars, `[]` for empty relationships, and `[ID, ID]` for ID lists; keep required fields present. IDs use section prefix + positive integer (`>= 2` digits: `PR01`, `PBI01`…), unique per document and preserved across revisions and merges. On PBI split, assign successors new IDs, set `Origin` to the retired PBI ID, and update live references before publishing; reserve retired IDs (`Origin` is historical).
+- **Incremental slices:** Early slices (`discovery`, `personas`) keep all nine headings in order with `PBB-Contract: 2` in `## 1. Product`, `[]` as the body of unpopulated record sections (`## 2`–`## 6`, `## 8`), and a header-only `## 7. Traceability` table when no PBIs exist. **PROHIBITED:** fabricate placeholder personas, functionalities, or PBIs.
 
 ## Records and fields
 
-| Section | Required content |
+| Section | Prefix & required fields |
 | --- | --- |
-| Product | Marker and fields `Intent`, `In scope`, `Boundaries`, `Sources`. Under `Sources:` list entries as `- S01 — Recoverable location`, such as a PRD heading, identifiable text in the supplied scope, or a path and heading. Include the supporting excerpt in the source entry if it cannot be reopened. Use `Sources: []` if empty. |
-| Problems | `PR01…`. Describe the concrete current difficulty in the title. Field `Basis`. |
-| Expectations | `EX01…`. State the observable change in the title. Fields `Problems`, `Basis`. |
-| Personas | `PE01…`. Name the role in the title. Fields `Current activity`, `Desired activity`, `Problems`, `Expectations`, `Basis`. |
-| Functionalities | `FN01…`. Name the persona's action in the title. Fields `Personas`, `Problems`, `Expectations`, `Benefit`, `Basis`. |
-| Product Backlog | `PBI01…`. Use the PBI fields below. |
-| Traceability | One row per PBI with columns `PBI`, `Functionality`, `Persona`, `Problem`, `Expectation`, `Decisions`. Derive cells from the PBI fields. Separate multiple IDs with commas, keep `null` for unknown primary IDs, and use `[]` for an empty decision list. |
-| Assumptions | `A01…`. Fields `Statement`, `Basis`, `Affects`, `Validation`. Use `[]` as the section body if empty. If a question already records the hypothesis, reference its `Qxx` directly. An assumption that relies on a question links to it in `Basis`. |
-| Open Questions | `Q01…`. Put the question in the title and use the question fields below. Keep answered questions in this section. Use `No open questions.` only when there is no question history. |
+| `Product` | `PBB-Contract: 2`, `Intent`, `In scope`, `Boundaries`, `Sources`. Under `Sources:`, list `- S01 — Recoverable location` (PRD heading, identifiable scope text, or path + heading; include excerpt if source cannot be reopened). Empty: `Sources: []`. |
+| `Problems` | `PR01…` — concrete current difficulty in title. Required: `Basis`. |
+| `Expectations` | `EX01…` — observable change in title. Required: `Problems`, `Basis`. |
+| `Personas` | `PE01…` — role in title. Required: `Current activity`, `Desired activity`, `Problems`, `Expectations`, `Basis`. |
+| `Functionalities` | `FN01…` — persona action in title. Required: `Personas`, `Problems`, `Expectations`, `Benefit`, `Basis`. |
+| `Product Backlog` | `PBI01…` — fields in PBI table below. |
+| `Traceability` | Table (`PBI \| Functionality \| Persona \| Problem \| Expectation \| Decisions`) derived from PBI fields (1 row/PBI; comma-separated multiple IDs, `null` for unknown primary IDs, `[]` for empty decisions). |
+| `Assumptions` | `A01…` — Required: `Statement`, `Basis`, `Affects`, `Validation`. Empty section body: `[]`. Reference `Qxx` directly if already recorded; cite `Qxx` in `Basis` when relying on it. |
+| `Open Questions` | `Q01…` — question in title, fields below; keep answered questions here. Use `No open questions.` only when no question history exists. |
 
-`Basis` is a list of source, question, or assumption IDs that support the
-specific claim in the record. Cite evidence that establishes the claim.
-A requirement appearing in a list only establishes commercial order if the
-source says the list is prioritized. Use the available evidence for each
-claim and preserve the uncertainty of claims without evidence.
+- **`Basis` rule:** Cite only source, question, or assumption IDs establishing that specific claim, preserving uncertainty for unsupported claims. A listed requirement establishes commercial order **only** if the source explicitly states the list is prioritized.
 
 ### PBI fields
 
-| Field | Value |
+| Field | Value contract |
 | --- | --- |
-| `Functionality`, `Persona` | One existing ID each. |
-| `Problem`, `Expectation` | One primary ID each, or `null` when discovery could not establish it. Optional `Additional problems` and `Additional expectations` list further IDs. Include those IDs after the primary ones in the index. |
-| `Outcome` | Observable business result or action the persona can perform. Qualify the part dependent on an unresolved rule. |
-| `Benefit` | The specific benefit enabled by the PBI. Use its `FNxx` ID if the functionality has a single unambiguous benefit. |
-| `Journey step` | Positive integer in the functionality's usage sequence, or `null`. When the functionality has multiple journeys, give the relevant journey name in the optional `Journey` field. |
-| `Delivery rank` | Positive integer comparable within this document, or `null`. Gaps and justified ties are valid. |
-| `Priority status` | `confirmed` for a positive rank established by explicit evidence or a human decision, `proposed` for a positive rank inferred from evidence, or `pending` for rank `null`. |
-| `Priority reason` | One sentence citing the IDs supporting the order or inference, justifying a tie, or identifying the evidence missing for a pending order. |
-| `Basis` | IDs that establish the item's behavior. Its commercial order has its own evidence in `Priority reason`. |
-| `Decision refs` | Effective `Qxx` and `Axx` IDs affecting behavior or priority, including material decisions inherited from its functionality. Use `[]` when empty. |
-| `Refinement state` | `ready_for_refinement` when the functional scope can be refined, including when only commercial priority is unresolved. Use `needs_clarification` when a material decision controls the core behavior. |
-| `Next action` | What to refine now or which decision to obtain, including its ID when available. |
+| `Functionality`, `Persona` | One existing ID each (`FNxx`, `PExx`). The functionality must list the selected persona. |
+| `Problem`, `Expectation` | One primary ID each (`PRxx`, `EXxx`), or `null` if unestablished. Optional `Additional problems` and `Additional expectations` follow primary IDs in `Traceability`. |
+| `Outcome` | Observable business result/action; qualify parts governed by an unresolved rule. |
+| `Benefit` | Specific benefit enabled, or the parent functionality's own ID when it has one unambiguous benefit. |
+| `Journey step` | Positive integer in usage sequence, or `null`. Optional `Journey` names the journey when multiple exist. |
+| `Delivery rank` | Positive integer comparable within document, or `null` (gaps and justified ties valid). |
+| `Priority status` | `confirmed` (rank backed by source/human decision), `proposed` (rank inferred from evidence), or `pending` (`Delivery rank: null`). |
+| `Priority reason` | One sentence citing supporting IDs, justifying a tie, or stating missing evidence for `pending`. |
+| `Basis` | IDs establishing behavior (commercial rank evidence lives in `Priority reason`). |
+| `Decision refs` | Effective `Qxx`/`Axx` IDs affecting behavior or priority, including inherited functionality decisions (`[]` if empty). |
+| `Refinement state` | `ready_for_refinement` (functional scope refinable, even with pending priority) or `needs_clarification` (material decision controls core behavior). |
+| `Next action` | Specific behavior to refine now or decision ID needed. |
 
 ### Question fields
 
-Each question has `Suggested answer`, `Rationale`, `Resolved answer`,
-`Answered by`, `Status`, `Affects`, and `Impact`. `Affects` lists the
-IDs whose current behavior, boundaries, benefit, or priority depend on the
-decision. Include affected PBIs. `Impact` names the specific part of the
-business scope affected. Use optional `Basis` to link evidence, including both
-sources when there is a conflict.
+Required: `Suggested answer`, `Rationale`, `Resolved answer`, `Answered by`, `Status`, `Affects` (affected `PR`, `EX`, `PE`, `FN`, `PBI`, `A`, `Q` IDs including PBIs; never `FL`/`ST`/`BR`/`AC`/`EV`/`S`), `Impact` (specific affected scope). Optional: `Basis` (cite both sources on conflict), `Human statement`, `Supersedes`.
 
 | Event | `Answered by` | `Status` | `Resolved answer` |
 | --- | --- | --- | --- |
-| Human accepts or replaces the suggestion | `human` | `Human validated` | Preserve the original human answer. For acceptance, capture the accepted rule and use `Human statement` for the original wording if it differs. |
-| Model suggests a grounded answer for a new gap | `model` | `Provisional model assumption` | The provisional suggested answer. |
-| Human defers the decision | `unresolved` | `Deferred` | `Unresolved` |
-| Human says they do not know, or no answer can be grounded | `unresolved` | `Unknown` | `Unresolved` |
+| Human accepts or replaces suggestion | `human` | `Human validated` | Exact human answer (for acceptance, capture rule and record differing original wording in `Human statement`). |
+| Model proposes grounded answer for new gap | `model` | `Provisional model assumption` | Provisional suggested answer. |
+| Human defers decision | `unresolved` | `Deferred` | `Unresolved` (preserve deferral wording in `Human statement`). |
+| Human does not know, or ungrounded | `unresolved` | `Unknown` | `Unresolved` (preserve uncertainty wording in `Human statement`). |
 
-Keep the original suggestion and rationale. Use `Suggested answer: null` if
-there is no grounded suggestion and explain the gap in `Rationale`. Preserve
-any original deferral or expression of uncertainty in `Human statement`.
-The mode of a new invocation has no effect on existing answer provenance.
-When a new decision replaces an earlier recorded decision, use
-`Supersedes` with the earlier `Qxx` IDs, preserve their history, and update
-`Affects` and `Decision refs` to reflect the current effects.
+- **REQUIRED:** Keep original `Suggested answer` and `Rationale` (`Suggested answer: null` with gap in `Rationale` if ungrounded). New invocation mode never alters existing provenance. On decision replacement, list superseded `Qxx` IDs in `Supersedes`, retain history, and update `Affects` and `Decision refs`.
 
-## Publication checks
+## Extended template and document ownership
 
-- Verify headings, marker, required fields, unique IDs, typed references,
-  and consistent rank, answer, and refinement states. Resolve each live
-  reference or identify the missing ID before publishing.
-- Check that the index agrees with every PBI block and that `Affects` agrees
-  with each affected PBI's `Decision refs`. Include material inherited
-  decisions when expanding the links. Keep supported behavior available
-  when a different item is pending.
-- Verify the provenance of each material behavior or ordering claim. Treat
-  an explicit human decision as authoritative for the affected behavior.
-  Preserve conflicting source references and unresolved parts.
+### Progressive refinement
+
+Use an explicit delivery horizon to focus new investigation. Preserve all supplied detail, required fields, known acceptance checks and publication gates at every horizon. Never infer timing from rank or readiness.
+
+| Horizon | Focus |
+| --- | --- |
+| Future | Persona, problem, intended outcome, benefit and assumptions. Record the next validation action. |
+| Planned | Add material rules, prerequisites and unresolved decisions. |
+| Next delivery | Resolve material journey variants, exceptions and acceptance boundaries within scope. |
+| Unknown | Follow the requested slice and investigate only gaps affecting the current decision. |
+
+Defer speculative detail to the next refinement. When a primary problem or expectation is unknown, explain the gap and its effect on readiness in `Next action`. Apply the existing central-behavior test.
+
+### Classify complexity and choose layout
+
+Assess complexity after initial product understanding and revisit as dependencies, evidence, or material unknowns emerge. Rate dimensions qualitatively — one critical factor (e.g., critical integration in a small scope) can raise overall level. **PROHIBITED:** judge solely by PBI/file/character count, or treat `unknown` as simple.
+
+| Dimension | Low | Medium | High |
+| --- | --- | --- | --- |
+| Scope | Localized capability | Related capabilities | Multiple processes/domains |
+| Personas | Simple responsibilities | Different roles | Interdependent authorities |
+| Journeys | Linear | Branches/alternatives | Interdependent journeys |
+| Rules | Local | Shared | Combinations and precedence |
+| States | Simple | Defined lifecycle | Interdependent lifecycles |
+| Integrations | None/incidental | Material functional impact | Critical dependencies |
+| Quality | Local constraints | Specific constraints | Cross-cutting constraints |
+| Decisions | Local impact | Multi-function impact | Cross-cutting impact |
+| Evidence | Concise | Multiple sources | Extensive or conflicting |
+
+- **Low:** Fits cleanly in `PBB.md`: place context and shared technical context under Product, journey and rule tables under Functionalities, item details under each PBI, coverage after Traceability, and evidence under questions, using bold captions and tables so the nine headings and field parser remain intact.
+- **Medium:** Separate only responsibilities meeting a trigger below to prevent duplication or ambiguity.
+- **High:** Modularize warranted responsibilities linked from `PBB.md` ("Expected" never creates empty files).
+- **Examples (illustrative):** Localized list filter -> Low (`PBB.md` only); shared eligibility rules + branching approval -> Medium (`rules.md` + flow); multi-role interdependent lifecycles + critical integration -> High (modular context, flows, rules, details, coverage).
+
+Record result under `## 1. Product` after typed fields as a non-typed caption:
+
+```md
+**Complexity assessment (supplemental, not a typed field):** Medium — shared eligibility rules and a branching approval journey need independent detail.
+```
+
+### Package layout and companion ownership
+
+Apply the [output location](../SKILL.md#output-location) for the package and companions. Keep one authoritative owner per fact and keep required core fields in `PBB.md` (a link alone never replaces an outcome, decision, or source); never split solely by length or create empty files. Discovery prototypes do not reclassify complexity; single-file requests follow [prototype packaging](#prototype-packaging) and embed detail directly. Read each target reference before drafting (this contract remains authoritative for core records/typed fields):
+
+| Companion | Depth (L/M/H) | Separation trigger & authoritative scope | Reference |
+| --- | --- | --- | --- |
+| `PBB.md` | Req / Req / Req | Entry point: 9 sections, core records, global priorities, companion index. | This contract |
+| `context.md` | Inc / Cond / Exp | Cross-cutting boundaries, vocabulary, actors/authority, constraints, quality, risks, shared tech context. | [Context](context.md) |
+| `flows/FLxx.md` | Inc / Cond / Exp | Distinct journey with branches, states, handoffs, dependencies, or technical/integration details (`FLxx`/`STxx`). | [Flows](flows.md) |
+| `rules.md` | Inc / Cond / Exp | Shared rules, exceptions, precedence, decision tables (`BRxx`). | [Business rules](rules.md) |
+| `details/FNxx.md` | Inc / Cond / Exp | Functional behavior, scenarios, artifacts, ACs (`ACxx`) that would clutter `PBB.md`. | [Functionality details](functionality-details.md) |
+| `decisions.md` | Inc / Cond / As warranted | Supporting excerpts, option history, change propagation beyond core `Qxx`. | [Decision history](decisions.md) |
+| `coverage.md` | Inc / Cond / Exp | Source-statement map (`EVxx`) to owners and independent semantic checks. | [Source coverage](coverage.md) |
+| `ui-prototype/{slug}/README.md` | Discovery artifact | Prototype entrypoint linking artifact/assets and `PBB.md` (index README once; never list raw assets as companions). | [Prototype packaging](#prototype-packaging) |
+
+- **Navigation & backlinks:** Under `## 1. Product`, add `**Reading guide**` and `**Index**` linking every companion file once with a one-line purpose; leave no orphan files. Every companion links back to `PBB.md` (`../PBB.md`, `../../PBB.md`); for generated prototypes, index `README.md` once and use it to reach the entry artifact and assets without listing raw assets as companions. PBIs link to their details and details name parent IDs. Use relative links and stable anchors (`<a id="fl01"></a>` -> `[FL01](flows/FL01.md#fl01)`).
+- **Package-scoped IDs:** Scope `FL`, `ST`, `BR`, `AC`, `EV` to the package and keep them **outside** typed core fields (`Basis` and `Decision refs` use only `S`, `Q`, `A`; `Affects` uses only `PR`, `EX`, `PE`, `FN`, `PBI`, `A`, `Q`). Preserve IDs on move/reclassification; retire removed IDs without reusing or renumbering unrelated records. Merge small companion roles when appropriate.
+- **Functional prerequisites:** Use supplemental `**Functional dependencies:** [PBI02] — ...` (or `[]`) inside a PBI block, never in typed core fields. Flows cite `FLxx`/`PBIxx` prerequisites and may cross `FNxx`/`PBIxx`; keep dependencies separate from journey sequence and commercial rank.
+- **Technical context:** Place flow commands, contracts, models, and diagrams in `flows/FLxx.md` (shared in `context.md` or Product bold caption; standalone under Functionalities); omit when unavailable. Preserve verified constraints, mark proposals/unknowns, and defer new design decisions to technical refinement.
+
+Example entry index (under `## 1. Product`):
+
+```md
+**Reading guide**
+Start with the Product Backlog (section 6). Each PBI links to its journey and details.
+
+**Index**
+- [context.md](context.md) — Boundaries, vocabulary, actors and success signals.
+- [flows/FL01.md](flows/FL01.md) — Browse-by-level journey, steps and alternatives.
+- [rules.md](rules.md) — Shared level conditions and precedence.
+- [details/FN01.md](details/FN01.md) — Acceptance scenarios for browsing by level.
+- [decisions.md](decisions.md) — Option history and change impact for open filter questions.
+- [coverage.md](coverage.md) — Map from source statements to owners and checks.
+```
+
+### Prototype packaging
+
+1. For Step 9, pass the authorized destination `ui-prototype/<slug>/` inside the selected package, the PBB entry path, review scope, source locators and affected IDs to the phase. Reuse the existing variant for revisions. Do not create directories until generation is selected.
+2. For a single-file deliverable, embed the disposition, scope and rationale directly in Product. Never emit additional files. If generation is explicitly requested too, resolve this conflict before generation in Interactive or record it unresolved and preserve the backlog in Autonomous.
+3. Apply the navigation rules above for each verified variant. Link relevant PBIs and flows to its README from supplemental captions. Preserve the generator's structured result for caller handoff. Failed or incomplete outputs must not replace verified references.
+4. Record reused evidence with its locator. For waiver, deferral, pending or unnecessary work, capture rationale and next action in Product without dangling links. Apply review findings through the affected records' decision references.
+
+### Preserving compound statements and evidence
+
+Inventory material statements before reducing to PBIs: keep passages, speakers, qualifications, examples, exclusions, corrections, and option text alongside short letter answers. Record additions/exceptions separately; never infer value-level approval from broader approval.
+
+Illustrative check (do not transfer into unrelated products): `"Design requires completed discovery. With no role selected, continue sequentially."` splits into two checks:
+
+| Check | Given | When | Then |
+| --- | --- | --- | --- |
+| AC01 | Discovery incomplete | Designer requests design | Design remains blocked pending discovery |
+| AC02 | No role selected and next step eligible | Participant continues | The next eligible step runs in sequence |
+
+## Completeness and publication gate
+
+Use the package writer's in-memory entry check before staging assets. On a decision provenance error reconcile the affected question with its original source and authority before retrying. Keep unsupported answers unresolved. Verify the staged package separately for links and companions.
+
+Follow the [shared package component](../scripts/README.md) for CLI arguments and projection fields. Use `write` for structured projections into fresh directories. For SDK-reserved destinations or existing packages, draft in place and use `check` before publication. On failure, repair reported gaps and repeat. Never recreate a reserved directory or write temporary projections outside the caller's authorized scope.
+
+Verify across both standalone and linked layouts before publishing:
+
+1. **Package, links & moves:** Entry and companions sit in the working package; `PBB.md` indexes every companion and generated prototype `README.md` once; all links/anchors resolve without dangling IDs or orphans; companion files match complexity layout without empty modules. When moving content, preserve IDs, sources, history, and unaffected behavior while updating index/references. Single-file deliverables embed all detail, evidence, exclusions, dependencies, and source revisions inline and pass caller checks.
+2. **Schema & parity:** Verify 9 headings, `PBB-Contract: 2`, required fields, unique IDs, typed references, valid rank/status/author/readiness enums, `Traceability` <-> PBI parity, `Affects` <-> `Decision refs` parity (including inherited decisions), and complexity caption under Product.
+3. **Evidence & priority:** Reconcile source inventory <-> coverage map bidirectionally (every obligation owns a check or unresolved `Qxx`; proposals marked; inaccessible sources distinguished; superseded requirements off active routes; human decisions authoritative; conflicts preserved). Confirm `Priority reason` cites evidence rather than file/sequence order and dependencies name `PBIxx`/`FLxx`.
+4. **Semantic & behavioral completeness:** Walk every PBI end-to-end (purpose -> behavior -> exceptions -> acceptance -> evidence) and reverse from every `Qxx`/`Axx` (paths reachable or explained-blocked, cycles exit, concrete `Next action`). Assess semantic completeness separately from source coverage (conditions, outcomes, exceptions, rules, acceptance, dependencies, quality, decision impacts, supplied technical fidelity). Mark central-behavior gaps `needs_clarification` while keeping independent supported outcomes `ready_for_refinement`.
+5. **Prototypes:** Confirm recorded disposition; for generated artifacts verify unique `ui-prototype/` subdir, indexed README, backlink, reachable assets, `fidelity`/`behavior`/`review_status`, and zero provisional options treated as confirmed decisions.
 
 ## Reading a feature
 
-1. Use the index to locate the feature's PBIs and read their functionality,
-   persona, problem, and expectation records.
-2. Follow `Basis` on the selected records and expand their `Decision refs`,
-   including inherited questions and assumptions that affect these PBIs.
-   In a handoff, include applicable decisions with answers, authors, status,
-   and impact. Include supporting excerpts when the recipient cannot open
-   the original sources.
-3. Read rank with its priority status. Explain any tradeoff between commercial
-   order and operational dependencies in planning. Operational priority levels
-   require their own reasoning.
-4. Refine supported outcomes and identify the PBI and question for each
-   material pending behavior. When a decision changes, revisit affected
-   records and relative ranks. For legacy documents without the marker, use
-   the existing section headings and preserve unknowns.
+1. Locate PBIs in `## 7. Traceability` and read their `FNxx`, `PExx`, `PRxx`, and `EXxx` records.
+2. Follow `Basis` and expand `Decision refs` (including inherited `Qxx`/`Axx`); include answers, authors, status, impact, and supporting excerpts in handoffs if recipients cannot open sources.
+3. Read `Delivery rank` with `Priority status`; explain tradeoffs between commercial order and operational dependencies (operational priority requires its own reasoning).
+4. Refine supported outcomes and cite exact `PBIxx`/`Qxx` for pending core behavior; revisit affected records and relative ranks when a decision changes. For legacy backlogs without the marker, use existing headings and preserve unknowns.
 
 ## Example
 

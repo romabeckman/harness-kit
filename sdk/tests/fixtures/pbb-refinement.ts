@@ -1,15 +1,20 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import type { RefinementQuestion } from '../../src/orchestrator/phases/RefinementHandler'
+import type { RefinementQuestion } from '../../src/downstream/orchestrator/phases/RefinementHandler'
 
 export function writeQuestionsForPrompt(prompt: string, questions: RefinementQuestion[]): void {
   const path = prompt.match(/<output_path>([^\r\n]+)<\/output_path>/)![1].trim()
   writeFileSync(path, JSON.stringify(questions), 'utf8')
 }
 
+export function pbbOutputDirectoryForPrompt(prompt: string): string {
+  const directory = prompt.match(/^<output_directory>\r?\n([^\r\n]+)\r?\n<\/output_directory>$/m)?.[1]
+  if (!directory) throw new Error('Expected a reserved PBB directory in <output_directory>')
+  return directory
+}
+
 export function writeRefinementForPrompt(prompt: string, content = refinementForPrompt(prompt)): void {
-  const path = prompt.match(/<output_file>\s*([^\r\n]+)\s*<\/output_file>/)![1].trim()
-  writeFileSync(path, content, 'utf8')
+  writeFileSync(resolve(pbbOutputDirectoryForPrompt(prompt), 'PBB.md'), content, 'utf8')
 }
 
 interface Evidence {
@@ -47,5 +52,5 @@ export function refinementForPrompt(prompt: string, contractText?: string): stri
     'Affects: []',
     'Impact: Recorded context.',
   ].join('\n')).join('\n\n')
-  return `${clean}## 9. Open Questions\n${questions || 'No open questions.'}\n\n## Frontend Screens & Visualization\nNone identified.\n`
+  return `${clean}## 9. Open Questions\n${questions || 'No open questions.'}\n`
 }

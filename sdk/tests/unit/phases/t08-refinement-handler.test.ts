@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { RefinementHandler } from '../../../src/orchestrator/phases/RefinementHandler'
-import { Phase } from '../../../src/orchestrator/types'
-import { FileStateManager } from '../../../src/file-state/FileStateManager'
+import { RefinementHandler } from '../../../src/downstream/orchestrator/phases/RefinementHandler'
+import { Phase } from '../../../src/downstream/orchestrator/types'
+import { FileStateManager } from '../../../src/infrastructure/file-state/FileStateManager'
 // @ts-ignore
 import { input } from '@inquirer/prompts'
 
@@ -31,7 +31,7 @@ describe('RefinementHandler', () => {
     mockContext = {
       workingDir,
       config: { enableRefinement: true, scope: 'Test scope' },
-      fsm: new FileStateManager({ productDir: join(workingDir, 'docs', 'product') }),
+      fsm: new FileStateManager({ productDir: join(workingDir, 'docs', 'product'), workingDir }),
       invokeAgent: vi.fn().mockImplementation(async ({ phaseKey, prompt }) => {
         if (phaseKey === 'refinement_questions') {
           writeQuestionsForPrompt(prompt, prompt.includes('<follow_up>') ? [] : questions)

@@ -196,7 +196,7 @@ Optional:
 - agent runner: always resolve it explicitly. Map a Codex-controlled request to `codex-cli` and show that mapping before confirmation. Never omit it and fall back to `claude-cli`;
 - model and reasoning effort; omit either to use project or runner settings;
 - named authentication profile from `.harness-kit/auth.json`;
-- mandatory scenarios and exclusions.
+- mandatory scenarios and exclusions (check `<project>/docs/harness-history/learning/qa-scenarios/*.md` with `status: ready` matching the requested `profile` or scope and include applicable scenarios in `SCENARIO_DESIGN`).
 
 If mutation safety remains unknown, enter `WAITING_USER`. Do not continue.
 
