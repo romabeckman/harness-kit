@@ -55,7 +55,7 @@
   },
   "overrides": {
     "undici": "^6.27.0",
-    "minimatch": "^11.0.10"
+    "minimatch": "^11.0.31"
   },
   "allowScripts": {
     "koffi@3.2.1": true,
