@@ -1,7 +1,7 @@
 {
   "name": "harness-kit",
-  "version": "2.0.0",
-  "description": "Expert skills for TDD, DDD, debugging, code review, orchestration, and project memory.",
+  "version": "2.0.1",
+  "description": "Harness Engineering framework connecting product discovery and software delivery through persistent business and technical memory, expert agents, test-driven development, architecture guidance, and evidence-backed quality reviews.",
   "author": {
     "name": "Romario Beckman",
     "email": "romabeckman@gmail.com",
@@ -10,17 +10,30 @@
   "homepage": "https://github.com/romabeckman/harness-kit",
   "repository": "https://github.com/romabeckman/harness-kit",
   "license": "MIT",
-  "keywords": ["tdd", "ddd", "debugging", "code-review", "orchestration"],
+  "keywords": [
+    "harness-engineering",
+    "ai-agents",
+    "business-memory",
+    "project-memory",
+    "product-discovery",
+    "tdd",
+    "ddd",
+    "code-review",
+    "qa",
+    "orchestration"
+  ],
   "skills": "./skills/",
   "interface": {
-    "displayName": "Harness Kit",
-    "shortDescription": "Disciplined software engineering workflows",
-    "longDescription": "Expert skills for test-driven development, domain-driven design, debugging, code review, autonomous orchestration, and persistent project memory.",
+    "displayName": "HarnessKit",
+    "shortDescription": "Persistent memory for AI software engineering",
+    "longDescription": "Connect product discovery and software delivery with persistent Business Memory and Project Memory. Build product backlogs and UI prototypes, guide architecture and domain design, implement with TDD, review production risks, and run evidence-backed acceptance QA. Supports interactive workflows and autonomous delivery.",
     "developerName": "Romario Beckman",
     "category": "Developer Tools",
     "capabilities": ["Interactive", "Write"],
     "websiteURL": "https://github.com/romabeckman/harness-kit",
     "defaultPrompt": [
+      "Guide product discovery and build an evidence-backed backlog.",
+      "Initialize persistent business or technical memory for this project.",
       "Build this feature with test-driven development.",
       "Review this change for production risks.",
       "Refine this feature into testable scenarios."

@@ -1,21 +1,23 @@
 {
   "name": "harness-kit",
-  "description": "Core skills library: TDD orchestration, meta-harness automation, debugging, collaboration patterns, and proven techniques for software engineering",
-  "version": "2.0.0",
+  "description": "Harness Engineering framework connecting product discovery and software delivery through persistent business and technical memory, expert agents, test-driven development, architecture guidance, and evidence-backed quality reviews.",
+  "version": "2.0.1",
   "author": {
     "name": "Romário Beckman",
     "email": "romabeckman@gmail.com"
   },
   "license": "MIT",
   "keywords": [
+    "harness-engineering",
+    "ai-agents",
+    "business-memory",
+    "project-memory",
+    "product-discovery",
     "tdd",
-    "testing",
-    "debugging",
-    "harness",
-    "automation",
+    "ddd",
     "code-review",
-    "scope-refinement",
-    "ddd"
+    "qa",
+    "orchestration"
   ],
   "agents": "agents/",
   "skills": ["skills/"],

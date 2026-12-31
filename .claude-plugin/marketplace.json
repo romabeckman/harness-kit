@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "harness-kit",
-  "description": "Expert AI agents (Architect, Backend, Frontend, Adversarial QA, Tech Lead, Debugger) and skills (Run Downstream, TDD Orchestrator, Scope Refinement, Grumpy Tech Lead, Project Memory) implementing Harness Engineering for autonomous, disciplined software development.",
+  "description": "Harness Engineering framework connecting product discovery and software delivery through persistent business and technical memory, expert agents, test-driven development, architecture guidance, and evidence-backed quality reviews.",
   "owner": {
     "name": "Romario Beckman",
     "url": "https://github.com/romabeckman"
@@ -10,8 +10,8 @@
     {
       "name": "harness-kit",
       "source": "./",
-      "version": "2.0.0",
-      "description": "Expert AI agents (Architect, Backend, Frontend, QA, Code Reviewer, Debugger) and skills (TDD Orchestrator, Scope Refinement, Grumpy Tech Lead, Project Memory) implementing Harness Engineering for disciplined software development.",
+      "version": "2.0.1",
+      "description": "Harness Engineering framework connecting product discovery and software delivery through persistent business and technical memory, expert agents, test-driven development, architecture guidance, and evidence-backed quality reviews.",
       "author": {
         "name": "Romario Beckman",
         "url": "https://github.com/romabeckman"
@@ -21,23 +21,29 @@
       "license": "MIT",
       "category": "productivity",
       "keywords": [
-        "agents",
+        "harness-engineering",
+        "ai-agents",
+        "business-memory",
+        "project-memory",
+        "product-discovery",
         "tdd",
         "ddd",
         "code-review",
-        "software-engineering",
-        "harness",
-        "ai-workflow",
-        "autonomous",
-        "orchestrator"
+        "qa",
+        "orchestration"
       ],
       "tags": [
         "tdd",
         "ddd",
-        "agents",
+        "ai-agents",
         "code-review",
+        "run-upstream",
         "run-downstream",
-        "harness-engineering"
+        "harness-engineering",
+        "business-memory",
+        "project-memory",
+        "pbb",
+        "ui-prototyping"
       ]
     }
   ]

@@ -1,4 +1,4 @@
-# Harness Kit - Core Skills Library
+# HarnessKit - Core Skills Library
 
 This document references the core skills and supporting documentation for the harness-kit extension.
 
@@ -23,6 +23,12 @@ This document references the core skills and supporting documentation for the ha
 ### Run Downstream
 @./skills/run-downstream/SKILL.md
 
+### Autonomous Orchestrator
+@./skills/autonomous-orchestrator/SKILL.md
+
+### QA Orchestrator
+@./skills/qa-orchestrator/SKILL.md
+
 ### Harness Evaluator
 @./skills/harness-evaluator/SKILL.md
 
@@ -44,6 +50,9 @@ This document references the core skills and supporting documentation for the ha
 @./skills/project-memory/references/DOCUMENT-TEMPLATE.md
 @./skills/project-memory/references/README-RULES.md
 @./skills/project-memory/references/TESTS-RULES.md
+
+### Memory Setup
+@./skills/memory-setup/SKILL.md
 
 ### Business Memory
 @./skills/business-memory/SKILL.md
