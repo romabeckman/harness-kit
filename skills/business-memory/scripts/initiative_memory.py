@@ -12,6 +12,8 @@ from memory_graph import require, safe, text
 
 POINTER = re.compile(r'^<!-- initiative: ([a-f0-9]{64}) -->(?: <!-- semantic-rev: ([1-9]\d*) -->)?$', re.M)
 HUMAN_AUTHORITIES = ('user', 'human', 'human-validated decision')
+DELEGATED_HUMAN_AUTHORITIES = ('delegated-human',)
+ACCEPTED_DECISION_AUTHORITIES = HUMAN_AUTHORITIES + DELEGATED_HUMAN_AUTHORITIES
 
 REQUIRED_CONTENT = {
     'decision': 'answer',
@@ -46,6 +48,11 @@ def validate_content(row, phase):
                 f"Missing initiative field: {kind}.{field}")
     if kind == 'decision':
         require(text(content['answer']), 'Expected a literal decision answer')
+        if row.get('authority') in DELEGATED_HUMAN_AUTHORITIES:
+            require(
+                text(content.get('delegated_by')) and content.get('direct_human_review') is False,
+                'Delegated decision requires delegated_by locator and direct_human_review: false',
+            )
 
 
 def encoded(value):
@@ -163,7 +170,15 @@ def check_acceptance(previous, proposed, delta=None, *, prior_rows=None, upstrea
         code = f'{number:02}'
         require(delta is not None, f'{name}: attachment cannot approve a phase. Use awaiting_review.')
         accepted = any(
-            row['kind'] == 'decision' and row['authority'] in HUMAN_AUTHORITIES
+            row['kind'] == 'decision'
+            and (
+                row['authority'] in HUMAN_AUTHORITIES
+                or (
+                    row['authority'] in DELEGATED_HUMAN_AUTHORITIES
+                    and text(row['content'].get('delegated_by'))
+                    and row['content'].get('direct_human_review') is False
+                )
+            )
             and row['content'].get('accepted_phase') == code
             and any(isinstance(item.get('affected_ids'), list) and row['id'] in item['affected_ids']
                     for item in delta['evidence'])
@@ -179,7 +194,7 @@ def check_acceptance(previous, proposed, delta=None, *, prior_rows=None, upstrea
                     active[entity['kind'], entity['id']] = entity
             else:
                 for entity in row['delta']['changes']:
-                    if entity['kind'] == 'decision' and entity['authority'] in HUMAN_AUTHORITIES:
+                    if entity['kind'] == 'decision' and entity['authority'] in ACCEPTED_DECISION_AUTHORITIES:
                         partial_decisions.add(entity['id'])
         for entity in delta['changes']:
             active[entity['kind'], entity['id']] = entity

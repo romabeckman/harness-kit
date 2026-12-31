@@ -144,6 +144,21 @@ def has_interview_business_decisions(sections):
     return False
 
 
+def _delivery_project_ids(sections):
+    projects = []
+    for line in sections.get('DELIVERY PROGRESS', ()):
+        stripped = line.strip()
+        if not (stripped.startswith('|') and stripped.endswith('|')):
+            continue
+        cells = [c.strip() for c in stripped.strip('|').split('|')]
+        if len(cells) < 2:
+            continue
+        for pid in re.findall(r'\bproject:[a-z0-9][a-z0-9-]*\b', cells[1]):
+            if pid not in projects:
+                projects.append(pid)
+    return projects
+
+
 def audit(root, change, *, artifact_root=None, persist_checklist=False):
     root = Path(root).resolve()
     path = attachment(root, change)
@@ -174,7 +189,7 @@ def audit(root, change, *, artifact_root=None, persist_checklist=False):
                         active[entity['kind'], entity['id']] = entity
                 else:
                     for entity in row['delta']['changes']:
-                        if entity['kind'] == 'decision' and entity['authority'] in im.HUMAN_AUTHORITIES:
+                        if entity['kind'] == 'decision' and entity['authority'] in im.ACCEPTED_DECISION_AUTHORITIES:
                             partial_decisions.add(entity['id'])
             completed_decisions = {eid for kind, eid in active if kind == 'decision'}
             active_business_decisions = any(
@@ -249,6 +264,28 @@ def audit(root, change, *, artifact_root=None, persist_checklist=False):
                     add(auto_gaps, 'missing_decision_traceability',
                         'Confirmed business decisions exist in the change, but PBB.md has no Qxx records or PBI Decision refs.',
                         'Map confirmed interview decisions into PBB.md 9. Open Questions and PBI Decision refs (e.g., via pbb_package.py scaffold) and republish.')
+                if selected:
+                    trace_text = '\n'.join(sections.get('TRACEABILITY', ()))
+                    mentioned_pbis = set(re.findall(r'\bpbb:[a-z0-9-]+:PBI\d+\b', trace_text))
+                    if mentioned_pbis:
+                        missing_in_trace = sorted(set(selected) - mentioned_pbis)
+                        stale_in_trace = sorted(mentioned_pbis - set(selected) - deferred)
+                        if missing_in_trace or stale_in_trace:
+                            parts = []
+                            if missing_in_trace:
+                                parts.append('missing: ' + ', '.join(missing_in_trace))
+                            if stale_in_trace:
+                                parts.append('stale: ' + ', '.join(stale_in_trace))
+                            add(auto_gaps, 'traceability_pbi_mismatch',
+                                f"TRACEABILITY PBIs disagree with UPSTREAM CHECKPOINT Selected PBIs ({'; '.join(parts)}).",
+                                'Reconcile TRACEABILITY to match UPSTREAM CHECKPOINT Selected PBIs.')
+
+    linked_projects = set(record.get('projects', ()))
+    unlinked_projects = sorted(set(_delivery_project_ids(sections)) - linked_projects)
+    if unlinked_projects:
+        add(auto_gaps, 'unlinked_delivery_project',
+            'DELIVERY PROGRESS cites project(s) missing from change.projects: ' + ', '.join(unlinked_projects),
+            'Add referenced project IDs to the change memory block projects list and register them if needed.')
 
     try:
         verify_prototype(root, up, sections, entry, text)

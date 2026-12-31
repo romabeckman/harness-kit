@@ -298,3 +298,127 @@ class PendingSanitizeUnitTests(UpstreamCheckpointTestCase):
         report = handoff.audit(self.root, change)
         auto_codes = {g['code'] for g in report['auto_gaps']}
         self.assertNotIn('upstream_consolidation_pending', auto_codes)
+
+    def test_handoff_audit_checks_traceability_pbi_and_delivery_project_parity(self):
+        import handoff
+        from helpers.paths import fixture_path, load_skill_module
+
+        pbb_package = load_skill_module('pbb-design', 'pbb_package')
+        self.checkout_domain()
+        self.record('00-project-status/projects/cms-bff.md', {
+            'id': 'project:cms-bff', 'type': 'project', 'scopes': ['checkout'], 'repository': None,
+        }, ('RESPONSIBILITY', 'CURRENT STATE', 'EVIDENCE'))
+        package = self.root / '00-project-status/pbb/chg-001/checkout-fast'
+        package.mkdir(parents=True)
+        doc = json.loads(fixture_path('pbb-design', 'course.json').read_text(encoding='utf-8'))
+        pbi1 = next(r for r in doc['records'] if r['id'] == 'PBI01')
+        pbi1['fields']['Refinement state'] = 'ready_for_refinement'
+        pbi2 = json.loads(json.dumps(pbi1))
+        pbi2['id'] = 'PBI02'
+        pbi2['title'] = 'Second flow'
+        pbi2['fields']['Delivery rank'] = 2
+        pbi2['fields']['Decision refs'] = []
+        doc['records'].insert(doc['records'].index(pbi1) + 1, pbi2)
+        for q in doc['records']:
+            if q['id'].startswith('Q'):
+                q['fields']['Affects'] = ['PBI01']
+        (package / 'PBB.md').write_text(pbb_package.render(doc, False), encoding='utf-8')
+
+        change = self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'full', 'Current phase': 'handoff',
+                'Baseline revision': 'unpinned:local-bootstrap',
+                'Last reconciled revision': 'unreconciled',
+                'Latest milestone': 'M08 — Synthesis reviewed',
+                'PBB ID': 'checkout-fast',
+                'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+                'Artifact availability': 'local_only',
+                'Consolidation': 'partial',
+            }, {
+                'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+                'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+                'Prototyping': ('skipped', 'API only'), 'Synthesis': 'completed', 'Handoff': 'pending',
+            }, extra_bullets=['- Selected PBIs: [pbb:checkout-fast:PBI01, pbb:checkout-fast:PBI02]']),
+            delivery=(
+                '| Slice | Project | State | Evidence |\n'
+                '| --- | --- | --- | --- |\n'
+                '| pbb:checkout-fast:PBI01 | project:cms-bff | in_development | scope:test#1 |'
+            ),
+        )
+        # TRACEABILITY lists only PBI01 (stale relative to Selected PBIs), and change.projects omits project:cms-bff.
+        text = change.read_text(encoding='utf-8').replace(
+            '## TRACEABILITY\n',
+            '## TRACEABILITY\n- Selected: pbb:checkout-fast:PBI01\n',
+        )
+        change.write_text(text, encoding='utf-8')
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+
+        before = handoff.audit(self.root, change)
+        before_codes = {g['code'] for g in before['auto_gaps']}
+        self.assertIn('traceability_pbi_mismatch', before_codes)
+        self.assertIn('unlinked_delivery_project', before_codes)
+
+        # Synchronize TRACEABILITY and change.projects -> both parity gaps clear.
+        fixed = text.replace(
+            '- Selected: pbb:checkout-fast:PBI01',
+            '- Selected: pbb:checkout-fast:PBI01, pbb:checkout-fast:PBI02',
+        ).replace('"projects": []', '"projects": ["project:cms-bff"]').replace('"projects":[]', '"projects":["project:cms-bff"]')
+        change.write_text(fixed, encoding='utf-8')
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+
+        after = handoff.audit(self.root, change)
+        after_codes = {g['code'] for g in after['auto_gaps']}
+        self.assertNotIn('traceability_pbi_mismatch', after_codes)
+        self.assertNotIn('unlinked_delivery_project', after_codes)
+
+    def test_pending_items_flags_downstream_phase_gaps_and_unlinked_delivery_projects(self):
+        pending_items = load_skill_module('business-memory', 'pending_items')
+
+        self.checkout_domain()
+        self.record('00-project-status/projects/cms-backend.md', {
+            'id': 'project:cms-backend', 'type': 'project', 'scopes': ['checkout'], 'repository': None,
+        }, ('RESPONSIBILITY', 'CURRENT STATE', 'EVIDENCE'))
+        change = self.write_upstream_change(
+            rel='00-project-status/changes/chg-007.md',
+            cid='change:chg-007',
+            state='in_development',
+            delivery=(
+                '| Slice | Project | State | Evidence |\n'
+                '| --- | --- | --- | --- |\n'
+                '| pbb:s:PBI01 | project:cms-backend | observed_source | scope:test#1 |'
+            ),
+        )
+        summary_gap = (
+            '## DOWNSTREAM PHASE SUMMARY\n'
+            '| Slice | Phase | Status | Outcome | Technical reference | Next action |\n'
+            '| --- | --- | --- | --- | --- | --- |\n'
+            '| cms-v1 | 05 | in_progress | Reconciling | evidence/matrix.md | Finish sync |\n\n'
+        )
+        raw = change.read_text(encoding='utf-8').replace('## NEXT ACTION', summary_gap + '## NEXT ACTION')
+        change.write_text(raw, encoding='utf-8')
+        m.reconcile(self.root, write=True)
+
+        before = pending_items.collect_pending(self.root, change_id='change:chg-007')
+        kinds = {(i['kind'], i.get('item_id')): i['detail'] for i in before['active_changes']}
+        self.assertIn(('downstream_phase_gap', 'cms-v1'), kinds)
+        self.assertIn('01, 02, 03', kinds[('downstream_phase_gap', 'cms-v1')])
+        self.assertIn(('unlinked_project', 'project:cms-backend'), kinds)
+
+        # Filling phases 01-03 and linking project:cms-backend clears both findings.
+        filled_rows = (
+            '| cms-v1 | 01 | completed | Macro approved | evidence/arch.md | Proceed to 02 |\n'
+            '| cms-v1 | 02 | completed | Specs ready | evidence/design.md | Proceed to 03 |\n'
+            '| cms-v1 | 03 | completed | Suite green | evidence/impl.md | Proceed to 05 |\n'
+            '| cms-v1 | 05 | in_progress | Reconciling | evidence/matrix.md | Finish sync |'
+        )
+        fixed = raw.replace(
+            '| cms-v1 | 05 | in_progress | Reconciling | evidence/matrix.md | Finish sync |',
+            filled_rows,
+        ).replace('"projects": []', '"projects": ["project:cms-backend"]').replace('"projects":[]', '"projects":["project:cms-backend"]')
+        change.write_text(fixed, encoding='utf-8')
+        m.reconcile(self.root, write=True)
+
+        after = pending_items.collect_pending(self.root, change_id='change:chg-007')
+        after_kinds = {(i['kind'], i.get('item_id')) for i in after['active_changes']}
+        self.assertNotIn(('downstream_phase_gap', 'cms-v1'), after_kinds)
+        self.assertNotIn(('unlinked_project', 'project:cms-backend'), after_kinds)

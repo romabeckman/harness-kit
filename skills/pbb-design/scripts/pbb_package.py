@@ -49,6 +49,7 @@ MULTI = {"Problems": ("PR",), "Expectations": ("EX",), "Personas": ("PE",),
          "Basis": ("S", "Q", "A"), "Decision refs": ("Q", "A"), "Supersedes": ("Q",),
          "Affects": ("PR", "EX", "PE", "FN", "PBI", "Q", "A")}
 QUESTION_TEXT = {"Suggested answer", "Rationale", "Resolved answer", "Human statement"}
+RAW_DICT_LITERAL = re.compile(r"^\{'[^']+'\s*:")
 
 
 def require(condition, message):
@@ -223,7 +224,9 @@ def read_fields(body, kind):
         if not sep or label not in required and label not in MULTI:
             continue
         require(label not in values, f"{kind}: duplicate {label}")
-        values[label] = value.removeprefix("**").strip()
+        cleaned = value.removeprefix("**").strip()
+        require(not RAW_DICT_LITERAL.match(cleaned), f"{kind}: unformatted dict literal in {label}")
+        values[label] = cleaned
     missing = [k for k in required if k not in values or (k != "Sources" and not values[k])]
     require(not missing, f"{kind}: missing {missing}")
     return values
@@ -400,9 +403,18 @@ def write(doc, dest, assets, sdk):
 
 
 def _one_line(value, fallback="-"):
-    if isinstance(value, list):
-        value = "; ".join(str(v).strip() for v in value if str(v).strip())
-    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    if isinstance(value, dict):
+        parts = []
+        for k, v in value.items():
+            rendered = _one_line(v, "")
+            if rendered:
+                label = str(k).replace("_", " ").strip()
+                parts.append(f"{label}: {rendered}" if label else rendered)
+        value = "; ".join(parts)
+    elif isinstance(value, list):
+        parts = [_one_line(v, "") for v in value]
+        value = "; ".join(p for p in parts if p)
+    text = re.sub(r"\s+", " ", str(value if value is not None else "")).strip()
     return text or fallback
 
 
@@ -530,14 +542,21 @@ def scaffold(data, dest):
     q_records = []
     q_affects = {}
     human_auth = {"user", "human", "human-validated decision"}
+    delegated_auth = {"delegated-human"}
     model_auth = {"model", "hypothesis", "proposal", "provisional"}
     for idx, rec in enumerate(decisions, 1):
         qid = f"Q{idx:02d}"
         c = rec.get("content") or {}
         auth = str(rec.get("authority", "")).strip().lower()
+        rationale = f"Recorded in {rec['id']}."
         if auth in human_auth:
             answered_by, status_label = "human", "Human validated"
             resolved = _one_line(c.get("answer"), "Confirmed")
+        elif auth in delegated_auth:
+            answered_by, status_label = "human", "Human validated"
+            resolved = _one_line(c.get("answer"), "Confirmed")
+            delegated_by = _one_line(c.get("delegated_by"), "operator delegation")
+            rationale = f"Recorded in {rec['id']} (delegated by {delegated_by}; no direct human artifact review)."
         elif auth in model_auth:
             answered_by, status_label = "model", "Provisional model assumption"
             resolved = _one_line(c.get("answer"), "Provisional")
@@ -557,7 +576,7 @@ def scaffold(data, dest):
             "title": _one_line(f"{rec['id']}: {summary}"),
             "fields": {
                 "Suggested answer": summary,
-                "Rationale": _one_line(f"Recorded in {rec['id']}."),
+                "Rationale": _one_line(rationale),
                 "Resolved answer": resolved,
                 "Answered by": answered_by,
                 "Status": status_label,

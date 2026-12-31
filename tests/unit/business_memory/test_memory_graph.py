@@ -1296,6 +1296,49 @@ class UpstreamCheckpointTests(UpstreamCheckpointTestCase):
         delta['evidence'] = [dict(locator='meeting:review-1', affected_ids=['accept-01'])]
         im.publish(*args, draft, delta, token)
 
+    def test_phase_completion_supports_auditable_delegated_human_authority(self):
+        import initiative_memory as im
+        self.checkout_domain()
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block(phases={'Discovery': 'awaiting_review'}))
+        args = self.root, 'change:chg-001'
+        token = im.retrieve(*args)['fingerprint']
+        draft = change.read_text(encoding='utf8').replace('revision: 7', 'revision: 8')
+        draft = draft.replace('Discovery | awaiting_review', 'Discovery | completed')
+        base_evidence = [dict(locator='decision:operator-2026-12-31', affected_ids=['accept-01'])]
+
+        # Missing delegated_by or missing direct_human_review=False must fail.
+        for bad_content in (
+            dict(answer='Delegated acceptance', accepted_phase='01'),
+            dict(answer='Delegated acceptance', accepted_phase='01', delegated_by='decision:operator-2026-12-31'),
+            dict(answer='Delegated acceptance', accepted_phase='01', delegated_by='decision:operator-2026-12-31', direct_human_review=True),
+            dict(answer='Delegated acceptance', accepted_phase='01', delegated_by='', direct_human_review=False),
+        ):
+            decision = dict(id='accept-01', kind='decision', authority='delegated-human', refs=[], content=bad_content)
+            delta = dict(phase='01', status='COMPLETED', changes=[decision], evidence=base_evidence,
+                         artifacts=[], affected_ids=['change:chg-001'], gaps=[], question=None, next_action=None)
+            with self.assertRaises(ValueError):
+                im.publish(*args, draft, delta, token)
+
+        # Complete delegated-human record without linked evidence must still fail.
+        valid_decision = dict(
+            id='accept-01', kind='decision', authority='delegated-human', refs=[],
+            content=dict(answer='Delegated acceptance', accepted_phase='01',
+                         delegated_by='decision:operator-2026-12-31', direct_human_review=False),
+        )
+        unlinked = dict(phase='01', status='COMPLETED', changes=[valid_decision], evidence=[],
+                        artifacts=[], affected_ids=['change:chg-001'], gaps=[], question=None, next_action=None)
+        with self.assertRaisesRegex(ValueError, 'awaiting_review'):
+            im.publish(*args, draft, unlinked, token)
+
+        # Complete auditable delegated-human acceptance succeeds and preserves disclosure.
+        linked = dict(unlinked, evidence=base_evidence)
+        im.publish(*args, draft, linked, token)
+        records = im.retrieve(*args)['records']
+        saved = next(r for r in records if r['id'] == 'accept-01')
+        self.assertEqual('delegated-human', saved['authority'])
+        self.assertEqual('decision:operator-2026-12-31', saved['content']['delegated_by'])
+        self.assertIs(False, saved['content']['direct_human_review'])
+
     def test_phase_completion_blocks_unpromoted_partial_decisions(self):
         import initiative_memory as im
         self.checkout_domain()
@@ -1486,6 +1529,31 @@ class UpstreamCheckpointTests(UpstreamCheckpointTestCase):
         self.assertTrue(other.exists())
         with self.assertRaises(ValueError):
             temp.capture(self.root, 'change:other', [other / 'candidate.md'])
+
+    def test_owned_temp_cleans_pbb_staging_files_alongside_package(self):
+        import workspace_temp as temp
+        args = self.root, 'change:chg-001'
+        op = temp.create(*args)
+        pkg = op / 'package'
+        pkg.mkdir()
+        (pkg / 'PBB.md').write_text('# PBB\n', encoding='utf8')
+        (op / 'retrieved.json').write_text('{"status":"COMPLETED"}\n', encoding='utf8')
+        (op / 'projection.json').write_text('{"title":"CMS"}\n', encoding='utf8')
+        receipt = temp.capture(*args, [pkg])
+        result = temp.finish(*args, receipt)
+        self.assertEqual({}, result)
+        self.assertFalse(op.exists())
+
+        # Unrecognized extra files must still be preserved with cleanupPending.
+        op2 = temp.create(*args)
+        pkg2 = op2 / 'package'
+        pkg2.mkdir()
+        (pkg2 / 'PBB.md').write_text('# PBB\n', encoding='utf8')
+        (op2 / 'notes.txt').write_text('keep me\n', encoding='utf8')
+        receipt2 = temp.capture(*args, [pkg2])
+        result2 = temp.finish(*args, receipt2)
+        self.assertIn('cleanupPending', result2)
+        self.assertTrue((op2 / 'notes.txt').is_file())
 
     def test_register_direct_prototype(self):
         import business_design as design

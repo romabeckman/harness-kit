@@ -317,3 +317,66 @@ class Publication(unittest.TestCase):
         (self.work / ".env").write_text("SECRET=123\n", encoding="utf8")
         self.call("check", self.work, blocked=True)
 
+    def test_scaffold_formats_dict_fields_and_check_rejects_raw_dict_literals(self):
+        retrieved = {
+            "status": "COMPLETED",
+            "change_id": "change:cms",
+            "revision": 4,
+            "records": [
+                {
+                    "id": "product:cms", "kind": "product", "authority": "delegated-human", "refs": [],
+                    "content": {
+                        "name": "Full-stack CMS",
+                        "intent": "Deliver CMS workflows.",
+                        "scope": ["Auth", "Content CRUD"],
+                        "boundaries": {
+                            "in_scope": "All ten features and three deployable projects.",
+                            "out_of_scope": "No feature exclusions authorized.",
+                        },
+                    },
+                },
+                {
+                    "id": "pbi:cms-01", "kind": "pbi", "authority": "delegated-human", "refs": ["decision:scope"],
+                    "content": {
+                        "description": "Authenticate users", "outcome": "Session active",
+                        "readiness": "ready_for_refinement",
+                    },
+                },
+                {
+                    "id": "decision:scope", "kind": "decision", "authority": "delegated-human",
+                    "refs": ["pbi:cms-01"],
+                    "content": {
+                        "answer": "All ten features approved.",
+                        "delegated_by": "decision:operator-2026-12-31",
+                        "direct_human_review": False,
+                    },
+                },
+            ],
+        }
+        ret_path = self.root / "retrieved-dict.json"
+        out_path = self.root / "scaffold-dict.json"
+        ret_path.write_text(json.dumps(retrieved), encoding="utf8")
+
+        self.call("scaffold", ret_path, out_path)
+        self.call("write", out_path, self.work)
+        self.call("check", self.work)
+        pbb_text = (self.work / "PBB.md").read_text(encoding="utf8")
+        self.assertNotIn("{'in_scope':", pbb_text)
+        self.assertIn(
+            "Boundaries: in scope: All ten features and three deployable projects.; out of scope: No feature exclusions authorized.",
+            pbb_text,
+        )
+        self.assertIn("Answered by: human", pbb_text)
+        self.assertIn("delegated by decision:operator-2026-12-31", pbb_text)
+
+        # Manual or legacy raw Python dict literal in PBB.md must be rejected by check.
+        entry = self.work / "PBB.md"
+        corrupted = pbb_text.replace(
+            "Boundaries: in scope: All ten features and three deployable projects.; out of scope: No feature exclusions authorized.",
+            "Boundaries: {'in_scope': 'All ten features.', 'out_of_scope': 'None.'}",
+        )
+        entry.write_text(corrupted, encoding="utf8")
+        res = self.call("check", self.work, blocked=True)
+        self.assertIn("unformatted dict literal", res["gaps"][0])
+
+
