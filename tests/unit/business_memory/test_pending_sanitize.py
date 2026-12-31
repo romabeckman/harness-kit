@@ -371,6 +371,141 @@ class PendingSanitizeUnitTests(UpstreamCheckpointTestCase):
         self.assertNotIn('traceability_pbi_mismatch', after_codes)
         self.assertNotIn('unlinked_delivery_project', after_codes)
 
+    def test_handoff_audit_catches_absent_pbis_ignores_dependencies_and_checks_stale_narrative(self):
+        import handoff
+        from helpers.paths import fixture_path, load_skill_module
+
+        pbb_package = load_skill_module('pbb-design', 'pbb_package')
+        self.checkout_domain()
+        package = self.root / '00-project-status/pbb/chg-001/checkout-fast'
+        package.mkdir(parents=True)
+        doc = json.loads(fixture_path('pbb-design', 'course.json').read_text(encoding='utf-8'))
+        pbi1 = next(r for r in doc['records'] if r['id'] == 'PBI01')
+        pbi1['fields']['Refinement state'] = 'ready_for_refinement'
+        pbi2 = json.loads(json.dumps(pbi1))
+        pbi2['id'] = 'PBI02'
+        pbi2['title'] = 'Second flow'
+        pbi2['fields']['Delivery rank'] = 2
+        pbi2['fields']['Decision refs'] = []
+        doc['records'].insert(doc['records'].index(pbi1) + 1, pbi2)
+        for q in doc['records']:
+            if q['id'].startswith('Q'):
+                q['fields']['Affects'] = ['PBI01']
+        (package / 'PBB.md').write_text(pbb_package.render(doc, False), encoding='utf-8')
+
+        change = self.write_upstream_change(
+            checkpoint=self.checkpoint_block({
+                'Mode': 'full', 'Current phase': 'handoff',
+                'Baseline revision': 'unpinned:local-bootstrap',
+                'Last reconciled revision': 'unreconciled',
+                'Latest milestone': 'M08 — Synthesis reviewed',
+                'PBB ID': 'checkout-fast',
+                'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+                'Artifact availability': 'local_only',
+                'Consolidation': 'partial',
+            }, {
+                'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+                'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+                'Prototyping': ('skipped', 'API only'), 'Synthesis': 'completed', 'Handoff': 'pending',
+            }, extra_bullets=['- Selected PBIs: [pbb:checkout-fast:PBI01, pbb:checkout-fast:PBI02]']),
+        )
+        base = change.read_text(encoding='utf-8')
+
+        # 1. Zero PBIs in TRACEABILITY ("PBB is not yet created") + stale CURRENT STATE + stale NEXT ACTION.
+        stale = (
+            base
+            .replace('## CURRENT STATE\ndiscovery', '## CURRENT STATE\nPBB is not yet created; discovery in progress.')
+            .replace(
+                '## TRACEABILITY\n- capability:checkout, rule:checkout-eligibility',
+                '## TRACEABILITY\n- PBB is not yet created.',
+            )
+            .replace(
+                '## NEXT ACTION\nValidate payment exceptions with business owner.',
+                '## NEXT ACTION\nComplete M04 design before sequencing.',
+            )
+        )
+        change.write_text(stale, encoding='utf-8')
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+        stale_codes = {g['code'] for g in handoff.audit(self.root, change)['auto_gaps']}
+        self.assertIn('traceability_pbi_mismatch', stale_codes)
+        self.assertIn('stale_current_state', stale_codes)
+        self.assertIn('stale_next_action', stale_codes)
+
+        # 2. Valid TRACEABILITY with external prerequisite pbb:catalog:PBI07 and active-PBB dependency line must pass.
+        clean = (
+            base
+            .replace('## CURRENT STATE\ndiscovery', '## CURRENT STATE\nUpstream synthesis complete; ready for handoff.')
+            .replace(
+                '## TRACEABILITY\n- capability:checkout, rule:checkout-eligibility',
+                '## TRACEABILITY\n'
+                '- Selected PBIs: pbb:checkout-fast:PBI01, pbb:checkout-fast:PBI02\n'
+                '- Prerequisite delivered: pbb:catalog:PBI07\n'
+                '- Depends on: pbb:checkout-fast:PBI99 (historical prerequisite)',
+            )
+            .replace(
+                '## NEXT ACTION\nValidate payment exceptions with business owner.',
+                '## NEXT ACTION\nProceed after M08 to run-downstream intake.',
+            )
+        )
+        change.write_text(clean, encoding='utf-8')
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+        clean_codes = {g['code'] for g in handoff.audit(self.root, change)['auto_gaps']}
+        self.assertNotIn('traceability_pbi_mismatch', clean_codes)
+        self.assertNotIn('stale_current_state', clean_codes)
+        self.assertNotIn('stale_next_action', clean_codes)
+
+        # 3. Stale non-dependency PBI of the active PBB is still flagged.
+        with_stale_active = clean.replace(
+            '- Selected PBIs: pbb:checkout-fast:PBI01, pbb:checkout-fast:PBI02',
+            '- Selected PBIs: pbb:checkout-fast:PBI01, pbb:checkout-fast:PBI02, pbb:checkout-fast:PBI03',
+        )
+        change.write_text(with_stale_active, encoding='utf-8')
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+        stale_active_codes = {g['code'] for g in handoff.audit(self.root, change)['auto_gaps']}
+        self.assertIn('traceability_pbi_mismatch', stale_active_codes)
+
+        # 4. Local-only "PBB pending shared publication" and downstream "Phase 02 - Design" are valid (no false positives).
+        local_pending = (
+            base
+            .replace('## CURRENT STATE\ndiscovery', '## CURRENT STATE\nPBB pending shared publication; local_only ready.')
+            .replace(
+                '## TRACEABILITY\n- capability:checkout, rule:checkout-eligibility',
+                '## TRACEABILITY\n'
+                '- Selected: pbb:checkout-fast:PBI01, pbb:checkout-fast:PBI02; depends on pbb:checkout-fast:PBI99',
+            )
+            .replace(
+                '## NEXT ACTION\nValidate payment exceptions with business owner.',
+                '## NEXT ACTION\nStart Phase 02 - Design in run-downstream.',
+            )
+        )
+        change.write_text(local_pending, encoding='utf-8')
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+        local_pending_codes = {g['code'] for g in handoff.audit(self.root, change)['auto_gaps']}
+        self.assertNotIn('stale_current_state', local_pending_codes)
+        self.assertNotIn('stale_next_action', local_pending_codes)
+        self.assertNotIn('traceability_pbi_mismatch', local_pending_codes)
+
+        # 5. Space-separated "Run Phase 01 discovery" is caught; dependency-only mention cannot satisfy selection.
+        space_and_dep_only = (
+            base
+            .replace('## CURRENT STATE\ndiscovery', '## CURRENT STATE\nUpstream ready.')
+            .replace(
+                '## TRACEABILITY\n- capability:checkout, rule:checkout-eligibility',
+                '## TRACEABILITY\n'
+                '- Selected: pbb:checkout-fast:PBI01\n'
+                '- Depends on: pbb:checkout-fast:PBI02',
+            )
+            .replace(
+                '## NEXT ACTION\nValidate payment exceptions with business owner.',
+                '## NEXT ACTION\nRun Phase 01 discovery to gather context.',
+            )
+        )
+        change.write_text(space_and_dep_only, encoding='utf-8')
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+        space_dep_codes = {g['code'] for g in handoff.audit(self.root, change)['auto_gaps']}
+        self.assertIn('stale_next_action', space_dep_codes)
+        self.assertIn('traceability_pbi_mismatch', space_dep_codes)
+
     def test_pending_items_flags_downstream_phase_gaps_and_unlinked_delivery_projects(self):
         pending_items = load_skill_module('business-memory', 'pending_items')
 

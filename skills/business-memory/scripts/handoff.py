@@ -144,6 +144,51 @@ def has_interview_business_decisions(sections):
     return False
 
 
+NO_PBB_CLAIM = re.compile(
+    r'\b(?:no\s+pbb(?!\s+(?:changes?|updates?|gaps?|blockers?|diffs?))\b'
+    r'|without\s+a\s+pbb\b'
+    r'|pbb\s+(?:is\s+)?(?:not\s+yet\s+(?:created|authored|materialized)'
+    r'|not\s+(?:created|authored|materialized)|pending\s+(?:creation|authoring)|missing|absent|none)\b)',
+    re.I,
+)
+DEPENDENCY_CLAUSE = re.compile(
+    r'\b(?:dependenc(?:y|ies)|depends\s+on|prerequisite|pre-requisite|requires|blocked\s+by)\b',
+    re.I,
+)
+UPSTREAM_PHASE_PAIRS = (
+    ('01', 'discovery'),
+    ('02', 'vision'),
+    ('03', 'personas'),
+    ('04', 'design'),
+    ('05', 'assessment'),
+    ('06', 'sequencing'),
+    ('07', 'prototyping'),
+    ('08', 'synthesis'),
+)
+MILESTONE_PHASES = dict(UPSTREAM_PHASE_PAIRS)
+_PHASE_PAIR_ALT = '|'.join(
+    rf'(?P<p{code}>{code})(?:\s*[-—:]\s*|\s+){name}\b'
+    for code, name in UPSTREAM_PHASE_PAIRS
+)
+STALE_NEXT_ACTION_PHASE = re.compile(
+    r'(?i)(?:^|\b(?:complete|finish|run|execute|publish|review|start|proceed\s+to|advance\s+to)\s+)'
+    rf'(?:phase\s+)?(?:M(?P<m>0[1-8])\b|{_PHASE_PAIR_ALT})'
+)
+DOWNSTREAM_CLAUSE = re.compile(r'\b(?:run-downstream|downstream)\b', re.I)
+
+
+def _split_traceability_clauses(line):
+    clauses = []
+    for part in line.split(';'):
+        pos = 0
+        for match in DEPENDENCY_CLAUSE.finditer(part):
+            if match.start() > pos:
+                clauses.append(part[pos:match.start()])
+            pos = match.start()
+        clauses.append(part[pos:])
+    return [c for c in clauses if c.strip()]
+
+
 def _delivery_project_ids(sections):
     projects = []
     for line in sections.get('DELIVERY PROGRESS', ()):
@@ -265,20 +310,55 @@ def audit(root, change, *, artifact_root=None, persist_checklist=False):
                         'Confirmed business decisions exist in the change, but PBB.md has no Qxx records or PBI Decision refs.',
                         'Map confirmed interview decisions into PBB.md 9. Open Questions and PBI Decision refs (e.g., via pbb_package.py scaffold) and republish.')
                 if selected:
-                    trace_text = '\n'.join(sections.get('TRACEABILITY', ()))
-                    mentioned_pbis = set(re.findall(r'\bpbb:[a-z0-9-]+:PBI\d+\b', trace_text))
-                    if mentioned_pbis:
-                        missing_in_trace = sorted(set(selected) - mentioned_pbis)
-                        stale_in_trace = sorted(mentioned_pbis - set(selected) - deferred)
-                        if missing_in_trace or stale_in_trace:
-                            parts = []
-                            if missing_in_trace:
-                                parts.append('missing: ' + ', '.join(missing_in_trace))
-                            if stale_in_trace:
-                                parts.append('stale: ' + ', '.join(stale_in_trace))
-                            add(auto_gaps, 'traceability_pbi_mismatch',
-                                f"TRACEABILITY PBIs disagree with UPSTREAM CHECKPOINT Selected PBIs ({'; '.join(parts)}).",
-                                'Reconcile TRACEABILITY to match UPSTREAM CHECKPOINT Selected PBIs.')
+                    pbb_id = up['pbb_id']
+                    active_pbi_re = re.compile(rf'\bpbb:{re.escape(pbb_id)}:PBI\d+\b')
+                    trace_lines = sections.get('TRACEABILITY', ())
+                    trace_text = '\n'.join(trace_lines)
+                    selected_mentioned = set()
+                    for line in trace_lines:
+                        for clause in _split_traceability_clauses(line):
+                            if DEPENDENCY_CLAUSE.search(clause):
+                                continue
+                            selected_mentioned.update(active_pbi_re.findall(clause))
+                    has_no_pbb_claim = bool(NO_PBB_CLAIM.search(trace_text))
+                    check_missing = raw_selected != 'all' or bool(selected_mentioned) or has_no_pbb_claim
+                    missing_in_trace = sorted(set(selected) - selected_mentioned) if check_missing else []
+                    stale_in_trace = sorted(selected_mentioned - set(selected) - deferred)
+                    if missing_in_trace or stale_in_trace or has_no_pbb_claim:
+                        parts = []
+                        if has_no_pbb_claim:
+                            parts.append('claims PBB is absent')
+                        if missing_in_trace:
+                            parts.append('missing: ' + ', '.join(missing_in_trace))
+                        if stale_in_trace:
+                            parts.append('stale: ' + ', '.join(stale_in_trace))
+                        add(auto_gaps, 'traceability_pbi_mismatch',
+                            f"TRACEABILITY PBIs disagree with UPSTREAM CHECKPOINT Selected PBIs ({'; '.join(parts)}).",
+                            'Reconcile TRACEABILITY to match UPSTREAM CHECKPOINT Selected PBIs.')
+
+    if up.get('pbb_id', 'none') != 'none' and up.get('artifact', 'none') != 'none':
+        current_state_text = '\n'.join(sections.get('CURRENT STATE', ()))
+        if NO_PBB_CLAIM.search(current_state_text):
+            add(auto_gaps, 'stale_current_state',
+                f"CURRENT STATE claims no PBB exists while active PBB {up['pbb_id']} is linked.",
+                'Update CURRENT STATE to reflect the linked PBB and latest verified milestone.')
+
+    next_action_text = '\n'.join(sections.get('NEXT ACTION', ())).strip()
+    stale_phase_found = False
+    for clause in re.split(r'[.;\n]+', next_action_text):
+        if not clause.strip() or DOWNSTREAM_CLAUSE.search(clause):
+            continue
+        for match in STALE_NEXT_ACTION_PHASE.finditer(clause):
+            code = next((v for v in match.groupdict().values() if v), None)
+            phase_name = MILESTONE_PHASES.get(code)
+            if phase_name and phases.get(phase_name) == 'completed':
+                add(auto_gaps, 'stale_next_action',
+                    f"NEXT ACTION still targets completed phase {phase_name} (M{code}).",
+                    'Update NEXT ACTION to match the current active phase or handoff state.')
+                stale_phase_found = True
+                break
+        if stale_phase_found:
+            break
 
     linked_projects = set(record.get('projects', ()))
     unlinked_projects = sorted(set(_delivery_project_ids(sections)) - linked_projects)
