@@ -1154,3 +1154,117 @@ class UpstreamCheckpointCliTests(UpstreamCheckpointTestCase):
         early_report = handoff.audit(self.root, early)
         self.assertNotIn('upstream_consolidation_pending', {g['code'] for g in early_report['auto_gaps']})
 
+    def test_publish_checkpoint_cli_records_m09_and_cleans_managed_temp(self):
+        import handoff
+        import initiative_memory as im
+        import pbb_package
+        import workspace_temp as temp
+
+        self.checkout_domain()
+        bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        package = self.root / '00-project-status/pbb/chg-001/checkout-fast'
+        package.mkdir(parents=True)
+        document = json.loads(fixture_path('pbb-design', 'course.json').read_text(encoding='utf8'))
+        for row in document['records']:
+            if row['id'].startswith('PBI'):
+                row['fields']['Refinement state'] = 'ready_for_refinement'
+        (package / 'PBB.md').write_text(pbb_package.render(document, False), encoding='utf8')
+
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Mode': 'full', 'Current phase': 'handoff',
+            'Baseline revision': 'unpinned:local-bootstrap',
+            'Last reconciled revision': bfp,
+            'Latest milestone': 'M08 — Synthesis reviewed',
+            'PBB ID': 'checkout-fast',
+            'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+            'Artifact availability': 'local_only',
+            'Consolidation': 'consolidated',
+        }, {
+            'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+            'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+            'Prototyping': ('skipped', 'API only'), 'Synthesis': 'completed', 'Handoff': 'pending',
+        }, extra_bullets=['- Sync: local_only', '- Selected PBIs: all']))
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+
+        script = skill_script('business-memory', 'initiative_memory.py')
+        snap = subprocess.run(
+            [sys.executable, '-B', script, 'snapshot', self.root, 'change:chg-001'],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(snap.returncode, 0, snap.stdout + snap.stderr)
+        token = json.loads(snap.stdout)['fingerprint']
+
+        op_res = subprocess.run(
+            [sys.executable, '-B', temp.__file__, 'create', self.root, 'change:chg-001'],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(op_res.returncode, 0, op_res.stdout + op_res.stderr)
+        work = Path(json.loads(op_res.stdout)['work'])
+        candidate = work / 'candidate.md'
+        candidate.write_text(
+            change.read_text(encoding='utf8')
+            .replace('Checkpoint revision: 7', 'Checkpoint revision: 8')
+            .replace('Latest milestone: M08 — Synthesis reviewed', 'Latest milestone: M09 (partial) — Local handoff authorized')
+            .replace('- Selected PBIs: all', '- Selected PBIs: all\n- Handoff target: run-downstream\n- Handoff authorization: authorized (decision:m09-local — local_only accepted)')
+            .replace('| Handoff | pending |', '| Handoff | awaiting_review |')
+            .replace('## HISTORY\n', '## HISTORY\n- TODAY [software-architect]: M09 (partial) — Recorded handoff via publish-checkpoint.\n'),
+            encoding='utf8',
+        )
+
+        pub = subprocess.run(
+            [sys.executable, '-B', script, 'publish-checkpoint', self.root, 'change:chg-001',
+             '--candidate', candidate, '--expect', token],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(pub.returncode, 0, pub.stdout + pub.stderr)
+        payload = json.loads(pub.stdout)
+        self.assertEqual('COMPLETED', payload['status'])
+        self.assertEqual(8, payload['revision'])
+        self.assertFalse(candidate.exists())
+        self.assertFalse(work.exists())
+
+        audit_res = subprocess.run(
+            [sys.executable, '-B', handoff.__file__, self.root, change, '--audit'],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(audit_res.returncode, 0, audit_res.stdout + audit_res.stderr)
+        report = json.loads(audit_res.stdout)
+        self.assertTrue(report['local_exception_eligible'], report)
+        self.assertEqual([], report['auto_gaps'])
+        self.assertEqual([], report['human_gaps'])
+
+    def test_handoff_preserves_selected_pbis_and_flags_missing_pbb_when_pbb_none(self):
+        import handoff
+
+        self.checkout_domain()
+        bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Mode': 'resume', 'Current phase': 'bootstrap',
+            'Baseline revision': 'unpinned:initial-bootstrap',
+            'Last reconciled revision': bfp,
+            'Latest milestone': 'M00 — Context loaded',
+            'Checkpoint revision': '2',
+            'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+            'Consolidation': 'not_applicable',
+        }, dict.fromkeys(m.UPSTREAM_PHASES, 'pending'), extra_bullets=[
+            '- Sync: local_only',
+            '- Selected PBIs: pbb:cms-mvp:PBI05, pbb:cms-mvp:PBI06',
+            '- Handoff target: none',
+            '- Handoff authorization: none',
+        ]))
+        m.reconcile(self.root, write=True)
+
+        audit_report = handoff.audit(self.root, change)
+        self.assertEqual(['pbb:cms-mvp:PBI05', 'pbb:cms-mvp:PBI06'], audit_report['selected_pbis'])
+        self.assertIn('missing_pbb_package', {g['code'] for g in audit_report['auto_gaps']})
+
+        cli = subprocess.run(
+            [sys.executable, '-B', handoff.__file__, self.root, change],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
+        packet = json.loads(cli.stdout)
+        self.assertEqual(['pbb:cms-mvp:PBI05', 'pbb:cms-mvp:PBI06'], packet['selected_pbis'])
+        self.assertNotIn('No selected PBIs', packet['blockers'])
+
+

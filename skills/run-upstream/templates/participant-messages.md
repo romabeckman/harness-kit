@@ -82,11 +82,12 @@ Use confirmed facts and keep an unknown cause explicit. Apply the phase's recove
 
 ## Informational update
 
+*Mid-turn progress only — **PROHIBITED** as the final message of an ongoing interactive turn. Continue executing the authorized work in the same turn (e.g., publish the PBB canvas), and end the turn with `Decision or approval`, `Evidence request`, or `Phase completion and transition` containing one concrete question connecting to the next step.*
+
 ```text
 [Phase NN - <phase name>] <Finding, source and what remains unverified>
 
 <Next check or recommended activity and why it matters>
-<Continue the next authorized action. If input is needed, use the applicable request format.>
 ```
 
 ## Phase completion and transition

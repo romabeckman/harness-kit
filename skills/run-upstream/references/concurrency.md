@@ -1,6 +1,6 @@
 # Conflict routing
 
-Ask business-memory for [reconciliation](../../business-memory/references/STATE-RULES.md#parallel-changes-and-optimistic-reconciliation) on resume, before publication and before handoff.
+Ask business-memory for [reconciliation](../../business-memory/references/UPSTREAM-CHECKPOINT.md#parallel-changes-and-optimistic-reconciliation) on resume, before publication and before handoff.
 
 - Independent or compatible evidence permits continuation. Reopen only phases affected by drift.
 - For conflicting scope, rules or decisions, surface both positions. Request a blocked checkpoint and a participant decision in Interactive mode. Preserve unresolved gaps in Autonomous mode.

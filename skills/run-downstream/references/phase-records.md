@@ -23,7 +23,7 @@ Record the slice ID, change ID and reviewed revision or independent scope refere
 | 05 Reconciliation | <status> | <acceptance result, memory, sync and deployment disposition> | <action> |
 ```
 
-When a `change:<id>` exists and `Full Macro Discovery` runs, store the macro summary and `## Technical Interview` exclusively in `00-project-status/architecture/<change-id>/ARCHITECTURE.md` through `business-memory` (see [architecture attachment lifecycle](../../business-memory/references/STATE-RULES.md#architecture-attachment-lifecycle)) and reference it above — never duplicate it locally. When no `change:<id>` exists (independent scope), record the macro summary and `## Technical Interview` directly in this local file (or in handback if read-only).
+When a `change:<id>` exists and `Full Macro Discovery` runs, store the macro summary and `## Technical Interview` exclusively in `00-project-status/architecture/<change-id>/ARCHITECTURE.md` through `business-memory` (see [architecture attachment lifecycle](../../business-memory/references/DOWNSTREAM-SYNC.md#architecture-attachment-lifecycle)) and reference it above — never duplicate it locally. When no `change:<id>` exists (independent scope), record the macro summary and `## Technical Interview` directly in this local file (or in handback if read-only).
 
 Use `completed`, `in_progress`, `paused`, `skipped` or `blocked` (use `skipped` for phases explicitly excluded/waived by the operator, with reason in `Outcome`). Omit unstarted phases. Reuse executor and Project Memory records as evidence. Keep project-specific architectural decisions in Project Memory, tactical design and scenarios in their specifications, and implementation evidence with the executor. A phase record describes what occurred and links to those sources.
 
@@ -31,13 +31,13 @@ If writing is unavailable or the request is read-only, return the same record in
 
 ## Linked memory sync
 
-In a writable session connected to Business Memory (unless read-only or explicitly declined by the operator), running `run-downstream` **automatically authorizes** delegating operational persistence to `business-memory` (never write into Business Memory directly):
+In a writable session connected to Business Memory (unless read-only or explicitly declined by the operator), running `run-downstream` **automatically authorizes** executing operational persistence via the `business-memory` local skill and its CLI/protocol (never edit Business Memory ad hoc outside `business-memory` rules):
 
 - **Change-linked mode (verified active `change:<id>`):**
   - **Working attachments (staging):** `00-project-status/architecture/<change-id>/ARCHITECTURE.md` and `00-project-status/testing/<change-id>/TEST-PLAN.md` (with index `--check`).
-  - **Phase summaries (`sync` `phase-summary`):** update `## DOWNSTREAM PHASE SUMMARY` (`00`–`05`) at every phase boundary (`01`–`05`) right after updating `docs/product/downstream/<slice-id>.md`.
+  - **Phase summaries (`sync` `phase-summary`):** update `## DOWNSTREAM PHASE SUMMARY` (`00`–`05`) on the owning `change:<id>` at every phase boundary (`01`–`05`) right after updating `docs/product/downstream/<slice-id>.md` (never write a split slice's phase summary onto a separate umbrella/parent change).
   - **Architecture promotion (`consolidate` into `04-architecture/`):** automatically promote approved strategic architecture (`system-landscape/`, `domain-model/`, `contracts/{apis,events,data}/`, `decisions/`, `bounded-contexts/`) from `00-project-status/architecture/<change-id>/ARCHITECTURE.md` into `04-architecture/` marked `[Planned: change:<id>]` upon operator approval of `01 Analysis` (`ARCHITECTURE.md: approved`), and reconcile `[Planned: change:<id>]` → `[Observed]` (folding in `02 Design`/`03 Execution` contract/schema refinements) while marking the staging attachment `Status: consolidated` with links to canonical owners at `05 Reconciliation`.
-  - **Delivery checkpoint (`sync`):** reconcile `## DELIVERY PROGRESS`, `## EVIDENCE`, lifecycle `state` and `memory_graph.py --write` / `--check` automatically after recording `docs/product/DECISIONS.md` and `docs/product/downstream/<slice-id>.md` in `05 Reconciliation` (or when closing tests/cycle), keeping `01-business/` clauses at `[Pending delivery: change:<id>]` until delivery is confirmed so active changes do not drift.
+  - **Delivery checkpoint (`sync`):** reconcile `## DELIVERY PROGRESS`, `change.projects` (adding every registered `project:<id>` cited in `DELIVERY PROGRESS` to the `memory` JSON block), `## EVIDENCE`, lifecycle `state` and `memory_graph.py --write` / `--check` automatically after recording `docs/product/DECISIONS.md` and `docs/product/downstream/<slice-id>.md` in `05 Reconciliation` (or when closing tests/cycle), keeping `01-business/` clauses at `[Pending delivery: change:<id>]` until delivery is confirmed so active changes do not drift.
   - **Validated test promotion (`consolidate`):** once the operator approves `04 Testing`, automatically promote durable validated `PASS` scenarios into `03-product/testing/<scope>.md` via `business-memory`.
 - **Process-scoped mode (no `change:<id>`, operator chose to continue in `run-downstream` with Business Memory):**
   - Keep working phase and test artifacts local (`docs/product/downstream/<slice-id>.md`, `<slice-id>-tests.md`, `docs/product/DECISIONS.md`).
@@ -47,7 +47,7 @@ Pass this authority to `business-memory` without asking again. **Separate explic
 
 **NEVER** leave Business Memory sync `pending` by omission at `04 Testing` or `05 Reconciliation` closeout. Record `pending` ONLY if the session is read-only, the operator explicitly declined sync, the change is archived, or `business-memory` returned a conflict/blocker — stating the exact reason and recovery action.
 
-For a verified active linked change, run [Business Memory phase-summary sync](../../business-memory/references/STATE-RULES.md#downstream-phase-summary) at each phase boundary automatically under this policy. Pass a short outcome and technical reference, without copying the technical record. If read-only, declined, archived or blocked, retain the summary in the handback or technical record and report synchronization `pending` with the exact reason. Never use a phase summary as approval or as evidence of a delivered slice.
+For a verified active linked change, run [Business Memory phase-summary sync](../../business-memory/references/DOWNSTREAM-SYNC.md#downstream-phase-summary) at each phase boundary automatically under this policy. Pass a short outcome and technical reference, without copying the technical record. If read-only, declined, archived or blocked, retain the summary in the handback or technical record and report synchronization `pending` with the exact reason. Never use a phase summary as approval or as evidence of a delivered slice.
 
 ## Strategic architecture
 

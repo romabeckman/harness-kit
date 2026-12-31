@@ -162,13 +162,13 @@ def prepare_bootstrap(root, change, candidate):
     return prepared
 
 
-def check_acceptance(previous, proposed, delta=None, *, prior_rows=None, upstream=None):
+def check_acceptance(previous, proposed, delta=None, *, prior_rows=None, upstream=None, source='attachment'):
     for number, name in enumerate(graph.UPSTREAM_PHASES[:8], 1):
         phase = name.lower()
         if proposed.get(phase) != 'completed' or previous.get(phase) == 'completed':
             continue
         code = f'{number:02}'
-        require(delta is not None, f'{name}: attachment cannot approve a phase. Use awaiting_review.')
+        require(delta is not None, f'{name}: {source} cannot approve a phase. Use awaiting_review.')
         accepted = any(
             row['kind'] == 'decision'
             and (
@@ -271,6 +271,56 @@ def publish(root, change, candidate, delta, expect):
             raise
 
 
+def publish_checkpoint(root, change, candidate, expect):
+    """Publish a guarded checkpoint-only change update (e.g., M09 handoff) without a phase 01-08 delta."""
+    with graph.publication_lock(root):
+        record, token = state(root, change)
+        require(not record['archived'], 'Archived change')
+        path = safe(root, record['path'])
+        old = path.read_bytes()
+        normalized = candidate.replace('\r\n', '\n').replace('\r', '\n')
+        stamped = graph.stamp_history(old.decode('utf8'), normalized)
+        head = record.get('initiative_head')
+        sem_rev = record.get('initiative_revision')
+        cand_head, cand_rev = read_pointer(stamped)
+        require(cand_head == head and cand_rev == sem_rev,
+                'Preserve the initiative pointer in the change candidate')
+        body = POINTER.sub('', stamped).rstrip()
+        draft = graph.read_record(root, path, content=body)
+        require(draft['id'] == change and draft.get('upstream'), 'Invalid checkpoint owner')
+        if head and sem_rev is not None:
+            updated_text = f'{body}\n\n<!-- initiative: {head} --> <!-- semantic-rev: {sem_rev} -->\n'
+        elif head:
+            updated_text = f'{body}\n\n<!-- initiative: {head} -->\n'
+        else:
+            updated_text = f'{body}\n'
+        updated = updated_text.encode('utf8')
+        if old.replace(b'\r\n', b'\n') == updated:
+            graph.publish_indexes(root, active_change=change)
+            _, current_token = state(root, change)
+            return dict(status='COMPLETED', change_id=change,
+                        revision=draft['upstream']['checkpoint_revision'], fingerprint=current_token)
+        require(token == expect, 'Concurrent initiative change')
+        check_acceptance(record['upstream']['phases'], draft['upstream']['phases'], None,
+                         source='checkpoint-only')
+        rev = draft['upstream']['checkpoint_revision']
+        require(rev == record['upstream']['checkpoint_revision'] + 1, 'Expected one checkpoint increment')
+        require(len(updated_text) <= graph.MARKDOWN_LIMIT, 'Checkpoint too large')
+
+        def unchanged():
+            require(state(root, change)[1] == token and path.read_bytes() == old, 'Concurrent edit')
+
+        graph.atomic_write(path, updated, unchanged, root=root)
+        try:
+            graph.publish_indexes(root, active_change=change)
+            _, new_token = state(root, change)
+            return dict(status='COMPLETED', change_id=change, revision=rev, fingerprint=new_token)
+        except (OSError, ValueError, KeyboardInterrupt):
+            graph.atomic_write(path, old, lambda: require(path.read_bytes() == updated, 'Concurrent edit'), root=root)
+            graph.publish_indexes(root)
+            raise
+
+
 def create_bootstrap(root, change, prepared):
     path = safe(root, f"00-project-status/changes/{change.split(':')[1]}.md")
     with graph.publication_lock(root):
@@ -299,7 +349,7 @@ def reconcile_baseline(root, change, *, local_only=False):
         require(bfp, 'Missing baseline fingerprint')
         path = safe(root, record['path'])
         old_bytes = path.read_bytes()
-        old_text = old_bytes.decode('utf8')
+        old_text = old_bytes.decode('utf8').replace('\r\n', '\n').replace('\r', '\n')
         updated_text, count = re.subn(
             r'(?m)^(- Last reconciled revision: ).+$',
             rf'\g<1>{bfp}',
@@ -365,7 +415,10 @@ def reconcile_baseline(root, change, *, local_only=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=['prepare-bootstrap','create-bootstrap','snapshot','retrieve','publish','reconcile-baseline'])
+    parser.add_argument('operation', choices=[
+        'prepare-bootstrap', 'create-bootstrap', 'snapshot', 'retrieve',
+        'publish', 'publish-checkpoint', 'reconcile-baseline',
+    ])
     parser.add_argument('root', type=Path)
     parser.add_argument('change')
     parser.add_argument('--candidate', type=Path)
@@ -379,7 +432,7 @@ def main():
             print(json.dumps(reconcile_baseline(root, args.change, local_only=args.local_only)))
             return 0
         captured = None
-        if args.operation in ('prepare-bootstrap', 'create-bootstrap', 'publish'):
+        if args.operation in ('prepare-bootstrap', 'create-bootstrap', 'publish', 'publish-checkpoint'):
             require(args.candidate, 'Missing --candidate')
             work = temp.input_folder(root, args.change, args.candidate, 'candidate.md')
             paths = [args.candidate]
@@ -388,6 +441,8 @@ def main():
                 require(temp.input_folder(root, args.change, args.delta, 'delta.json') == work,
                         'Use the same operation for both inputs')
                 paths.append(args.delta)
+            elif args.operation == 'publish-checkpoint':
+                require(args.expect, 'Need --expect')
             if work:
                 captured = temp.capture(root, args.change, paths)
             candidate = args.candidate.read_text(encoding='utf8')
@@ -399,6 +454,11 @@ def main():
             require(work, 'Use a managed candidate for creation')
             path = create_bootstrap(root, args.change, prepared)
             print(json.dumps(dict(status='COMPLETED', path=str(path), **temp.finish(root, args.change, captured))))
+            return 0
+        if args.operation == 'publish-checkpoint':
+            result = publish_checkpoint(root, args.change, candidate, args.expect)
+            result.update(temp.finish(root, args.change, captured))
+            print(json.dumps(result))
             return 0
         if args.operation == 'publish':
             delta = json.loads(args.delta.read_text(encoding='utf8'), object_pairs_hook=graph.no_duplicate_keys)
