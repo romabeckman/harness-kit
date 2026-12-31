@@ -31,7 +31,7 @@ Invoke `project-memory` for **Full review** across the authorized scope:
    - **Epistemic authority:** Keep code-derived rules and intents strictly as `observation` or `hypothesis` unless explicitly confirmed as approved by the user in Phase 3. Never fabricate `00-project-status/changes/`, `pbb/` packages, or `UPSTREAM CHECKPOINT`.
 3. **Curate orientation & publish derived indexes:**
    - Enrich root `AGENTS.md`, `README.md`, and `.digest.md` (`<= 5,000` LF chars, `< 60` lines) with discovered domain context.
-   - Run `python <business-memory>/scripts/memory_graph.py <businessRoot> --write` followed by `--check` per [business-memory INDEX-RULES](../../business-memory/references/INDEX-RULES.md#cli-reference-scriptsmemory_graphpy).
+   - Run `python <business-memory>/scripts/bm.py write <businessRoot>` followed by `bm.py check <businessRoot>` per [business-memory INDEX-RULES](../../business-memory/references/INDEX-RULES.md#cli-reference).
 
 ## 3. Exit Condition
 

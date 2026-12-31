@@ -349,7 +349,7 @@ def reconcile_baseline(root, change, *, local_only=False):
         require(bfp, 'Missing baseline fingerprint')
         path = safe(root, record['path'])
         old_bytes = path.read_bytes()
-        old_text = old_bytes.decode('utf8')
+        old_text = old_bytes.decode('utf8').replace('\r\n', '\n').replace('\r', '\n')
         updated_text, count = re.subn(
             r'(?m)^(- Last reconciled revision: ).+$',
             rf'\g<1>{bfp}',

@@ -5,7 +5,7 @@ Minimal business profile of the [project-memory ontology](../../project-memory/r
 ## Storage
 
 - **ALLOWED:** Optional `knowledge` property inside the `memory` JSON block of canonical records in areas `01`–`05`; omit when no consequential claim applies.
-- **PROHIBITED:** `knowledge` in `00-project-status/**`, `change`, `project`, root navigation, or attachment documents (development state belongs to [state rules](STATE-RULES.md)).
+- **PROHIBITED:** `knowledge` in `00-project-status/**`, `change`, `project`, root navigation, or attachment documents (development state belongs to [CHANGE-LIFECYCLE](CHANGE-LIFECYCLE.md) and [UPSTREAM-CHECKPOINT](UPSTREAM-CHECKPOINT.md)).
 - **REQUIRED:** Shape `{"schema_version":1,"claims":[...]}` with `>= 1` claim. Omit `entities` (the canonical record is the entity, so `memory.id` and `memory.type` are never duplicated).
 - **REQUIRED:** Keep `memory.edges` strictly for document routing; express semantic assertions only in `claims`. Indexes and `--retrieve` never copy `knowledge`.
 

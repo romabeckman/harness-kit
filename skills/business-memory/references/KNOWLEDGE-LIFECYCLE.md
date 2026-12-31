@@ -1,7 +1,7 @@
 
 # Canonical knowledge lifecycle
 
-Optional `lifecycle` metadata applies to canonical records in areas `01`?`05`. Omitted metadata defaults to operational `active` without migration. Keep claim maturity in the existing evidence ontology. Delivery and archival follow [change state rules](STATE-RULES.md).
+Optional `lifecycle` metadata applies to canonical records in areas `01`?`05`. Omitted metadata defaults to operational `active` without migration. Keep claim maturity in the existing evidence ontology. Delivery and archival follow [CHANGE-LIFECYCLE](CHANGE-LIFECYCLE.md).
 
 | `status` | Meaning |
 | --- | --- |

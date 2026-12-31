@@ -190,9 +190,37 @@ class BusinessMemoryContractTests(unittest.TestCase):
                 self.assertIn(needle, text_)
 
     def test_split_contract_m09_publisher_and_downstream_return_boundaries(self):
+        import re as _re
+
         skills_root = SKILLS_DIR
-        state_rules = (skills_root / 'business-memory/references/STATE-RULES.md').read_text(encoding='utf-8')
-        init_mem = (skills_root / 'business-memory/references/INITIATIVE-MEMORY.md').read_text(encoding='utf-8')
+        bm_dir = _skill_dir('business-memory')
+        link_re = _re.compile(r'\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)')
+        for doc in sorted(bm_dir.rglob('*.md')):
+            content = doc.read_text(encoding='utf-8').replace('\r\n', '\n').replace('\r', '\n')
+            rel = doc.relative_to(bm_dir).as_posix()
+            self.assertLessEqual(len(content), 20_000, f'business-memory/{rel} exceeds 20,000 LF character budget')
+            opened = None
+            outside = []
+            for line in content.splitlines():
+                fence = m.FENCE.fullmatch(line)
+                if opened is not None:
+                    if fence and fence[1][0] == opened[0] and len(fence[1]) >= len(opened) and not fence[2].strip():
+                        opened = None
+                    continue
+                if fence:
+                    opened = fence[1]
+                    continue
+                outside.append(_re.sub(r'`[^`]*`', '', line))
+            for target in link_re.findall('\n'.join(outside)):
+                if '://' in target:
+                    continue
+                resolved = (doc.parent / target).resolve()
+                self.assertTrue(resolved.is_file(), f'business-memory/{rel}: broken link -> {target}')
+
+        change_lifecycle = (bm_dir / 'references/CHANGE-LIFECYCLE.md').read_text(encoding='utf-8')
+        downstream_sync = (bm_dir / 'references/DOWNSTREAM-SYNC.md').read_text(encoding='utf-8')
+        upstream_cp = (bm_dir / 'references/UPSTREAM-CHECKPOINT.md').read_text(encoding='utf-8')
+        init_mem = (bm_dir / 'references/INITIATIVE-MEMORY.md').read_text(encoding='utf-8')
         integrated = (skills_root / 'run-upstream/references/integrated.md').read_text(encoding='utf-8')
         handoff_phase = (skills_root / 'run-upstream/references/phases/09-handoff.md').read_text(encoding='utf-8')
         lifecycle = (skills_root / 'run-upstream/references/lifecycle.md').read_text(encoding='utf-8')
@@ -205,11 +233,11 @@ class BusinessMemoryContractTests(unittest.TestCase):
             'self-contained',
             'depends-on',
             'Post-split execution order',
-            'memory.projects',
-            'publish-checkpoint',
         ):
-            self.assertIn(needle, state_rules)
+            self.assertIn(needle, change_lifecycle)
 
+        self.assertIn('memory.projects', downstream_sync)
+        self.assertIn('publish-checkpoint', upstream_cp)
         self.assertIn('publish-checkpoint', init_mem)
         self.assertIn('local skill', integrated)
         self.assertIn('publish-checkpoint', handoff_phase)

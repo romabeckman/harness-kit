@@ -23,7 +23,7 @@ Record the slice ID, change ID and reviewed revision or independent scope refere
 | 05 Reconciliation | <status> | <acceptance result, memory, sync and deployment disposition> | <action> |
 ```
 
-When a `change:<id>` exists and `Full Macro Discovery` runs, store the macro summary and `## Technical Interview` exclusively in `00-project-status/architecture/<change-id>/ARCHITECTURE.md` through `business-memory` (see [architecture attachment lifecycle](../../business-memory/references/STATE-RULES.md#architecture-attachment-lifecycle)) and reference it above — never duplicate it locally. When no `change:<id>` exists (independent scope), record the macro summary and `## Technical Interview` directly in this local file (or in handback if read-only).
+When a `change:<id>` exists and `Full Macro Discovery` runs, store the macro summary and `## Technical Interview` exclusively in `00-project-status/architecture/<change-id>/ARCHITECTURE.md` through `business-memory` (see [architecture attachment lifecycle](../../business-memory/references/DOWNSTREAM-SYNC.md#architecture-attachment-lifecycle)) and reference it above — never duplicate it locally. When no `change:<id>` exists (independent scope), record the macro summary and `## Technical Interview` directly in this local file (or in handback if read-only).
 
 Use `completed`, `in_progress`, `paused`, `skipped` or `blocked` (use `skipped` for phases explicitly excluded/waived by the operator, with reason in `Outcome`). Omit unstarted phases. Reuse executor and Project Memory records as evidence. Keep project-specific architectural decisions in Project Memory, tactical design and scenarios in their specifications, and implementation evidence with the executor. A phase record describes what occurred and links to those sources.
 
@@ -47,7 +47,7 @@ Pass this authority to `business-memory` without asking again. **Separate explic
 
 **NEVER** leave Business Memory sync `pending` by omission at `04 Testing` or `05 Reconciliation` closeout. Record `pending` ONLY if the session is read-only, the operator explicitly declined sync, the change is archived, or `business-memory` returned a conflict/blocker — stating the exact reason and recovery action.
 
-For a verified active linked change, run [Business Memory phase-summary sync](../../business-memory/references/STATE-RULES.md#downstream-phase-summary) at each phase boundary automatically under this policy. Pass a short outcome and technical reference, without copying the technical record. If read-only, declined, archived or blocked, retain the summary in the handback or technical record and report synchronization `pending` with the exact reason. Never use a phase summary as approval or as evidence of a delivered slice.
+For a verified active linked change, run [Business Memory phase-summary sync](../../business-memory/references/DOWNSTREAM-SYNC.md#downstream-phase-summary) at each phase boundary automatically under this policy. Pass a short outcome and technical reference, without copying the technical record. If read-only, declined, archived or blocked, retain the summary in the handback or technical record and report synchronization `pending` with the exact reason. Never use a phase summary as approval or as evidence of a delivered slice.
 
 ## Strategic architecture
 
