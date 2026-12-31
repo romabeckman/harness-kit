@@ -506,6 +506,54 @@ class PendingSanitizeUnitTests(UpstreamCheckpointTestCase):
         self.assertIn('stale_next_action', space_dep_codes)
         self.assertIn('traceability_pbi_mismatch', space_dep_codes)
 
+        # 6. Downstream mention in same sentence must not mask completed upstream phase;
+        #    "No PBB regeneration is required" is valid, while "No PBB exists yet." is stale.
+        mixed_downstream = (
+            base
+            .replace('## CURRENT STATE\ndiscovery', '## CURRENT STATE\nNo PBB regeneration is required.')
+            .replace(
+                '## TRACEABILITY\n- capability:checkout, rule:checkout-eligibility',
+                '## TRACEABILITY\n- Selected: pbb:checkout-fast:PBI01, pbb:checkout-fast:PBI02',
+            )
+            .replace(
+                '## NEXT ACTION\nValidate payment exceptions with business owner.',
+                '## NEXT ACTION\nRun Phase 01 discovery before handing off to run-downstream.',
+            )
+        )
+        change.write_text(mixed_downstream, encoding='utf-8')
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+        mixed_codes = {g['code'] for g in handoff.audit(self.root, change)['auto_gaps']}
+        self.assertNotIn('stale_current_state', mixed_codes)
+        self.assertIn('stale_next_action', mixed_codes)
+
+        no_pbb_exists = mixed_downstream.replace(
+            'No PBB regeneration is required.', 'No PBB exists yet.',
+        )
+        change.write_text(no_pbb_exists, encoding='utf-8')
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+        self.assertIn('stale_current_state', {g['code'] for g in handoff.audit(self.root, change)['auto_gaps']})
+
+        # 7. Valid PBB slug containing "dependency" must not be misparsed as a dependency clause.
+        dep_pkg = self.root / '00-project-status/pbb/chg-001/dependency-update'
+        dep_pkg.mkdir(parents=True)
+        (dep_pkg / 'PBB.md').write_text(pbb_package.render(doc, False), encoding='utf-8')
+        dep_change = (
+            base
+            .replace('PBB ID: checkout-fast', 'PBB ID: dependency-update')
+            .replace('pbb/chg-001/checkout-fast/PBB.md', 'pbb/chg-001/dependency-update/PBB.md')
+            .replace('pbb:checkout-fast:PBI01', 'pbb:dependency-update:PBI01')
+            .replace('pbb:checkout-fast:PBI02', 'pbb:dependency-update:PBI02')
+            .replace('## CURRENT STATE\ndiscovery', '## CURRENT STATE\nReady for handoff.')
+            .replace(
+                '## TRACEABILITY\n- capability:checkout, rule:checkout-eligibility',
+                '## TRACEABILITY\n- Selected: pbb:dependency-update:PBI01, pbb:dependency-update:PBI02',
+            )
+        )
+        change.write_text(dep_change, encoding='utf-8')
+        m.reconcile(self.root, write=True, active_change='change:chg-001')
+        dep_codes = {g['code'] for g in handoff.audit(self.root, change)['auto_gaps']}
+        self.assertNotIn('traceability_pbi_mismatch', dep_codes)
+
     def test_pending_items_flags_downstream_phase_gaps_and_unlinked_delivery_projects(self):
         pending_items = load_skill_module('business-memory', 'pending_items')
 

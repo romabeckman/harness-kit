@@ -145,12 +145,14 @@ def has_interview_business_decisions(sections):
 
 
 NO_PBB_CLAIM = re.compile(
-    r'\b(?:no\s+pbb(?!\s+(?:changes?|updates?|gaps?|blockers?|diffs?))\b'
+    r'\b(?:no\s+pbb(?:\s+(?:exists?|yet|available|linked|created|authored|materialized'
+    r'|published|found|present|is|has|was|in|for|at)\b|(?=\s*(?:[.,;:)\]]|$)))'
     r'|without\s+a\s+pbb\b'
     r'|pbb\s+(?:is\s+)?(?:not\s+yet\s+(?:created|authored|materialized)'
     r'|not\s+(?:created|authored|materialized)|pending\s+(?:creation|authoring)|missing|absent|none)\b)',
     re.I,
 )
+QUALIFIED_ID = re.compile(r'\b[a-z][a-z0-9-]*:[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*\b')
 DEPENDENCY_CLAUSE = re.compile(
     r'\b(?:dependenc(?:y|ies)|depends\s+on|prerequisite|pre-requisite|requires|blocked\s+by)\b',
     re.I,
@@ -174,14 +176,18 @@ STALE_NEXT_ACTION_PHASE = re.compile(
     r'(?i)(?:^|\b(?:complete|finish|run|execute|publish|review|start|proceed\s+to|advance\s+to)\s+)'
     rf'(?:phase\s+)?(?:M(?P<m>0[1-8])\b|{_PHASE_PAIR_ALT})'
 )
-DOWNSTREAM_CLAUSE = re.compile(r'\b(?:run-downstream|downstream)\b', re.I)
+
+
+def _mask_qualified_ids(text):
+    return QUALIFIED_ID.sub(lambda m: ' ' * len(m.group(0)), text)
 
 
 def _split_traceability_clauses(line):
     clauses = []
     for part in line.split(';'):
+        masked = _mask_qualified_ids(part)
         pos = 0
-        for match in DEPENDENCY_CLAUSE.finditer(part):
+        for match in DEPENDENCY_CLAUSE.finditer(masked):
             if match.start() > pos:
                 clauses.append(part[pos:match.start()])
             pos = match.start()
@@ -317,7 +323,7 @@ def audit(root, change, *, artifact_root=None, persist_checklist=False):
                     selected_mentioned = set()
                     for line in trace_lines:
                         for clause in _split_traceability_clauses(line):
-                            if DEPENDENCY_CLAUSE.search(clause):
+                            if DEPENDENCY_CLAUSE.search(_mask_qualified_ids(clause)):
                                 continue
                             selected_mentioned.update(active_pbi_re.findall(clause))
                     has_no_pbb_claim = bool(NO_PBB_CLAIM.search(trace_text))
@@ -346,7 +352,7 @@ def audit(root, change, *, artifact_root=None, persist_checklist=False):
     next_action_text = '\n'.join(sections.get('NEXT ACTION', ())).strip()
     stale_phase_found = False
     for clause in re.split(r'[.;\n]+', next_action_text):
-        if not clause.strip() or DOWNSTREAM_CLAUSE.search(clause):
+        if not clause.strip():
             continue
         for match in STALE_NEXT_ACTION_PHASE.finditer(clause):
             code = next((v for v in match.groupdict().values() if v), None)
