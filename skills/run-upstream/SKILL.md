@@ -42,7 +42,7 @@ For isolated work preserve requested deliverables in the caller's destination or
 
 ## Interaction policy
 
-- **Interactive (default).** Apply [interactive facilitation](references/interactive.md) before the first participant message, including bootstrap and resume.
+- **Interactive (default).** Apply [interactive facilitation](references/interactive.md) before the first participant message, including bootstrap and resume. **REQUIRED:** Every ongoing interactive turn MUST end with one concrete question connecting to the next step or phase (except explicit pause, [Terminal handoff](references/handoff-contract.md#terminal-handoff), or an unrecoverable blocker) — NEVER yield a turn with only a status, draft, or save notice.
 - **Offer a broader proposal.** When related flows, rules, or dependencies could materially affect the current decision, offer to outline them in one guiding question. Name what the proposal would cover and why it matters. If accepted, distinguish the current scope, candidate MVP changes, and later options. Acceptance authorizes drafting the proposal only. Obtain a separate decision before changing scope, approving rules, or handing off.
 - **Autonomous (explicit request only).** Run without interactive prompts only when the operator explicitly requests autonomous execution. Record grounded recommendations as provisional (`hypothesis`) and ungrounded or conflicting items as `unresolved` with an explicit `gap`. Never convert unapproved suggestions into confirmed decisions or authorized handoffs.
 

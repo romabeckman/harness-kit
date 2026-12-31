@@ -245,4 +245,11 @@ class BusinessMemoryContractTests(unittest.TestCase):
         self.assertIn('STOP', bootstrap.split('### Incomplete upstream decision', 1)[1])
         self.assertIn('change.projects', phase_records)
 
+        upstream_skill = (skills_root / 'run-upstream/SKILL.md').read_text(encoding='utf-8')
+        interactive = (skills_root / 'run-upstream/references/interactive.md').read_text(encoding='utf-8')
+        participant_tpl = (skills_root / 'run-upstream/templates/participant-messages.md').read_text(encoding='utf-8')
+        self.assertIn('MUST end with one concrete question connecting to the next step or phase', upstream_skill)
+        self.assertIn('ends with one concrete question (`?`) connecting directly to the next step or phase', interactive)
+        self.assertIn('**PROHIBITED** as the final message of an ongoing interactive turn', participant_tpl)
+
 
