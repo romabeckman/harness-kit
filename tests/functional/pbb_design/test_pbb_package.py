@@ -379,4 +379,61 @@ class Publication(unittest.TestCase):
         res = self.call("check", self.work, blocked=True)
         self.assertIn("unformatted dict literal", res["gaps"][0])
 
+    def test_scaffold_maps_per_record_basis_and_excludes_phase_waivers(self):
+        retrieved = {
+            "status": "COMPLETED",
+            "change_id": "change:cms",
+            "revision": 9,
+            "history": [
+                {
+                    "revision": 2,
+                    "delta": {
+                        "status": "COMPLETED",
+                        "evidence": [
+                            {"locator": "decision:q01-framing", "affected_ids": ["problem:p1"]},
+                            {"locator": "decision:q05-design", "affected_ids": ["pbi:auth"]},
+                            {"locator": "decision:waive-phase-07", "affected_ids": ["decision:waive-phase-07"]},
+                        ],
+                    },
+                },
+            ],
+            "records": [
+                {
+                    "id": "product:cms", "kind": "product", "authority": "human", "refs": [],
+                    "content": {"name": "CMS", "intent": "Govern content.", "scope": "Auth"},
+                },
+                {
+                    "id": "problem:p1", "kind": "problem", "authority": "human", "refs": [],
+                    "content": {"difficulty": "Fragmented workflows"},
+                },
+                {
+                    "id": "pbi:auth", "kind": "pbi", "authority": "human", "refs": [],
+                    "content": {"description": "Login", "outcome": "Session active", "readiness": "ready_for_refinement"},
+                },
+                {
+                    "id": "decision:waive-phase-07", "kind": "decision", "authority": "human", "refs": [],
+                    "content": {"answer": "Waived prototype"},
+                },
+                {
+                    "id": "decision:auth-rule", "kind": "decision", "authority": "human", "refs": ["pbi:auth"],
+                    "content": {"answer": "HttpOnly cookie required."},
+                },
+            ],
+        }
+        ret_path = self.root / "retrieved-basis.json"
+        out_path = self.root / "scaffold-basis.json"
+        ret_path.write_text(json.dumps(retrieved), encoding="utf8")
+
+        self.call("scaffold", ret_path, out_path)
+        self.call("write", out_path, self.work)
+        self.call("check", self.work)
+        pbb_text = (self.work / "PBB.md").read_text(encoding="utf8")
+        # S02 is decision:q05-design linked to pbi:auth.
+        self.assertIn("Basis: [S02]", pbb_text)
+        # Phase waiver must not become a Qxx item polluting PBI Decision refs.
+        questions_section = pbb_text.split("## 9. Open Questions", 1)[1]
+        self.assertNotIn("waive-phase-07", questions_section)
+        self.assertIn("### Q01 — decision:auth-rule", questions_section)
+        self.assertIn("Decision refs: [Q01]", pbb_text)
+
 

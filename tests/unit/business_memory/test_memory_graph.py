@@ -1339,6 +1339,15 @@ class UpstreamCheckpointTests(UpstreamCheckpointTestCase):
         self.assertEqual('decision:operator-2026-12-31', saved['content']['delegated_by'])
         self.assertIs(False, saved['content']['direct_human_review'])
 
+    def test_markdown_structure_rejects_duplicate_h2_sections(self):
+        md = (
+            '# Title\n\n'
+            '## NEXT ACTION\nFirst.\n\n'
+            '## NEXT ACTION\nSecond.\n'
+        )
+        with self.assertRaisesRegex(ValueError, 'duplicate NEXT ACTION section'):
+            m.markdown_structure(md)
+
     def test_phase_completion_blocks_unpromoted_partial_decisions(self):
         import initiative_memory as im
         self.checkout_domain()

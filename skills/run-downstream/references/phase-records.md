@@ -25,7 +25,7 @@ Record the slice ID, change ID and reviewed revision or independent scope refere
 
 When a `change:<id>` exists and `Full Macro Discovery` runs, store the macro summary and `## Technical Interview` exclusively in `00-project-status/architecture/<change-id>/ARCHITECTURE.md` through `business-memory` (see [architecture attachment lifecycle](../../business-memory/references/STATE-RULES.md#architecture-attachment-lifecycle)) and reference it above — never duplicate it locally. When no `change:<id>` exists (independent scope), record the macro summary and `## Technical Interview` directly in this local file (or in handback if read-only).
 
-Use `completed`, `in_progress`, `paused` or `blocked`. Omit unstarted phases. Reuse executor and Project Memory records as evidence. Keep project-specific architectural decisions in Project Memory, tactical design and scenarios in their specifications, and implementation evidence with the executor. A phase record describes what occurred and links to those sources.
+Use `completed`, `in_progress`, `paused`, `skipped` or `blocked` (use `skipped` for phases explicitly excluded/waived by the operator, with reason in `Outcome`). Omit unstarted phases. Reuse executor and Project Memory records as evidence. Keep project-specific architectural decisions in Project Memory, tactical design and scenarios in their specifications, and implementation evidence with the executor. A phase record describes what occurred and links to those sources.
 
 If writing is unavailable or the request is read-only, return the same record in the handback and state that it was not saved. Preserve all unsaved fields and the next action. Never claim a resumable saved record where none exists.
 

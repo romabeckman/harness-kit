@@ -427,19 +427,32 @@ def scaffold(data, dest):
     prod = products[-1]["content"]
 
     sources = {}
-    seen_locators = set()
+    locator_to_sid = {}
+    record_basis = {}
     for row in data.get("history", []):
         delta = row.get("delta") or {}
         if delta.get("status") != "COMPLETED":
             continue
         for item in delta.get("evidence", []):
             loc = _one_line(item.get("locator"), "")
-            if loc and loc not in seen_locators:
-                seen_locators.add(loc)
-                sources[f"S{len(sources) + 1:02d}"] = loc
+            if not loc:
+                continue
+            sid = locator_to_sid.get(loc)
+            if sid is None:
+                sid = f"S{len(sources) + 1:02d}"
+                locator_to_sid[loc] = sid
+                sources[sid] = loc
+            for affected in item.get("affected_ids") or ():
+                if isinstance(affected, str) and affected.strip():
+                    bucket = record_basis.setdefault(affected.strip(), [])
+                    if sid not in bucket:
+                        bucket.append(sid)
     if not sources:
         sources["S01"] = _one_line(f"{data.get('change_id', 'initiative')} semantic revision {data.get('revision', 0)}")
     default_basis = ["S01"]
+
+    def basis_for(rec):
+        return list(record_basis.get(rec.get("id")) or default_basis)
 
     by_kind = {}
     for r in active:
@@ -466,7 +479,12 @@ def scaffold(data, dest):
     for r in by_kind.get("priority", []):
         for ref in r.get("refs") or ():
             priority_by_ref.setdefault(ref, r["content"])
-    decisions = [r for r in by_kind.get("decision", []) if "accepted_phase" not in (r.get("content") or {})]
+    decisions = [
+        r for r in by_kind.get("decision", [])
+        if "accepted_phase" not in (r.get("content") or {})
+        and "waived_phase" not in (r.get("content") or {})
+        and not re.fullmatch(r"decision:waive-phase-\d{2}", str(r.get("id", "")), re.I)
+    ]
 
     if pbi_list and not pe_list:
         pe_list = [("PE01", {"id": "persona:default", "refs": [], "content": {
@@ -494,13 +512,13 @@ def scaffold(data, dest):
 
     for pid, rec in pr_list:
         c = rec["content"]
-        records.append({"id": pid, "title": _one_line(c.get("difficulty"), rec["id"]), "fields": {"Basis": default_basis}})
+        records.append({"id": pid, "title": _one_line(c.get("difficulty"), rec["id"]), "fields": {"Basis": basis_for(rec)}})
 
     for pid, rec in ex_list:
         c = rec["content"]
         prs = resolve_refs(rec.get("refs"), pr_ids)
         records.append({"id": pid, "title": _one_line(c.get("outcome"), rec["id"]),
-                        "fields": {"Problems": prs, "Basis": default_basis}})
+                        "fields": {"Problems": prs, "Basis": basis_for(rec)}})
 
     for pid, rec in pe_list:
         c = rec["content"]
@@ -512,7 +530,7 @@ def scaffold(data, dest):
                 "Desired activity": _one_line(c.get("desired_activity"), _one_line(prod.get("to_be"), "Desired state.")),
                 "Problems": resolve_refs(rec.get("refs"), pr_ids),
                 "Expectations": resolve_refs(rec.get("refs"), ex_ids),
-                "Basis": default_basis,
+                "Basis": basis_for(rec),
             },
         })
 
@@ -529,7 +547,7 @@ def scaffold(data, dest):
                 "Problems": resolve_refs(rec.get("refs"), pr_ids),
                 "Expectations": resolve_refs(rec.get("refs"), ex_ids),
                 "Benefit": _one_line(c.get("benefits"), _one_line(prod.get("intent"), "Deliver value.")),
-                "Basis": default_basis,
+                "Basis": basis_for(rec),
             },
         })
 
@@ -621,7 +639,7 @@ def scaffold(data, dest):
                 "Delivery rank": rank,
                 "Priority status": p_status,
                 "Priority reason": p_reason,
-                "Basis": default_basis,
+                "Basis": basis_for(rec),
                 "Decision refs": dec_refs,
                 "Refinement state": readiness,
                 "Next action": _one_line(c.get("next_action"), "Review for downstream refinement."),
