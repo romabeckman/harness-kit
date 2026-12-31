@@ -276,10 +276,12 @@ def audit(root, change, *, artifact_root=None, persist_checklist=False):
             'Update NEXT ACTION so it no longer requests an already answered question.')
 
     entry = text = None
-    selected = []
+    raw_selected = up.get('selected_pbis')
+    selected = ['all'] if raw_selected == 'all' else list(raw_selected or [])
     needs_pbb = (
         up.get('pbb_id', 'none') != 'none'
         or up.get('handoff_target') == 'run-downstream'
+        or bool(selected)
         or phases.get('design') == 'completed'
         or phases.get('synthesis') == 'completed'
     )
@@ -501,7 +503,8 @@ def main():
         _, sections = markdown_structure(content)
         verify_interview(sections)
         entry = text = None
-        selected = []
+        raw_selected = upstream.get('selected_pbis')
+        selected = ['all'] if raw_selected == 'all' else list(raw_selected or [])
         if upstream.get('handoff_target') == 'run-downstream':
             locator = _validate_artifact_locator(upstream['artifact'], upstream['artifact_availability'] == 'shared')
             entry = attachment((args.artifact_root or root).resolve(), locator)

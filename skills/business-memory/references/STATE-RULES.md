@@ -85,6 +85,17 @@ When an existing feature, rule, or capability is revisited (e.g., modifying an o
 4. **Add or reopen active work slice row(s) in `## DELIVERY PROGRESS`** (an active/reopened change cannot leave every slice in `delivered`/`cancelled`).
 5. Record the reopening rationale in `## HISTORY` while retaining prior delivery evidence. Keep previously delivered behavior marked operational in `01`–`04` until the reopened change re-delivers. When an archived prototype is needed again, restore it from the immutable SHA in `## PROTOTYPE HISTORY` / `## EVIDENCE` (with operator authorization) and set its row back to `active`.
 
+### Splitting a change
+
+Split an initiative into independent `change:*` records whenever waves or deferred PBIs require separate delivery lifecycles.
+
+- **PROHIBITED:** Create or keep an active "umbrella" / "parent" `change` holding a shared `PBB.md`, "inherited" upstream phases, shared `M09` authorization, or `## DOWNSTREAM PHASE SUMMARY` rows for other slice changes. Every active `change` MUST be self-contained (exclusive owner of its own `PBB.md`, `UPSTREAM CHECKPOINT`, `M09` handoff, `DELIVERY PROGRESS`, `DOWNSTREAM PHASE SUMMARY`, and archival lifecycle).
+- **Partial split (keep Slice 1 on current change, extract remaining PBIs):** Remove extracted PBIs from the current change's `PBB.md`, `Selected PBIs`, `Deferred PBIs`, `TRACEABILITY`, and `DELIVERY PROGRESS`.
+- **Full split (replace original change with N slice changes):** Promote or transfer durable `01`–`03` knowledge and any active prototype first (per Archival Gate and Prototype Archival Gate), mark the original change's `DELIVERY PROGRESS` slices `cancelled` (split rationale), and archive it as `state: cancelled` under `00-project-status/changes/archived/<id>.md` so it exits the active flow.
+- **Autonomous slice setup:** Each resulting change MUST materialize its own sliced `PBB.md` (`00-project-status/pbb/<slice-change>/<slice-pbb>/PBB.md`, `PBB-Contract: 2`) with only its PBIs, applicable functionalities/personas, and relevant `Qxx` decisions. Reuse shared domain knowledge via canonical `01`–`04` records, record the split origin as provenance only in `## TRACEABILITY` / `## EVIDENCE` / `## HISTORY`, and sequence slices in `00-project-status/roadmap.md`.
+- **Coordination edges only:** Use `depends-on` edges between changes exclusively for execution-order prerequisites (`wave2` after `wave1`). A `depends-on` edge is non-blocking coordination metadata and NEVER shares PBBs, inherits phases/handoffs, or routes downstream sync to another change.
+- **Post-split execution order:** After a split, order resulting changes in `00-project-status/roadmap.md` by dependency prerequisites (first slice with no unsatisfied `depends-on`, then dependent waves in topological order). In `run-upstream`, focus on the first ready slice through `M07`–`M09` by default (leaving later slices materialized at `M06`); if the operator explicitly asks to finish upstream (`M07`–`M09`) for all split changes before coding, process them sequentially in that dependency order (each with its own `M09` binding and `publish-checkpoint`), then STOP with the ordered `/harness-kit:run-downstream change:<id>` commands.
+
 ### Pending sanitization
 
 Use `sanitize` (standalone or as quick triage after `archive` / `review` / downstream reconciliation) to close pending items that are already resolved, consolidated, or no longer exist — directly in their canonical sources without creating a separate pending ledger:
@@ -206,7 +217,7 @@ Apply the existing [fingerprint checks](INDEX-RULES.md#cli-reference-scriptsmemo
 ## Sync and slice continuity
 
 1. Resolve the authorized change and source project. Verify each affected slice against downstream evidence with its project ID, revision or qualified local locator, and observed validation or delivery result. Apply the [lifecycle evidence requirements](#lifecycle). Record the environment and scope for deployment evidence, including `[SIMULATED_DEPLOY]` for verified simulated delivery.
-2. Update `DELIVERY PROGRESS` and `EVIDENCE` with each newly verified slice result, even when the change cannot advance or archive. In `NEXT ACTION`, identify the remaining work and the condition blocking the aggregate transition or archive. Preserve the upstream checkpoint and decision history unless separately authorized to update them.
+2. Update `DELIVERY PROGRESS` and `EVIDENCE` with each newly verified slice result, even when the change cannot advance or archive. Whenever `DELIVERY PROGRESS` cites a registered `project:<id>` (present in `00-project-status/projects/`), add it to `memory.projects` in the same update so project parity never breaks `handoff.py --audit` or `--pending`. In `NEXT ACTION`, identify the remaining work and the condition blocking the aggregate transition or archive. Preserve the upstream checkpoint and decision history unless separately authorized to update them.
 3. Evaluate aggregate state and the [Archival Gate](#archival-gate-consolidate-sync-or-explicit-archive) after reconciling the slice results. When a split or exclusion still needs authorization, keep the pending scope visible and record the required decision in `NEXT ACTION`. Reuse existing slice rows and evidence references on repeated sync.
 
 ## Upstream checkpoint and milestones
@@ -267,7 +278,7 @@ Reconcile mandatory checkpoints on resume, before consolidating domain records, 
 | Scope `overlap` | Propose human coordination; never auto-merge initiatives. |
 | Remote baseline unavailable | Allow provisional work; do not declare reconciliation or final handoff complete. |
 
-3. Guard concurrent edits to the same change or domain record using `--expect <id>=<fingerprint>` and non-forced VCS push/CAS. Before writing use `--check --expect <id>=<read-fingerprint>`. On mismatch reload and reconcile without overwriting concurrent edits. After a checkpoint-only update run `--write --expect <id>=<written-fingerprint>` then `--check`. For attachment changes use [package publication](CONSOLIDATION-RULES.md#import-a-working-package) instead. Publish recoverable business-memory attachments before recording their pinned revision. Keep unpinned packages local and record sync failures for retry.
+3. Guard concurrent edits to the same change or domain record using `--expect <id>=<fingerprint>` and non-forced VCS push/CAS. For checkpoint-only updates (including `M09` handoff recording), use `initiative_memory.py publish-checkpoint` ([INITIATIVE-MEMORY](INITIATIVE-MEMORY.md#cli)) or `reconcile-baseline` with the snapshot fingerprint. For non-checkpoint domain record edits, verify `--check --expect <id>=<read-fingerprint>` before writing, then `--write --expect <id>=<written-fingerprint>` and `--check`. For attachment changes use [package publication](CONSOLIDATION-RULES.md#import-a-working-package) instead. Publish recoverable business-memory attachments before recording their pinned revision. Keep unpinned packages local and record sync failures for retry.
 
 ## Wave sequencer (`00-project-status/roadmap.md`)
 

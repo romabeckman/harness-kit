@@ -56,7 +56,7 @@ When only an MVP subset of PBIs is selected for handoff while remaining PBIs sta
 
 1. Record selected items in `- Selected PBIs: pbb:<pbb-id>:PBI01, ...` and remaining discovery items in `- Deferred PBIs: pbb:<pbb-id>:PBI02, ...`.
 2. Request discovery status for the originating change while deferred PBIs remain.
-3. Track per-slice delivery progress in `## DELIVERY PROGRESS` once downstream work starts, **or**, when independent delivery lifecycles are required, obtain an explicit human decision to split the deferred PBIs into a separate linked `change:*` record (clearing `Deferred PBIs` on the promoted change and wiring cross-change references in `## TRACEABILITY`).
+3. Track per-slice delivery progress in `## DELIVERY PROGRESS` once downstream work starts, **or**, when independent delivery lifecycles are required, obtain an explicit human decision to split per [splitting a change](../../business-memory/references/STATE-RULES.md#splitting-a-change): NEVER keep an active umbrella/parent change with shared PBBs or "inherited" child changes; materialize each resulting change as a self-contained initiative with its own sliced `PBB.md`, and shrink or archive (`cancelled`) the original change.
 
 ## Reopening and archival continuity
 

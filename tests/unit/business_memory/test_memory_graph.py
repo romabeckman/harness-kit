@@ -3070,3 +3070,112 @@ class UpstreamCheckpointTests(UpstreamCheckpointTestCase):
         self.assertEqual('PASS', clean['status'], clean['findings'])
         self.assertEqual([], clean['findings'])
 
+    def test_publish_checkpoint_updates_m09_and_enforces_guards(self):
+        import initiative_memory as im
+
+        self.checkout_domain()
+        bfp = m.retrieve_plan(self.root, ['checkout'])['baseline_fingerprint']
+        change = self.write_upstream_change(checkpoint=self.checkpoint_block({
+            'Mode': 'full', 'Current phase': 'handoff',
+            'Baseline revision': 'unpinned:local-bootstrap',
+            'Last reconciled revision': bfp,
+            'Latest milestone': 'M08 — Synthesis reviewed',
+            'PBB ID': 'checkout-fast',
+            'Artifact': 'unpinned:00-project-status/pbb/chg-001/checkout-fast/PBB.md',
+            'Artifact availability': 'local_only',
+            'Consolidation': 'consolidated',
+        }, {
+            'Discovery': 'completed', 'Vision': 'completed', 'Personas': 'completed',
+            'Design': 'completed', 'Assessment': 'completed', 'Sequencing': 'completed',
+            'Prototyping': ('skipped', 'API only'), 'Synthesis': 'awaiting_review', 'Handoff': 'pending',
+        }, extra_bullets=['- Sync: local_only', '- Selected PBIs: all']))
+
+        args = self.root, 'change:chg-001'
+        # Seed an initiative pointer via a normal phase delta first.
+        delta = dict(
+            phase='08', status='COMPLETED',
+            changes=[dict(id='decision:q01', kind='decision', authority='human', refs=[], content=dict(answer='yes'))],
+            evidence=[dict(locator='scope:chg-001#q01', affected_ids=['decision:q01'])],
+            artifacts=[], affected_ids=['change:chg-001'], gaps=[], question=None, next_action='Prepare M09',
+        )
+        draft8 = change.read_text(encoding='utf8').replace('Checkpoint revision: 7', 'Checkpoint revision: 8')
+        pub8 = im.publish(*args, draft8, delta, im.retrieve(*args)['fingerprint'])
+        head_before, sem_rev_before = im.read_pointer(change.read_text(encoding='utf8'))
+        self.assertIsNotNone(head_before)
+        self.assertEqual(8, sem_rev_before)
+
+        # Build an M09 (partial) local_only candidate preserving the initiative pointer.
+        current = change.read_text(encoding='utf8')
+        m09_draft = (
+            current
+            .replace('Checkpoint revision: 8', 'Checkpoint revision: 9')
+            .replace('Latest milestone: M08 — Synthesis reviewed', 'Latest milestone: M09 (partial) — Local handoff authorized')
+            .replace('- Selected PBIs: all', '- Selected PBIs: all\n- Handoff target: run-downstream\n- Handoff authorization: authorized (decision:m09-auth — local_only accepted)')
+            .replace('| Handoff | pending |', '| Handoff | awaiting_review |')
+            .replace('## HISTORY\n', '## HISTORY\n- TODAY [software-architect]: M09 (partial) — Authorized local_only handoff.\n')
+        )
+
+        # Stale expect token is rejected.
+        with self.assertRaisesRegex(ValueError, 'Concurrent initiative change'):
+            im.publish_checkpoint(*args, m09_draft, '0' * 64)
+
+        # Dropping the initiative pointer is rejected.
+        with self.assertRaisesRegex(ValueError, 'Preserve the initiative pointer'):
+            im.publish_checkpoint(*args, im.POINTER.sub('', m09_draft), pub8['fingerprint'])
+
+        # Silently completing a phase 01-08 without a phase delta is rejected.
+        bad_phase = (
+            current
+            .replace('Checkpoint revision: 8', 'Checkpoint revision: 9')
+            .replace('| Synthesis | awaiting_review |', '| Synthesis | completed |')
+        )
+        with self.assertRaisesRegex(ValueError, 'checkpoint-only cannot approve a phase.*awaiting_review'):
+            im.publish_checkpoint(*args, bad_phase, pub8['fingerprint'])
+
+        # Valid M09 checkpoint-only publish succeeds, preserves initiative pointer, and stamps history.
+        res = im.publish_checkpoint(*args, m09_draft, pub8['fingerprint'])
+        self.assertEqual('COMPLETED', res['status'])
+        self.assertEqual(9, res['revision'])
+        saved = change.read_text(encoding='utf8')
+        self.assertEqual((head_before, sem_rev_before), im.read_pointer(saved))
+        self.assertIn('- Handoff target: run-downstream', saved)
+        self.assertIn('decision:m09-auth — local_only accepted', saved)
+        self.assertNotIn('TODAY', saved)
+        self.assertEqual('yes', im.retrieve(*args)['records'][0]['content']['answer'])
+
+        # Idempotent retry with exact candidate succeeds without incrementing revision.
+        retry = im.publish_checkpoint(*args, m09_draft, pub8['fingerprint'])
+        self.assertEqual(9, retry['revision'])
+
+        # Works on a change with no initiative pointer at all (e.g., fresh change).
+        fresh = self.write_upstream_change(
+            rel='00-project-status/changes/chg-002.md',
+            cid='change:chg-002',
+            checkpoint=self.checkpoint_block({
+                'Mode': 'full', 'Current phase': 'handoff',
+                'Baseline revision': 'unpinned:local-bootstrap',
+                'Last reconciled revision': bfp,
+                'Latest milestone': 'M08 — Synthesis reviewed',
+                'Checkpoint revision': '1',
+                'PBB ID': 'none', 'Artifact': 'none', 'Artifact availability': 'none',
+                'Consolidation': 'waived',
+            }, {
+                'Discovery': 'pending', 'Vision': 'pending', 'Personas': 'pending',
+                'Design': 'pending', 'Assessment': 'pending', 'Sequencing': 'pending',
+                'Prototyping': 'pending', 'Synthesis': 'pending', 'Handoff': 'pending',
+            }, extra_bullets=['- Sync: local_only']),
+        )
+        m.reconcile(self.root, write=True)
+        tok2 = im.retrieve(self.root, 'change:chg-002')['fingerprint']
+        paused = (
+            fresh.read_text(encoding='utf8')
+            .replace('Checkpoint revision: 1', 'Checkpoint revision: 2')
+            .replace('Latest milestone: M08 — Synthesis reviewed', 'Latest milestone: M09 — Paused for review')
+            .replace('- Sync: local_only', '- Sync: local_only\n- Handoff target: pause')
+            .replace('| Handoff | pending |', '| Handoff | completed |')
+        )
+        res2 = im.publish_checkpoint(self.root, 'change:chg-002', paused, tok2)
+        self.assertEqual(2, res2['revision'])
+        self.assertEqual((None, None), im.read_pointer(fresh.read_text(encoding='utf8')))
+
+

@@ -37,7 +37,7 @@ For a verified upstream origin with an incomplete handoff, identify the missing 
 | Operator decision | Action |
 |---|---|
 | Accept the stated risks and authorize development of an explicit scope | Record the decision, scope, gaps, accepted risks, source `change-id` and available revision in the authorized technical record or session. Preserve verified upstream artifacts as evidence. Proceed to Analysis as independent scope with links to its origin. Preserve the upstream checkpoint and retain delivery evidence in the downstream record. |
-| Return to upstream | End downstream preparation and show the explicit `run-upstream` invocation with the verified `change-id` and outstanding items. |
+| Return to upstream | End downstream preparation, show the explicit `run-upstream` invocation with the verified `change-id` and outstanding items, and **STOP**. Do NOT execute `run-upstream` inside the same downstream turn or mix downstream write restrictions into an upstream session. |
 
 Ask for one choice and STOP while the decision is pending. Reuse a recorded decision only while the scope, evidence and accepted risks still apply. General development requests cannot supply this decision. Acceptance covers residual risks only. Resolve mandatory prerequisites before dispatch and enforce existing scope restrictions, path selection and executor gates.
 

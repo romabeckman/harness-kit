@@ -189,3 +189,32 @@ class BusinessMemoryContractTests(unittest.TestCase):
             for needle in required:
                 self.assertIn(needle, text_)
 
+    def test_split_contract_m09_publisher_and_downstream_return_boundaries(self):
+        skills_root = SKILLS_DIR
+        state_rules = (skills_root / 'business-memory/references/STATE-RULES.md').read_text(encoding='utf-8')
+        init_mem = (skills_root / 'business-memory/references/INITIATIVE-MEMORY.md').read_text(encoding='utf-8')
+        integrated = (skills_root / 'run-upstream/references/integrated.md').read_text(encoding='utf-8')
+        handoff_phase = (skills_root / 'run-upstream/references/phases/09-handoff.md').read_text(encoding='utf-8')
+        lifecycle = (skills_root / 'run-upstream/references/lifecycle.md').read_text(encoding='utf-8')
+        bootstrap = (skills_root / 'run-downstream/references/bootstrap.md').read_text(encoding='utf-8')
+        phase_records = (skills_root / 'run-downstream/references/phase-records.md').read_text(encoding='utf-8')
+
+        for needle in (
+            '### Splitting a change',
+            'umbrella',
+            'self-contained',
+            'depends-on',
+            'Post-split execution order',
+            'memory.projects',
+            'publish-checkpoint',
+        ):
+            self.assertIn(needle, state_rules)
+
+        self.assertIn('publish-checkpoint', init_mem)
+        self.assertIn('local skill', integrated)
+        self.assertIn('publish-checkpoint', handoff_phase)
+        self.assertIn('#splitting-a-change', lifecycle)
+        self.assertIn('STOP', bootstrap.split('### Incomplete upstream decision', 1)[1])
+        self.assertIn('change.projects', phase_records)
+
+
