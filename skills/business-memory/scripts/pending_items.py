@@ -116,6 +116,53 @@ def _open_questions(lines):
     return out
 
 
+def _downstream_phase_gaps(lines):
+    rows = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith('|') and stripped.endswith('|'):
+            cells = [c.strip() for c in stripped.strip('|').split('|')]
+            rows.append(cells)
+    if len(rows) <= 2:
+        return []
+    by_slice = {}
+    for row in rows[1:]:
+        if all(TABLE_DELIMITER.fullmatch(c) for c in row if c):
+            continue
+        if len(row) < 3:
+            continue
+        slice_id = row[0].strip('`').strip()
+        phase_raw = row[1].strip('`').strip()
+        match = re.match(r'^(0[0-5])\b', phase_raw)
+        if slice_id and match:
+            by_slice.setdefault(slice_id, set()).add(match.group(1))
+    gaps = []
+    for slice_id in sorted(by_slice):
+        phases = by_slice[slice_id]
+        if phases & {'04', '05'}:
+            missing = [p for p in ('01', '02', '03') if p not in phases]
+            if missing:
+                max_phase = '05' if '05' in phases else '04'
+                gaps.append({'slice': slice_id, 'max_phase': max_phase, 'missing': missing})
+    return gaps
+
+
+def _unlinked_delivery_projects(lines, linked_projects):
+    linked = set(linked_projects or ())
+    found = set()
+    for line in lines:
+        stripped = line.strip()
+        if not (stripped.startswith('|') and stripped.endswith('|')):
+            continue
+        cells = [c.strip() for c in stripped.strip('|').split('|')]
+        if len(cells) < 2:
+            continue
+        for pid in re.findall(r'\bproject:[a-z0-9][a-z0-9-]*\b', cells[1]):
+            if pid not in linked:
+                found.add(pid)
+    return sorted(found)
+
+
 def extract_record_signals(root, record, sections):
     """Extract lightweight pending signals from a validated record during read_record."""
     signals = {}
@@ -128,6 +175,14 @@ def extract_record_signals(root, record, sections):
             interviews = _open_interviews(sections.get('INTERVIEW', ()))
             if interviews:
                 signals['interviews'] = interviews
+            phase_gaps = _downstream_phase_gaps(sections.get('DOWNSTREAM PHASE SUMMARY', ()))
+            if phase_gaps:
+                signals['downstream_phase_gaps'] = phase_gaps
+            unlinked = _unlinked_delivery_projects(
+                sections.get('DELIVERY PROGRESS', ()), record.get('projects', ()),
+            )
+            if unlinked:
+                signals['unlinked_projects'] = unlinked
         elif record.get('state') == 'delivered':
             name = record['id'].removeprefix('change:')
             arch_rel = f'00-project-status/architecture/{name}/ARCHITECTURE.md'
@@ -275,6 +330,26 @@ def _active_change_items(records, *, scope_set=None, change_id=None):
                 'item_id': row['item_id'],
                 'status': row['status'],
                 'detail': row['detail'],
+            })
+        for gap in sig.get('downstream_phase_gaps', ()):
+            items.append({
+                'kind': 'downstream_phase_gap',
+                'record_id': cid,
+                'path': record['path'],
+                'fingerprint': record['fingerprint'],
+                'scopes': rec_scopes,
+                'item_id': gap['slice'],
+                'detail': f"Downstream phase summary for {gap['slice']} records {gap['max_phase']} without prior phases: {', '.join(gap['missing'])}",
+            })
+        for pid in sig.get('unlinked_projects', ()):
+            items.append({
+                'kind': 'unlinked_project',
+                'record_id': cid,
+                'path': record['path'],
+                'fingerprint': record['fingerprint'],
+                'scopes': rec_scopes,
+                'item_id': pid,
+                'detail': f'Delivery progress references {pid} missing from change.projects',
             })
         up = record.get('upstream')
         if up:

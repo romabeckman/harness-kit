@@ -138,6 +138,14 @@ class ProjectMemoryContractTests(unittest.TestCase):
         self.assertIn("DATA-API-RULES.md", (refs_dir / "DOCUMENT-CONTRACT.md").read_text(encoding="utf-8"))
         self.assertIn("DATA-API-RULES.md", (refs_dir / "ARCHITECTURE-RULES.md").read_text(encoding="utf-8"))
 
+    def test_tdd_step5_and_project_dreaming_align_on_missing_historical_ids(self) -> None:
+        contracts = (skill_dir("project-dreaming") / "references" / "CONTRACTS.md").read_text(encoding="utf-8")
+        dreaming = (skill_dir("project-dreaming") / "SKILL.md").read_text(encoding="utf-8")
+        tdd_mem = (skill_dir("tdd-orchestrator") / "references" / "MEMORY.md").read_text(encoding="utf-8")
+        self.assertIn("do **not** require `incomplete`", contracts)
+        self.assertIn("never force `incomplete`", dreaming)
+        self.assertIn("Absent historical IDs do not block `project-dreaming`", tdd_mem)
+
 
 if __name__ == "__main__":
     unittest.main()

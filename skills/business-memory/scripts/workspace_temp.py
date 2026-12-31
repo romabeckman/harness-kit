@@ -9,6 +9,8 @@ from uuid import uuid4
 import memory_graph as graph
 from memory_graph import require, safe
 
+PACKAGE_STAGING_INPUTS = ('retrieved.json', 'projection.json', 'scaffold.json')
+
 
 def protect(root):
     path = safe(root, '.gitignore')
@@ -67,6 +69,7 @@ def input_folder(root, change, path, name):
 def capture(root, change, paths):
     folder = owned(root, change, paths[0].absolute().parent)
     files = {}
+    has_package = False
     for path in paths:
         path = path.absolute()
         require(path.parent == folder and path.name in ('candidate.md', 'delta.json', 'reservation.json', 'package'),
@@ -74,11 +77,19 @@ def capture(root, change, paths):
         safe(folder, path.name)
         require(path.resolve() == path, 'Redirected input')
         if path.name == 'package':
+            has_package = True
             from business_design import files as package_files
             for name, data in package_files(path).items():
                 files['package/' + name] = hashlib.sha256(data).hexdigest()
         else:
             files[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    if has_package:
+        for name in PACKAGE_STAGING_INPUTS:
+            extra = folder / name
+            if extra.exists():
+                require(extra.is_file() and not extra.is_symlink() and extra.resolve() == extra,
+                        'Redirected staging input')
+                files[name] = hashlib.sha256(extra.read_bytes()).hexdigest()
     return folder, files
 
 
@@ -91,8 +102,11 @@ def cleanup(root, change, folder):
         require(isinstance(files, dict) and files, 'Invalid publication receipt')
         paths = []
         for name, digest in files.items():
-            require(name in ('candidate.md', 'delta.json', 'reservation.json') or name.startswith('package/'),
-                    'Unexpected cleanup target')
+            require(
+                name in ('candidate.md', 'delta.json', 'reservation.json', *PACKAGE_STAGING_INPUTS)
+                or name.startswith('package/'),
+                'Unexpected cleanup target',
+            )
             path = safe(folder, name)
             require(path.resolve() == path and path.is_relative_to(folder) and path != folder, 'Redirected cleanup target')
             if path.exists():

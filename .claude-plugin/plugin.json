@@ -1,8 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "harness-kit",
-  "version": "2.0.0",
-  "description": "A suite of expert AI agents and skills implementing Harness Engineering — autonomous TDD/DDD orchestration, phase-isolated agents, adversarial QA, critical code review, and persistent project memory for disciplined, high-quality software engineering workflows.",
+  "version": "2.0.1",
+  "description": "Harness Engineering framework connecting product discovery and software delivery through persistent business and technical memory, expert agents, test-driven development, architecture guidance, and evidence-backed quality reviews.",
   "author": {
     "name": "Romario Beckman",
     "url": "https://github.com/romabeckman/harness-kit"
@@ -11,16 +11,15 @@
   "repository": "https://github.com/romabeckman/harness-kit",
   "license": "MIT",
   "keywords": [
-    "agents",
+    "harness-engineering",
+    "ai-agents",
+    "business-memory",
+    "project-memory",
+    "product-discovery",
     "tdd",
     "ddd",
     "code-review",
-    "software-engineering",
-    "harness",
-    "ai-workflow",
-    "claude",
-    "skills",
-    "autonomous",
-    "orchestrator"
+    "qa",
+    "orchestration"
   ]
 }

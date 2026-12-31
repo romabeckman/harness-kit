@@ -202,8 +202,8 @@ def markdown_structure(md_text):
         heading = HEADING.fullmatch(line)
         if heading:
             current = re.sub(r'[ \t]+#+$', '', heading[1]).strip()
-            require(not (current == 'UPSTREAM CHECKPOINT' and current in sections), 'duplicate UPSTREAM CHECKPOINT section')
-            sections.setdefault(current, [])
+            require(current not in sections, f'duplicate {current} section')
+            sections[current] = []
         elif current is not None:
             sections[current].append(line)
     return memory_count, sections
