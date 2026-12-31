@@ -144,12 +144,13 @@ def has_interview_business_decisions(sections):
     return False
 
 
-NO_PBB_CLAIM = re.compile(
-    r'\b(?:no\s+pbb(?:\s+(?:exists?|yet|available|linked|created|authored|materialized'
-    r'|published|found|present|is|has|was|in|for|at)\b|(?=\s*(?:[.,;:)\]]|$)))'
-    r'|without\s+a\s+pbb\b'
+NO_PBB_ABSENCE_CLAUSE = re.compile(
+    r'(?:no\s+pbb(?:\s+(?:exists?(?:\s+yet)?|available|linked|created|authored|materialized'
+    r'|published|found|present|is\s+(?:available|linked|created|authored'
+    r'|materialized|published|found|present)))?'
+    r'|without\s+a\s+pbb'
     r'|pbb\s+(?:is\s+)?(?:not\s+yet\s+(?:created|authored|materialized)'
-    r'|not\s+(?:created|authored|materialized)|pending\s+(?:creation|authoring)|missing|absent|none)\b)',
+    r'|not\s+(?:created|authored|materialized)|pending\s+(?:creation|authoring)|missing|absent|none))',
     re.I,
 )
 QUALIFIED_ID = re.compile(r'\b[a-z][a-z0-9-]*:[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*\b')
@@ -180,6 +181,16 @@ STALE_NEXT_ACTION_PHASE = re.compile(
 
 def _mask_qualified_ids(text):
     return QUALIFIED_ID.sub(lambda m: ' ' * len(m.group(0)), text)
+
+
+def _claims_pbb_absent(text):
+    for raw_clause in re.split(r'[.;\n]+', text):
+        clause = re.sub(r'[`*_]', '', raw_clause)
+        clause = re.sub(r'^\s*(?:[-+]\s+|\d+[.)]\s+)', '', clause)
+        clause = ' '.join(clause.split())
+        if NO_PBB_ABSENCE_CLAUSE.fullmatch(clause):
+            return True
+    return False
 
 
 def _split_traceability_clauses(line):
@@ -326,7 +337,7 @@ def audit(root, change, *, artifact_root=None, persist_checklist=False):
                             if DEPENDENCY_CLAUSE.search(_mask_qualified_ids(clause)):
                                 continue
                             selected_mentioned.update(active_pbi_re.findall(clause))
-                    has_no_pbb_claim = bool(NO_PBB_CLAIM.search(trace_text))
+                    has_no_pbb_claim = _claims_pbb_absent(trace_text)
                     check_missing = raw_selected != 'all' or bool(selected_mentioned) or has_no_pbb_claim
                     missing_in_trace = sorted(set(selected) - selected_mentioned) if check_missing else []
                     stale_in_trace = sorted(selected_mentioned - set(selected) - deferred)
@@ -344,7 +355,7 @@ def audit(root, change, *, artifact_root=None, persist_checklist=False):
 
     if up.get('pbb_id', 'none') != 'none' and up.get('artifact', 'none') != 'none':
         current_state_text = '\n'.join(sections.get('CURRENT STATE', ()))
-        if NO_PBB_CLAIM.search(current_state_text):
+        if _claims_pbb_absent(current_state_text):
             add(auto_gaps, 'stale_current_state',
                 f"CURRENT STATE claims no PBB exists while active PBB {up['pbb_id']} is linked.",
                 'Update CURRENT STATE to reflect the linked PBB and latest verified milestone.')

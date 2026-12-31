@@ -554,6 +554,49 @@ class PendingSanitizeUnitTests(UpstreamCheckpointTestCase):
         dep_codes = {g['code'] for g in handoff.audit(self.root, change)['auto_gaps']}
         self.assertNotIn('traceability_pbi_mismatch', dep_codes)
 
+        # 8. Absence claims must match a complete clause in both narrative sections.
+        absence_cases = (
+            ('No PBB is missing.', False),
+            ('No PBB is blocked.', False),
+            ('PBB is missing an optional diagram.', False),
+            ('No PBB regeneration is required.', False),
+            ('No PBB changes are required.', False),
+            ('No PBB exists yet.', True),
+            ('PBB is not yet created.', True),
+            ('Without a PBB.', True),
+        )
+        for claim, should_flag in absence_cases:
+            with self.subTest(claim=claim):
+                trace = f'- {claim}; Selected: pbb:dependency-update:PBI01, pbb:dependency-update:PBI02'
+                candidate = (
+                    dep_change
+                    .replace('## CURRENT STATE\nReady for handoff.', f'## CURRENT STATE\n- {claim}')
+                    .replace(
+                        '## TRACEABILITY\n- Selected: pbb:dependency-update:PBI01, pbb:dependency-update:PBI02',
+                        f'## TRACEABILITY\n{trace}',
+                    )
+                )
+                change.write_text(candidate, encoding='utf-8')
+                m.reconcile(self.root, write=True, active_change='change:chg-001')
+                codes = {g['code'] for g in handoff.audit(self.root, change)['auto_gaps']}
+                self.assertEqual(should_flag, 'stale_current_state' in codes)
+                self.assertEqual(should_flag, 'traceability_pbi_mismatch' in codes)
+
+    def test_pbb_absence_classifier_requires_complete_normalized_claim(self):
+        import handoff
+
+        cases = (
+            ('- **PBB** is not yet created.', True),
+            ('1) `No PBB exists yet`.', True),
+            ('NO   PBB   EXISTS YET.', True),
+            ('No PBB is not yet available.', False),
+            ('No PBB is missing.', False),
+            ('No PBB is blocked.', False),
+        )
+        for claim, expected in cases:
+            with self.subTest(claim=claim):
+                self.assertEqual(expected, handoff._claims_pbb_absent(claim))
+
     def test_pending_items_flags_downstream_phase_gaps_and_unlinked_delivery_projects(self):
         pending_items = load_skill_module('business-memory', 'pending_items')
 
