@@ -175,6 +175,10 @@ Provide the Business Memory path, the goal, known constraints, and the change ID
 
 **Where upstream ends.** At handoff, upstream records the selected scope, supporting evidence, open decisions, and authorized next step in the Business Memory change record. It reports the change ID and ends. If the next step is downstream, share that ID with the technology team so they can start [Flow 4](#flow-4-run-downstream) in a separate invocation. For other handoff targets, follow the next step reported by upstream.
 
+### Recommended session boundary
+
+Run `run-upstream` and `run-downstream` in separate agent sessions (chats). After upstream saves the handoff, open a new session for downstream and provide the change ID, Business Memory path, affected project paths, and delivery constraints. Downstream retrieves the recorded scope and decisions from persistent memory. This keeps its context focused on technical delivery and reduces carryover from exploratory discussion. Separate sessions are a recommendation, not a prerequisite for execution.
+
 ## Flow 4: run downstream
 
 Use `run-downstream` when a software architect, developers, or another member of the technology team is ready to turn a change into a delivery. Architects help resolve design and integration decisions. Developers and the rest of the technology team assess implementation, tests, and delivery constraints. Bring business or product participants back when an open decision changes the agreed scope or acceptance criteria.

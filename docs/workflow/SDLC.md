@@ -2,6 +2,8 @@
 
 Use `run-upstream` to prepare business scope and `run-downstream` to prepare and coordinate interactive technical delivery. The operator starts each workflow explicitly. `autonomous-orchestrator` remains available separately as a standalone skill.
 
+For the recommended session boundary between upstream and downstream, see the [daily playbook](PLAYBOOK-DAILY-USE.md#recommended-session-boundary).
+
 ## 1. End-to-End SDLC Flow
 
 ```mermaid
